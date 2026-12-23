@@ -133,8 +133,9 @@ function Connect-Tailscale {
     } else {
         Invoke-Tailscale "set --unattended"
     }
-    $ip = "$(@(cmd.exe /d /c "`"$Tailscale`" ip -4 2>nul")[0])".Trim()
-    if ($ip -notmatch "^100\.\d+\.\d+\.\d+$") { throw "Tailscale no ha dado una dirección a este PC. Vuelve a abrir remoto.cmd." }
+    $salida = cmd.exe /d /c "`"$Tailscale`" ip -4 2>&1" | Out-String
+    if ($salida -notmatch "(?m)^\s*(100\.\d+\.\d+\.\d+)\s*$") { throw "Tailscale no ha dado una dirección a este PC. Vuelve a abrir remoto.cmd. Respuesta: $salida" }
+    $ip = $Matches[1]
     $ip
 }
 
