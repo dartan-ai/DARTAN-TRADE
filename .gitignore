@@ -19,4 +19,5 @@ backups/
 .local/
 .cache/
 dartan.key
+dartan.reset
 *.db.parcial

@@ -9,6 +9,7 @@
 - **Origen comprobado** en escrituras y en el WebSocket.
 - **Entradas validadas** con Pydantic y consultas parametrizadas con SQLAlchemy.
 - **Verificación en dos pasos** opcional (TOTP, RFC 6238) con ocho códigos de recuperación. Cada código vale una vez y los intentos cuentan para el mismo límite que la contraseña.
+- **Contraseña olvidada:** el código para poner otra solo se crea en el equipo de la aplicación, vale una vez y caduca en una hora. Quien pueda abrir archivos en ese equipo puede crearlo. Pide también el segundo paso y cierra las demás sesiones.
 - **Sesión de 12 horas**, o de 30 días si se pide en ese dispositivo.
 - **Secretos cifrados** (Fernet) en la base de datos: token de Telegram y secreto del segundo paso. La clave está fuera de ella, en `DARTAN_SECRET_KEY` o `backend/dartan.key`. El token no vuelve a mostrarse ni aparece en los registros.
 - **Copias diarias** de la base de datos SQLite, comprobadas al guardarlas. No llevan la clave de cifrado, pero sí el resto de los datos: guárdalas en un sitio de confianza.

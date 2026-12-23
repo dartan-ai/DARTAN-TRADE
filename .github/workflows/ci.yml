@@ -150,6 +150,9 @@ jobs:
           powershell -File scripts/windows.ps1 restaurar -Copia $copia -SinNavegador
           if ($LASTEXITCODE -ne 0) { exit 1 }
           Invoke-RestMethod @cuenta  # la contraseña vuelve a ser la de la copia
+          $codigo = (powershell -File scripts/windows.ps1 contrasena | Select-String "[A-Z2-9]{4}-[A-Z2-9]{4}").Matches[0].Value
+          Invoke-RestMethod http://localhost:55055/api/auth/reset -Method Post -ContentType application/json -Body (@{ reset_code = $codigo; new = "clave-de-prueba-1" } | ConvertTo-Json)
+          Invoke-RestMethod @cuenta
           if (-not (Get-ChildItem backend/dartan.db.antes-*)) { throw "No conserva la base de datos anterior" }
           $lnk = Join-Path ([Environment]::GetFolderPath("Startup")) "DARTAN TRADE.lnk"
           powershell -File scripts/windows.ps1 autoarranque

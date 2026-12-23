@@ -1,5 +1,6 @@
 import hmac
 from datetime import timedelta
+from pathlib import Path
 
 import segno
 from fastapi import APIRouter, Request, Response
@@ -10,7 +11,7 @@ from starlette.concurrency import run_in_threadpool
 from app.alerts.service import DEFAULT_RULES
 from app.api.deps import COOKIE, Ctx, CurrentUser, Db
 from app.container import Container
-from app.core import totp
+from app.core import reset, totp
 from app.core.clock import utcnow
 from app.core.errors import CodeRequired, Conflict, Forbidden, TooManyRequests, Unauthorized
 from app.core.security import hash_password, hash_token, new_session_token, verify_password
@@ -46,6 +47,12 @@ class SetupRequest(Credentials):
 class PasswordChange(BaseModel):
     current: SecretStr = Field(max_length=256)
     new: SecretStr = Field(min_length=12, max_length=256)
+
+
+class ResetRequest(BaseModel):
+    reset_code: str = Field(min_length=8, max_length=20)
+    new: SecretStr = Field(min_length=12, max_length=256)
+    code: str = Field(default="", max_length=20)  # del segundo paso, si está activado
 
 
 class PasswordBody(BaseModel):
@@ -153,6 +160,36 @@ async def login(body: LoginRequest, request: Request, response: Response, ctx: C
     await _open_session(ctx, db, user, response, body.remember)
     audit(db, user.id, "auth.login")
     await db.commit()
+    return {"username": user.username}
+
+
+@router.post("/reset")
+async def reset_password(body: ResetRequest, ctx: Ctx, db: Db, response: Response) -> dict:
+    """Pone otra contraseña con el código creado en el equipo, cierra las demás sesiones y abre una."""
+    if await ctx.store.incr("reset", WINDOW) > MAX_ATTEMPTS:
+        raise TooManyRequests("Demasiados intentos. Espera 15 minutos.")
+    path = Path(ctx.settings.reset_file)
+    user = await db.scalar(select(User).order_by(User.id).limit(1))
+    if user is None or not reset.matches(path, body.reset_code):
+        audit(db, user.id if user else None, "auth.reset_failed")
+        await db.commit()
+        raise Forbidden("Ese código no es válido o ha caducado")
+    if user.totp_secret:
+        if not body.code:
+            raise CodeRequired("Escribe el código de tu aplicación de verificación")
+        if not _second_step(ctx, user, body.code):
+            raise CodeRequired("Ese código no es válido o ya se ha usado. Espera al siguiente.")
+    hashed = await run_in_threadpool(hash_password, body.new.get_secret_value())
+    if not reset.spend(path):
+        raise Forbidden("Ese código ya se ha usado")
+    user.password_hash = hashed
+    await db.execute(delete(Session).where(Session.user_id == user.id))
+    await _open_session(ctx, db, user, response, remember=True)
+    audit(db, user.id, "auth.password_reset")
+    await db.commit()
+    await ctx.store.delete("reset")
+    # Los fallos con la contraseña olvidada no deben impedir entrar con la nueva en otro dispositivo.
+    await ctx.store.delete(f"password:{user.id}")
     return {"username": user.username}
 
 
