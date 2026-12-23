@@ -76,6 +76,11 @@ KINDS = {
         "Varias pistas coinciden (señal)", "candle",
         "Avisa cuando el precio hace un cambio reciente y al menos tres de las cinco pistas que mira la aplicación apuntan al mismo lado.", plain.SIGNAL_NOTE,
     ),
+    "strong_move": Kind(
+        "Subida o bajada fuerte", "system",
+        "Avisa cuando una criptomoneda se mueve en 24 horas al menos el triple de lo normal en ella. Vigila cada hora tu lista y las 12 del bot. Si se mueven varias a la vez, llega un solo aviso.",
+        "Cuenta algo que ya ha pasado. No es una oportunidad segura ni un consejo de compra.",
+    ),
     "stop_loss": Kind(
         "Venta por límite de pérdida (stop-loss)", "system",
         "Avisa cuando una operación simulada se cierra sola al llegar a su límite de pérdida.", _SIMULATED,
@@ -95,7 +100,7 @@ KINDS = {
     ),
     "disconnect": Kind("Fallo en los datos de mercado", "system", "Avisa cuando dejan de llegar precios y cuando vuelven."),
 }  # fmt: skip
-DEFAULT_RULES = ("signal", "stop_loss", "take_profit", "loss_limit", "disconnect")
+DEFAULT_RULES = ("signal", "strong_move", "stop_loss", "take_profit", "loss_limit", "disconnect")
 
 
 class TelegramNotifier:
