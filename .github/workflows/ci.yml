@@ -86,6 +86,36 @@ jobs:
           Invoke-RestMethod $url/api/auth/login -Method Post -ContentType application/json -Headers @{ Origin = $url } -Body '{"username":"prueba","password":"clave-de-prueba-1"}' -SessionVariable s
           if ((Invoke-RestMethod $url/api/status -WebSession $s).mobile_url -ne $url) { throw "Ajustes no muestra la dirección" }
           powershell -File scripts/windows.ps1 parar
+      # Un Tailscale de mentira: comprueba el recorrido del script, no la red privada.
+      - name: Fuera de casa, con Tailscale
+        run: |
+          $env:ProgramFiles = Join-Path $env:RUNNER_TEMP "Archivos de programa"
+          $env:FALSO = Join-Path $env:RUNNER_TEMP "falso"
+          New-Item -ItemType Directory -Force "$env:ProgramFiles\Tailscale", $env:FALSO | Out-Null
+          Add-Type -OutputAssembly "$env:ProgramFiles\Tailscale\tailscale.exe" -OutputType ConsoleApplication -TypeDefinition @'
+          using System; using System.IO;
+          class P { static int Main(string[] a) {
+            string d = Environment.GetEnvironmentVariable("FALSO"), dentro = Path.Combine(d, "dentro");
+            File.AppendAllText(Path.Combine(d, "ordenes.txt"), string.Join(" ", a) + "\n");
+            if (a[0] == "status") Console.WriteLine("{\"BackendState\":\"" + (File.Exists(dentro) ? "Running" : "NeedsLogin") + "\"}");
+            if (a[0] == "up") { Console.Error.WriteLine("Success."); File.WriteAllText(dentro, ""); }
+            if (a[0] == "ip") Console.WriteLine("100.64.0.9");
+            return 0; } }
+          '@
+          powershell -File scripts/windows.ps1 remoto -SinNavegador
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $ordenes = Get-Content "$env:FALSO\ordenes.txt"
+          foreach ($o in "up --unattended --timeout=10m", "serve --bg --tcp=55055 tcp://127.0.0.1:55055") { if ($ordenes -notcontains $o) { throw "No ejecuta: $o" } }
+          if ((Get-NetTCPConnection -LocalPort 55055 -State Listen).LocalAddress -ne "127.0.0.1") { throw "Escucha fuera de este PC" }
+          # Tras reiniciar como siempre, la dirección remota sigue valiendo.
+          powershell -File scripts/windows.ps1 iniciar -SinNavegador
+          $entrar = @{ Uri = "http://localhost:55055/api/auth/login"; Method = "Post"; ContentType = "application/json"; Body = '{"username":"prueba","password":"clave-de-prueba-1"}' }
+          Invoke-RestMethod @entrar -Headers @{ Origin = "http://100.64.0.9:55055" } -SessionVariable s
+          if ((Invoke-RestMethod http://localhost:55055/api/status -WebSession $s).remote_url -ne "http://100.64.0.9:55055") { throw "Ajustes no muestra la dirección" }
+          powershell -File scripts/windows.ps1 remoto -Quitar
+          if ((Get-Content "$env:FALSO\ordenes.txt") -notcontains "serve --tcp=55055 off") { throw "No apaga el acceso" }
+          if (Test-Path .local/remoto.txt) { throw "Recuerda la dirección" }
+          powershell -File scripts/windows.ps1 parar
       - name: Copia, restauración y arranque con Windows
         run: |
           powershell -File scripts/windows.ps1 iniciar -SinNavegador

@@ -1,10 +1,11 @@
 ﻿# Arranca o para DARTAN TRADE en Windows sin Docker, con SQLite y caché en memoria.
 # Con -Movil también se puede abrir desde los dispositivos de la misma red wifi.
 # restaurar: vuelve a una copia de seguridad. actualizar: descarga la última versión y arranca como la vez anterior.
+# remoto: deja entrar desde fuera de casa a los dispositivos de tu cuenta de Tailscale. Con -Quitar, lo apaga.
 # autoarranque: enciende o apaga el arranque al entrar en Windows.
 param(
-    [ValidateSet("iniciar", "parar", "restaurar", "actualizar", "autoarranque")][string]$Accion = "iniciar",
-    [switch]$SinNavegador, [switch]$Movil, [switch]$ComoAntes, [string]$Copia
+    [ValidateSet("iniciar", "parar", "restaurar", "actualizar", "remoto", "autoarranque")][string]$Accion = "iniciar",
+    [switch]$SinNavegador, [switch]$Movil, [switch]$ComoAntes, [switch]$Quitar, [string]$Copia
 )
 
 $ErrorActionPreference = "Stop"
@@ -19,6 +20,8 @@ $PuertoApi = 55056
 $Url = "http://localhost:$PuertoWeb"
 $Regla = "DARTAN TRADE movil"
 $Modo = Join-Path $Estado "modo.txt"
+$Remoto = Join-Path $Estado "remoto.txt"
+$Tailscale = Join-Path $env:ProgramFiles "Tailscale\tailscale.exe"
 $Copias = Join-Path $Backend "backups"
 $Acceso = Join-Path ([Environment]::GetFolderPath("Startup")) "DARTAN TRADE.lnk"
 
@@ -95,6 +98,49 @@ function Enable-AccesoMovil {
     if (-not (Get-NetFirewallRule -DisplayName $Regla -ErrorAction SilentlyContinue)) { throw "Sin ese permiso el móvil no puede conectarse. Vuelve a abrir movil.cmd y pulsa Sí." }
 }
 
+# Ejecuta Tailscale y, si pide abrir una página para iniciar sesión, la abre.
+function Invoke-Tailscale([string]$Argumentos) {
+    $abierta = $false
+    # Tailscale escribe por la salida de errores aunque vaya bien: cmd las une sin que PowerShell pare.
+    cmd.exe /d /c "`"$Tailscale`" $Argumentos 2>&1" | ForEach-Object {
+        Write-Host $_
+        if (-not $abierta -and "$_" -match "https://login\.tailscale\.com/\S+") {
+            $abierta = $true
+            Start-Process $Matches[0]
+        }
+    }
+    if ($LASTEXITCODE -ne 0) { throw "Tailscale no ha podido terminar. Vuelve a abrir remoto.cmd." }
+}
+
+function Get-EstadoTailscale {
+    try { (cmd.exe /d /c "`"$Tailscale`" status --json 2>nul" | Out-String | ConvertFrom-Json).BackendState } catch { $null }
+}
+
+# Instala Tailscale si falta, espera a que la persona inicie sesión y devuelve la dirección del PC en su red privada.
+function Connect-Tailscale {
+    if (-not (Test-Path $Tailscale)) {
+        if (-not (Get-Command winget -ErrorAction SilentlyContinue)) { throw "Instala Tailscale desde https://tailscale.com/download y vuelve a abrir remoto.cmd." }
+        Write-Host "Windows va a pedir permiso para instalar Tailscale. Pulsa Sí."
+        winget.exe install --id Tailscale.Tailscale --exact --source winget --accept-source-agreements --accept-package-agreements | Out-Host
+        if (-not (Test-Path $Tailscale)) { throw "Tailscale no se ha instalado. Vuelve a abrir remoto.cmd y pulsa Sí cuando Windows lo pida." }
+    }
+    for ($i = 0; $i -lt 30 -and (Get-EstadoTailscale) -in $null, "NoState", "Starting"; $i++) { Start-Sleep -Seconds 1 }
+    if ((Get-EstadoTailscale) -ne "Running") {
+        Write-Host "Inicia sesión en la página que se abre, con la misma cuenta que en el móvil." -ForegroundColor Green
+        Invoke-Tailscale "up --unattended --timeout=10m"
+    } else {
+        Invoke-Tailscale "set --unattended"
+    }
+    $ip = "$(@(cmd.exe /d /c "`"$Tailscale`" ip -4 2>nul")[0])".Trim()
+    if ($ip -notmatch "^100\.\d+\.\d+\.\d+$") { throw "Tailscale no ha dado una dirección a este PC. Vuelve a abrir remoto.cmd." }
+    $ip
+}
+
+function Disable-Remoto {
+    if (Test-Path $Remoto) { Remove-Item $Remoto }
+    if (Test-Path $Tailscale) { cmd.exe /d /c "`"$Tailscale`" serve --tcp=$PuertoWeb off 2>&1" | Out-Host }
+}
+
 # Sustituye la base de datos por una copia. La actual no se borra: queda al lado con otro nombre.
 function Restore-Copia {
     $lista = @(Get-ChildItem $Copias -Filter "dartan-*.db" -ErrorAction SilentlyContinue | Sort-Object Name -Descending)
@@ -157,18 +203,35 @@ try {
         if (-not (Restore-Copia)) { exit 0 }
         $ComoAntes = $true
     }
+    if ($Accion -eq "remoto") {
+        if ($Quitar) {
+            Disable-Remoto
+            Write-Host "Ya no se puede entrar desde fuera de casa."
+            exit 0
+        }
+        # Antes de parar nada: si algo falla, la aplicación sigue en marcha como estaba.
+        Set-Content $Remoto "http://$(Connect-Tailscale):$PuertoWeb"
+        $ComoAntes = $true
+    }
     if ($ComoAntes) { $Movil = (Test-Path $Modo) -and ((Get-Content $Modo -Raw).Trim() -eq "movil") }
     Stop-Dartan
     if ($Accion -eq "parar") { Write-Host "DARTAN TRADE está parado."; exit 0 }
 
     if (-not (Get-Command node -ErrorAction SilentlyContinue)) { throw "Hace falta Node.js 22 o posterior: https://nodejs.org" }
     foreach ($puerto in $PuertoWeb, $PuertoApi) {
-        if (Get-NetTCPConnection -LocalPort $puerto -State Listen -ErrorAction SilentlyContinue) {
+        # Tailscale escucha en su propia dirección (100.x) y no estorba.
+        if (Get-NetTCPConnection -LocalPort $puerto -State Listen -ErrorAction SilentlyContinue | Where-Object { $_.LocalAddress -in "0.0.0.0", "::", "127.0.0.1", "::1" }) {
             throw "Otro programa ya usa el puerto $puerto."
         }
     }
 
     $escucha = "127.0.0.1"
+    $origenes = @($Url, "http://127.0.0.1:$PuertoWeb")
+    $urlRemota = if (Test-Path $Remoto) { (Get-Content $Remoto -Raw).Trim() }
+    if ($urlRemota) {
+        $origenes += $urlRemota
+        $env:DARTAN_REMOTE_URL = $urlRemota
+    }
     if ($Movil) {
         # Al entrar en Windows, la wifi tarda unos segundos en conectarse.
         for ($i = 0; $ComoAntes -and $i -lt 20; $i++) {
@@ -177,9 +240,10 @@ try {
         $urlMovil = "http://$(Get-RedLocal):$PuertoWeb"
         Enable-AccesoMovil
         $escucha = "0.0.0.0"
-        $env:DARTAN_ALLOWED_ORIGINS = "$Url,http://127.0.0.1:$PuertoWeb,$urlMovil"
+        $origenes += $urlMovil
         $env:DARTAN_MOBILE_URL = $urlMovil
     }
+    if ($Movil -or $urlRemota) { $env:DARTAN_ALLOWED_ORIGINS = $origenes -join "," }
 
     $env:PYTHONUTF8 = "1"
     $env:BACKEND_URL = "http://127.0.0.1:$PuertoApi"
@@ -209,12 +273,13 @@ try {
     Write-Host "Arrancando..."
     $lista = @(Start-Servicio "api" $python @("-m", "uvicorn", "app.main:create_app", "--factory", "--host", "127.0.0.1", "--port", $PuertoApi) $Backend)
     ConvertTo-Json $lista | Set-Content $Procesos
-    if ($Movil) {
+    if ($Movil -or $urlRemota) {
         # Sin cuenta, cualquiera de la red podría crearla: se comprueba antes de abrir la web.
         Wait-Respuesta "http://127.0.0.1:$PuertoApi/api/health"
         if ((Invoke-RestMethod "http://127.0.0.1:$PuertoApi/api/auth/state").setup_required) {
             Stop-Dartan
-            throw "Abre primero iniciar.cmd y crea tu cuenta. Después abre movil.cmd."
+            if ($urlRemota) { Disable-Remoto }
+            throw "Abre primero iniciar.cmd y crea tu cuenta. Después abre movil.cmd o remoto.cmd."
         }
     }
     $lista += Start-Servicio "web" (Get-Command node).Source @("node_modules/next/dist/bin/next", "start", "-H", $escucha, "-p", $PuertoWeb) $Frontend
@@ -228,6 +293,14 @@ try {
         Write-Host "En el móvil, conectado a la misma wifi, escribe esta dirección:" -ForegroundColor Green
         Write-Host "    $urlMovil" -ForegroundColor Green
         Write-Host "También la tienes en Ajustes. Esta ventana se puede cerrar."
+    }
+    if ($Accion -eq "remoto") {
+        # La web sigue escuchando solo en este PC: Tailscale le pasa las conexiones de los dispositivos de la cuenta.
+        Invoke-Tailscale "serve --bg --tcp=$PuertoWeb tcp://127.0.0.1:$PuertoWeb"
+        Write-Host ""
+        Write-Host "En el móvil, con Tailscale encendido, escribe esta dirección en la app:" -ForegroundColor Green
+        Write-Host "    $($urlRemota.Substring(7))" -ForegroundColor Green
+        Write-Host "Sirve en casa y fuera. También la tienes en Ajustes. Esta ventana se puede cerrar."
     }
     if (-not $SinNavegador) { Start-Process $Url }
 } catch {

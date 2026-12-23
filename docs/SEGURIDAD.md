@@ -25,6 +25,12 @@
 - La app Android solo admite HTTP con direcciones privadas, solo carga el PC elegido y abre los demás enlaces en el navegador.
 - **Buscar mi PC** elige el primer equipo de la red que responde como la aplicación. Otro equipo de la misma red podría hacerse pasar por ella.
 
+### Desde fuera de casa
+
+- Está apagado salvo que se abra `remoto.cmd`. También exige que ya exista la cuenta de propietario.
+- La web sigue escuchando solo en `127.0.0.1`. Tailscale le pasa el puerto 55055 únicamente a los dispositivos de esa red privada, con la conexión cifrada entre ellos. No abre puertos en el router ni usa Funnel, que publicaría en Internet.
+- Quien entre en la cuenta de Tailscale llega a la pantalla de inicio de sesión: protege esa cuenta y activa la verificación en dos pasos.
+
 ## Antes de abrirla a Internet
 
 1. Pon delante un proxy con HTTPS (Caddy, Nginx o Traefik).
