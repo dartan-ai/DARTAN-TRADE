@@ -20,7 +20,7 @@ async def buy(client, **kw):
 
 # ---- autenticación ------------------------------------------------------------------
 async def test_every_private_route_needs_a_session(anon, app):
-    public = {"/api/health", "/api/auth/state", "/api/auth/setup", "/api/auth/login", "/api/auth/logout"}
+    public = {"/api/health", "/api/auth/state", "/api/auth/setup", "/api/auth/login", "/api/auth/logout", "/api/auth/reset"}
     checked = 0
     for path, ops in app.openapi()["paths"].items():
         if path in public:

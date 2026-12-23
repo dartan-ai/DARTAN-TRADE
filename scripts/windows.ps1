@@ -2,9 +2,10 @@
 # Con -Movil también se puede abrir desde los dispositivos de la misma red wifi.
 # restaurar: vuelve a una copia de seguridad. actualizar: descarga la última versión y arranca como la vez anterior.
 # remoto: deja entrar desde fuera de casa a los dispositivos de tu cuenta de Tailscale. Con -Quitar, lo apaga.
+# contrasena: da un código para poner otra contraseña si se ha olvidado.
 # autoarranque: enciende o apaga el arranque al entrar en Windows.
 param(
-    [ValidateSet("iniciar", "parar", "restaurar", "actualizar", "remoto", "autoarranque")][string]$Accion = "iniciar",
+    [ValidateSet("iniciar", "parar", "restaurar", "actualizar", "remoto", "contrasena", "autoarranque")][string]$Accion = "iniciar",
     [switch]$SinNavegador, [switch]$Movil, [switch]$ComoAntes, [switch]$Quitar, [string]$Copia
 )
 
@@ -204,6 +205,15 @@ function Switch-Autoarranque {
 try {
     New-Item -ItemType Directory -Force $Estado | Out-Null
     if ($Accion -eq "autoarranque") { Switch-Autoarranque; exit 0 }
+    if ($Accion -eq "contrasena") {
+        Set-Location $Backend
+        $codigo = & (Join-Path $Backend ".venv\Scripts\python.exe") -m app.core.reset
+        if ($LASTEXITCODE -ne 0) { throw "No se ha podido crear el código." }
+        Write-Host "En la pantalla de inicio de sesión, pulsa 'He olvidado mi contraseña' y escribe este código:"
+        Write-Host "    $codigo" -ForegroundColor Green
+        Write-Host "Sirve una sola vez, durante una hora. No se lo des a nadie."
+        exit 0
+    }
     if ($Accion -eq "actualizar") {
         Set-Location $Raiz
         # Antes de parar nada: si la descarga falla, la aplicación sigue en marcha como estaba.

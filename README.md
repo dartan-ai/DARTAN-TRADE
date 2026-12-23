@@ -57,6 +57,7 @@ Necesitas Git, Python 3.12 o posterior y Node.js 22 o posterior. Clona el reposi
 - `parar.cmd` detiene la aplicación. Tras reiniciar el PC, vuelve a abrir `iniciar.cmd`.
 - `actualizar.cmd` descarga la última versión y vuelve a arrancar como estaba. Si la base de datos cambia, antes guarda una copia.
 - `arrancar-con-windows.cmd` hace que arranque solo al entrar en Windows. Vuelve a abrirlo para quitarlo.
+- Si olvidas la contraseña, `contrasena.cmd` da un código para poner otra desde la pantalla de inicio de sesión. Con Docker: `docker compose exec api python -m app.core.reset`.
 - `restaurar.cmd` vuelve a una copia de seguridad. La base de datos que tenías no se borra: queda al lado con otro nombre.
 - Los datos se guardan en `backend/dartan.db`, las 14 últimas copias diarias en `backend/backups` y los registros en `.local`.
 - `backend/dartan.key` cifra el token de Telegram y la verificación en dos pasos. Si la pierdes, entra con un código de recuperación y configúralos otra vez.
