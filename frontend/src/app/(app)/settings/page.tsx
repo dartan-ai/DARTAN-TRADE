@@ -36,22 +36,36 @@ function Connections() {
   );
 }
 
+function Direccion({ url }: { url: string }) {
+  return <p className="select-all break-all rounded-sm border border-line bg-ground px-3 py-2.5 text-lg font-semibold text-ink">{url.replace("http://", "")}</p>;
+}
+
 function Mobile() {
   const status = useStatus();
   return (
     <Panel title="Usar en el móvil">
       <Result of={status}>
-        {(s) =>
-          s.mobile_url ? (
-            <div className="space-y-3 text-sm text-soft">
-              <p>Conecta el móvil a la misma wifi que este PC, abre la app de Dartan Trade y pulsa <strong className="text-ink">Buscar mi PC</strong>. Si no lo encuentra, escribe esta dirección:</p>
-              <p className="select-all break-all rounded-sm border border-line bg-ground px-3 py-2.5 text-lg font-semibold text-ink">{s.mobile_url}</p>
-              <p>El PC tiene que estar encendido. En esta red la conexión no va cifrada: úsala solo en tu wifi de casa.</p>
-            </div>
-          ) : (
-            <p className="text-sm text-soft">Ahora solo se puede abrir desde este PC. Para usarla también en el móvil, haz doble clic en <strong className="text-ink">movil.cmd</strong>, en la carpeta de Dartan Trade de tu PC.</p>
-          )
-        }
+        {(s) => (
+          <div className="space-y-3 text-sm text-soft">
+            {s.remote_url && (
+              <>
+                <p>Desde cualquier sitio, con <strong className="text-ink">Tailscale</strong> encendido en el móvil, escribe esta dirección en la app de Dartan Trade:</p>
+                <Direccion url={s.remote_url} />
+                <p>La conexión va cifrada y solo entran los dispositivos de tu cuenta de Tailscale. El PC tiene que estar encendido.</p>
+              </>
+            )}
+            {s.mobile_url && (
+              <>
+                <p>Conecta el móvil a la misma wifi que este PC, abre la app de Dartan Trade y pulsa <strong className="text-ink">Buscar mi PC</strong>. Si no lo encuentra, escribe esta dirección:</p>
+                <Direccion url={s.mobile_url} />
+                <p>El PC tiene que estar encendido. En esta red la conexión no va cifrada: úsala solo en tu wifi de casa.</p>
+              </>
+            )}
+            {!s.mobile_url && !s.remote_url && (
+              <p>Ahora solo se puede abrir desde este PC. En la carpeta de Dartan Trade de tu PC, haz doble clic en <strong className="text-ink">movil.cmd</strong> para usarla en tu wifi, o en <strong className="text-ink">remoto.cmd</strong> para usarla también fuera de casa.</p>
+            )}
+          </div>
+        )}
       </Result>
     </Panel>
   );
