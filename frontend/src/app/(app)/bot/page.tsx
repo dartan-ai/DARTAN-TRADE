@@ -125,7 +125,7 @@ function Settings({ b, tested }: { b: BotView; tested: LeverageView["evidence"][
         <Button type="submit" busy={save.isPending} disabled={!!wrong.m || !!wrong.l || (m === b.budget && l === b.daily_loss_pct)}>Guardar</Button>
       </form>
       <MinuteSwitch checked={b.minute} busy={minute.isPending} error={minute.error?.message} onChange={(v) => minute.mutate(v)}>
-        En la prueba de 2020 a 2025 dio casi igual: {money(own[1])} en vez de {money(own[0])} con sus 12 criptomonedas. Con las que nunca había usado acabó con {money(fresh[1])} en vez de {money(fresh[0])}, pero su peor bajada fue mayor: {fall[1]} % en vez de {fall[0]} %. Por eso empieza apagado.
+        En la prueba de 2020 a 2025 dio casi igual: {num(own[1], 0)} en vez de {num(own[0], 0)} con sus 12 criptomonedas. Con las que nunca había usado acabó con {num(fresh[1], 0)} en vez de {num(fresh[0], 0)}, pero su peor bajada fue mayor: {fall[1]} % en vez de {fall[0]} %. Por eso empieza apagado.
       </MinuteSwitch>
     </Panel>
   );

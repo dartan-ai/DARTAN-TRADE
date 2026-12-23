@@ -5,7 +5,7 @@ import { AssetName } from "@/components/asset-logo";
 import { Diary, MinuteSwitch, Watching } from "@/components/bot/shared";
 import { Button, Confirm, cx, Empty, Field, Notice, Panel, Stat, Toggle } from "@/components/ui";
 import { api, useAction } from "@/lib/api";
-import { ago, dateTime, editable, money, parseDecimal, pct, price, shortDateTime, tone } from "@/lib/format";
+import { ago, dateTime, editable, money, num, parseDecimal, pct, price, shortDateTime, tone } from "@/lib/format";
 import type { LeverageView } from "@/lib/types";
 
 const REFRESH = ["leverage", "kinds", "rules"];
@@ -80,7 +80,7 @@ function OpenTrades({ b }: { b: LeverageView }) {
       {b.open.map((p) => (
         <li key={p.id} className="border-b border-line/60 p-4 last:border-b-0 lg:px-5">
           <div className="flex items-baseline justify-between gap-3">
-            <span className="flex items-baseline gap-2"><AssetName symbol={p.symbol} short /><span className="text-sm text-soft">x{p.leverage}</span></span>
+            <span className="flex items-center gap-2"><AssetName symbol={p.symbol} short /><span className="text-sm text-soft">x{p.leverage}</span></span>
             <span className={cx("figures font-semibold", tone(p.pnl))}>{money(p.pnl, true)}</span>
           </div>
           <p className="mt-2 max-w-[75ch] text-sm text-soft">{p.why}</p>
@@ -118,11 +118,11 @@ function Levels({ b }: { b: LeverageView }) {
     <tbody>
       <tr><th colSpan={all.length + 1} className="whitespace-normal! pt-4! text-left font-medium text-ink!">{label}</th></tr>
       {([
-        [`Los ${money(b.evidence.budget)} habrían acabado en`, (v) => money(v.final)],
+        [`Los ${num(b.evidence.budget, 0)} habrían acabado en`, (v) => num(v.final, 0)],
         ["Peor bajada desde su máximo", (v) => `${v.drawdown_pct} %`],
         ["Peor día", (v) => `${v.worst_day_pct} %`.replace("-", "−")],
         ["Años en que perdió la mitad o más", (v) => `${v.half_pct} de 100`],
-        ["Solo el último año", (v) => money(v.last_year)],
+        ["Solo el último año", (v) => num(v.last_year, 0)],
       ] as [string, (v: LeverageView["evidence"]["levels"][number]["own"]) => string][]).map(([name, value]) => (
         <tr key={name}>
           <td className="whitespace-normal! text-soft">{name}</td>
@@ -139,7 +139,7 @@ function Levels({ b }: { b: LeverageView }) {
             <button key={l} type="button" aria-pressed={l === picked} onClick={() => setPicked(l)} className={cx("h-11 flex-1 rounded-sm border text-base font-semibold", l === picked ? "border-brand bg-raised text-brand" : "border-line text-soft hover:bg-raised")}>x{l}</button>
           ))}
         </div>
-        <p className="mt-3 text-sm text-soft">Con x{picked}, una compra en la que pone 50 mueve {money(50 * picked)}. Si sube un 10 % gana {money(5 * picked)}, y si baja un 10 % pierde {money(5 * picked)}.</p>
+        <p className="mt-3 text-sm text-soft">Con x{picked}, una compra en la que pone 50 mueve {num(50 * picked, 0)}. Si sube un 10 % gana {num(5 * picked, 0)}, y si baja un 10 % pierde {num(5 * picked, 0)}.</p>
         {picked !== b.leverage && <Button className="mt-3" busy={save.isPending} onClick={() => save.mutate({ leverage: picked })}>Usar x{picked}</Button>}
         {save.error && <div className="mt-3"><Notice kind="error">{save.error.message}</Notice></div>}
       </div>
@@ -179,7 +179,7 @@ function Settings({ b }: { b: LeverageView }) {
         <Button type="submit" busy={save.isPending} disabled={!!wrong.m || !!wrong.l || (m === b.budget && l === b.daily_loss_pct)}>Guardar</Button>
       </form>
       <MinuteSwitch checked={b.minute} busy={minute.isPending} error={minute.error?.message} onChange={(v) => minute.mutate({ minute: v })}>
-        En la prueba con x2, de 2020 a 2025, dio casi igual: {money(own[1])} en vez de {money(own[0])} con sus 12 criptomonedas, y {money(fresh[1])} en vez de {money(fresh[0])} con las que nunca había usado, con una bajada algo peor ({fall[1]} % en vez de {fall[0]} %).
+        En la prueba con x2, de 2020 a 2025, dio casi igual: {num(own[1], 0)} en vez de {num(own[0], 0)} con sus 12 criptomonedas, y {num(fresh[1], 0)} en vez de {num(fresh[0], 0)} con las que nunca había usado, con una bajada algo peor ({fall[1]} % en vez de {fall[0]} %).
       </MinuteSwitch>
     </Panel>
   );

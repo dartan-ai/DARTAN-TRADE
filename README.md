@@ -13,6 +13,7 @@ Plataforma de análisis de mercado, señales explicables y simulación de operac
 | Practicar, Mi cartera, Límites de riesgo, Avisos, Historial, Ajustes | Funciona |
 | Bot automático (compra y vende solo, con dinero ficticio) | Funciona. No está demostrado que gane |
 | Estrategias (13), Probar con el pasado | Funciona |
+| Movimientos fuertes (avisa de subidas y bajadas grandes y dice qué ha solido pasar después) | Funciona. Solo informa: operarlos perdió dinero en las 10 pruebas |
 | Análisis con IA, Noticias | Funciona |
 | App Android para usarla desde el móvil | Funciona en la misma wifi que el PC |
 | Avisos por Telegram, conectados desde Ajustes | Funciona contra un servidor de prueba. Falta comprobarlo con una cuenta real |
@@ -119,8 +120,9 @@ Para ejecutar las del backend sobre PostgreSQL y Redis, define `DARTAN_TEST_DATA
 - Ni las señales ni las estrategias han demostrado ventaja después de costes: los resultados están en [docs/FASE-2.md](docs/FASE-2.md). La confluencia mide coincidencia de evidencias, no probabilidad de acierto.
 - **AI Intelligence no predice si el precio subirá o bajará:** en los siete casos medidos ningún modelo superó a la referencia. Sí mejora la estimación de cuánto puede moverse. Las cifras están en [docs/FASE-3.md](docs/FASE-3.md).
 - **El bot automático no garantiza ganancias.** Con 200 habría perdido 4,78 en el último año y ganado 107,57 entre 2022 y 2025, con bajadas de hasta el 28 %. Método y cifras en [docs/BOT.md](docs/BOT.md).
+- **El bot apalancado puede perderlo todo.** Ningún nivel pasó la prueba de prudencia; empieza en x2, el más bajo. Cifras en [docs/BOT-APALANCADO.md](docs/BOT-APALANCADO.md) y, sobre comprar en cualquier minuto, en [docs/BOT-MINUTO.md](docs/BOT-MINUTO.md).
 - El sentimiento solo entiende titulares en inglés y acierta alrededor del 68 %. No interviene en las señales ni en las estrategias.
 - Una estrategia activada solo opera con el servidor encendido. Si una señal llega tarde, se descarta.
 - La comisión por defecto (0,80 %) es la tarifa taker del nivel más bajo de Kraken Pro en diciembre de 2026. Compruébala en [su página de tarifas](https://www.kraken.com/pro/fees).
 
-Más detalle en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md), [docs/FASE-1.md](docs/FASE-1.md), [docs/FASE-2.md](docs/FASE-2.md), [docs/FASE-3.md](docs/FASE-3.md), [docs/BOT.md](docs/BOT.md) y [docs/SEGURIDAD.md](docs/SEGURIDAD.md).
+Más detalle en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md), [docs/FASE-1.md](docs/FASE-1.md), [docs/FASE-2.md](docs/FASE-2.md), [docs/FASE-3.md](docs/FASE-3.md), [docs/BOT.md](docs/BOT.md), [docs/MOVIMIENTOS.md](docs/MOVIMIENTOS.md) y [docs/SEGURIDAD.md](docs/SEGURIDAD.md).

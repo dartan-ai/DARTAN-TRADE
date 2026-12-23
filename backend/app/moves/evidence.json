@@ -1,0 +1,183 @@
+{
+ "from": 1704067200,
+ "to": 1797984000,
+ "coins": 568,
+ "after": {
+  "up_strong": [
+   {
+    "h": 24,
+    "n": 25256,
+    "up": 42.8,
+    "low": -7.9,
+    "mid": -0.9,
+    "high": 7.6
+   },
+   {
+    "h": 168,
+    "n": 25139,
+    "up": 42.4,
+    "low": -18.8,
+    "mid": -2.3,
+    "high": 18.1
+   }
+  ],
+  "up_huge": [
+   {
+    "h": 24,
+    "n": 753,
+    "up": 31.1,
+    "low": -17.4,
+    "mid": -4.9,
+    "high": 10.5
+   },
+   {
+    "h": 168,
+    "n": 752,
+    "up": 33.5,
+    "low": -27.9,
+    "mid": -6.6,
+    "high": 17.9
+   }
+  ],
+  "down_strong": [
+   {
+    "h": 24,
+    "n": 28633,
+    "up": 49.8,
+    "low": -8.1,
+    "mid": 0.0,
+    "high": 7.1
+   },
+   {
+    "h": 168,
+    "n": 28595,
+    "up": 42.7,
+    "low": -18.3,
+    "mid": -2.3,
+    "high": 16.2
+   }
+  ],
+  "down_huge": [
+   {
+    "h": 24,
+    "n": 814,
+    "up": 46.7,
+    "low": -10.2,
+    "mid": -0.5,
+    "high": 13.0
+   },
+   {
+    "h": 168,
+    "n": 814,
+    "up": 40.9,
+    "low": -21.8,
+    "mid": -3.6,
+    "high": 29.2
+   }
+  ],
+  "usual": [
+   {
+    "h": 24,
+    "n": 275383,
+    "up": 47.0,
+    "low": -6.3,
+    "mid": -0.3,
+    "high": 5.9
+   },
+   {
+    "h": 168,
+    "n": 274646,
+    "up": 42.4,
+    "low": -17.4,
+    "mid": -2.1,
+    "high": 15.5
+   }
+  ]
+ },
+ "rules_from": 1577836800,
+ "rules_to": 1704067200,
+ "budget": 200,
+ "cost_pct": 2.0,
+ "rules": [
+  {
+   "name": "Comprar tras una subida",
+   "hours": 24,
+   "trades": 610,
+   "win_rate": 31,
+   "mean_pct": -1.6,
+   "final": 25
+  },
+  {
+   "name": "Comprar tras una subida",
+   "hours": 168,
+   "trades": 745,
+   "win_rate": 32,
+   "mean_pct": -0.69,
+   "final": 24
+  },
+  {
+   "name": "Comprar tras una bajada",
+   "hours": 24,
+   "trades": 1027,
+   "win_rate": 46,
+   "mean_pct": -0.78,
+   "final": 25
+  },
+  {
+   "name": "Comprar tras una bajada",
+   "hours": 168,
+   "trades": 823,
+   "win_rate": 37,
+   "mean_pct": -0.34,
+   "final": 24
+  },
+  {
+   "name": "Apostar a la baja tras una subida",
+   "hours": 24,
+   "trades": 413,
+   "win_rate": 33,
+   "mean_pct": -2.44,
+   "final": 25
+  },
+  {
+   "name": "Apostar a la baja tras una subida",
+   "hours": 168,
+   "trades": 243,
+   "win_rate": 24,
+   "mean_pct": -4.18,
+   "final": 24
+  },
+  {
+   "name": "Apostar a la baja tras una bajada",
+   "hours": 24,
+   "trades": 320,
+   "win_rate": 21,
+   "mean_pct": -2.99,
+   "final": 25
+  },
+  {
+   "name": "Apostar a la baja tras una bajada",
+   "hours": 168,
+   "trades": 251,
+   "win_rate": 29,
+   "mean_pct": -3.7,
+   "final": 25
+  },
+  {
+   "name": "Lo que diga una IA",
+   "hours": 24,
+   "trades": 1013,
+   "win_rate": 45,
+   "mean_pct": -0.75,
+   "final": 25
+  },
+  {
+   "name": "Lo que diga una IA",
+   "hours": 168,
+   "trades": 587,
+   "win_rate": 35,
+   "mean_pct": -1.07,
+   "final": 23
+  }
+ ]
+}

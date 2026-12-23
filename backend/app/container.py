@@ -23,6 +23,7 @@ from app.market.history import HistoryService
 from app.market.logos import LogoService
 from app.market.service import MarketService
 from app.ml.service import IntelligenceService
+from app.moves.service import MoveService
 from app.news.service import NewsService
 from app.paper.service import PaperService
 from app.providers.base import MarketDataProvider
@@ -63,9 +64,10 @@ class Container:
         self.backtests = BacktestService(self.sessions, history)
         self.intelligence = IntelligenceService(self.sessions, history)
         self.news = NewsService(self.sessions, self.alerts, self.bus, settings.quote_currency, self._news_off())
+        self.moves = MoveService(self.sessions, self.market, self.alerts, settings.quote_currency.upper(), lambda: self.live.watched())
         self.live = LiveService(
             self.sessions, self.market, self.analysis, self.paper, self.alerts, self.bus, settings, self.strategies, self.bot,
-            self.leverage, self.eye,
+            self.leverage, self.eye, self.moves,
         )  # fmt: skip
 
     def _news_off(self) -> str | None:

@@ -6,6 +6,8 @@ El bot compra y vende solo en la cuenta simulada, con precios reales y dinero fi
 
 ## Qué hace
 
+Hay dos bots con las mismas reglas: este y otro [con apalancamiento](BOT-APALANCADO.md), cada uno con su dinero ficticio. Los dos miran el mercado cada minuto y lo enseñan en vivo. Este compra al cierre del día, salvo que se encienda «Comprar en cualquier minuto» ([medición](BOT-MINUTO.md)).
+
 Una vez al día, al cerrar la vela diaria (medianoche UTC), o al arrancar si el PC estaba apagado:
 
 1. Lee 12 criptomonedas y cuenta cuántas de estas 4 condiciones de subida cumplen: Supertrend al alza, medias en orden, máximo de 20 días superado y precio sobre la media de 100 días.

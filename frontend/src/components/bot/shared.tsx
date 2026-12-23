@@ -4,7 +4,7 @@ import { Check, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { AssetName } from "@/components/asset-logo";
 import { cx, Empty, Notice, Panel, Toggle } from "@/components/ui";
-import { ago, base, pct, price, shortDateTime } from "@/lib/format";
+import { ago, pct, price, shortDateTime } from "@/lib/format";
 import type { BotBase } from "@/lib/types";
 
 function Coin({ b, c, calm }: { b: BotBase; c: BotBase["now"]["coins"][number]; calm: boolean }) {
@@ -47,12 +47,11 @@ export function Watching({ b }: { b: BotBase }) {
   if (now.at === null) return <Panel title="Qué ve ahora mismo" flush><Empty>Está mirando los precios. La primera vez tarda alrededor de un minuto.</Empty></Panel>;
   const calm = (now.leader ?? 0) >= now.leader_needed;
   const ready = now.coins.filter((c) => c.score >= b.needed).length;
-  const btc = base(now.coins.find((c) => c.symbol.startsWith("BTC/"))?.symbol ?? "BTC");
   return (
     <Panel title="Qué ve ahora mismo" aside={`Ha mirado ${ago(now.at)}`} flush>
       <p className="border-b border-line/60 px-4 py-3 text-sm lg:px-5">
         {ready ? `${ready === 1 ? "Una cumple" : `${ready} cumplen`} las ${b.needed} condiciones que pide. ` : `Ninguna cumple las ${b.needed} condiciones que pide para comprar. `}
-        <span className="text-soft">{calm ? "Bitcoin acompaña." : `Además, ${btc} cumple ${now.leader} de 4 y necesita ${now.leader_needed}: mientras cae, no compra nada.`}</span>
+        <span className="text-soft">{calm ? "Bitcoin acompaña." : `Además, Bitcoin cumple ${now.leader} de 4 y necesita ${now.leader_needed}: mientras cae, no compra nada.`}</span>
       </p>
       <ul>{now.coins.map((c) => <Coin key={c.symbol} b={b} c={c} calm={calm} />)}</ul>
     </Panel>

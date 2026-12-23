@@ -19,6 +19,7 @@ from app.core.logging import get_logger
 from app.db.models import AlertRule, Signal, WatchlistItem
 from app.db.session import upsert_ignore
 from app.market.service import BACKGROUND, MarketService
+from app.moves.service import MoveService
 from app.paper.service import PaperService
 from app.providers.base import MarketDataProvider, ProviderError, Quote
 from app.services.analysis import AnalysisService
@@ -43,10 +44,11 @@ class LiveService:
         bot: BotService,
         leverage: LeverageService,
         eye: Eye,
+        moves: MoveService,
     ) -> None:
         self._sessions, self._market, self._analysis = sessions, market, analysis
         self._paper, self._alerts, self._bus, self._settings = paper, alerts, bus, settings
-        self._strategies, self._bot, self._leverage, self._eye = strategies, bot, leverage, eye
+        self._strategies, self._bot, self._leverage, self._eye, self._moves = strategies, bot, leverage, eye, moves
         self._tasks: list[asyncio.Task] = []
         self._streams: dict[str, tuple[frozenset[str], asyncio.Task]] = {}
         self.streaming: dict[str, bool] = {}
@@ -67,6 +69,7 @@ class LiveService:
             (self._scan_loop, 10.0),
             (self._strategy_loop, 10.0),
             (self._bot_loop, 10.0),
+            (self._moves_loop, 10.0),
         )
         self._tasks = [asyncio.create_task(self._forever(fn, every), name=fn.__name__) for fn, every in loops]
 
@@ -221,6 +224,10 @@ class LiveService:
             await self._eye.refresh()
         await self._bot.step()
         await self._leverage.step()
+
+    async def _moves_loop(self) -> None:
+        BACKGROUND.set(True)
+        await self._moves.step()
 
     # ---- velas -------------------------------------------------------------------
     async def _scan_loop(self) -> None:
