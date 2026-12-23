@@ -101,6 +101,7 @@ jobs:
             if (a[0] == "ip") Console.WriteLine("100.64.0.9");
             return 0; } }
           '@
+          Set-Content .local/modo.txt pc  # el paso anterior lo deja en «movil», y remoto respeta el modo que haya
           powershell -File scripts/windows.ps1 remoto -SinNavegador
           if ($LASTEXITCODE -ne 0) { exit 1 }
           $ordenes = Get-Content "$env:FALSO\ordenes.txt"
