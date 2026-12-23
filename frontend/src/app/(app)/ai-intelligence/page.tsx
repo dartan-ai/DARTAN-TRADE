@@ -2,6 +2,7 @@
 
 import { FileText } from "lucide-react";
 import { useState } from "react";
+import { AssetLogo } from "@/components/asset-logo";
 import { Insight } from "@/components/insight";
 import { SymbolSelect } from "@/components/market";
 import { Button, cx, Empty, Notice, Page, Panel, Result, TimeframePicker } from "@/components/ui";
@@ -18,7 +19,7 @@ function Previous({ rows, selected, onSelect }: { rows: InsightRow[]; selected: 
     <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Análisis anteriores">
       {rows.slice(0, 20).map((r) => (
         <button key={r.id} type="button" aria-pressed={r.id === selected} onClick={() => onSelect(r)} className={cx("shrink-0 rounded-sm border px-3 py-1.5 text-left text-xs", r.id === selected ? "border-info bg-raised" : "border-line hover:bg-raised")}>
-          <strong className="font-semibold">{r.symbol} {r.timeframe}</strong> <span className="text-faint">{STATUS[r.status] || ago(r.created_at)}</span>
+          <strong className="inline-flex items-center gap-1.5 font-semibold"><AssetLogo symbol={r.symbol} size={16} />{r.symbol} {r.timeframe}</strong> <span className="text-faint">{STATUS[r.status] || ago(r.created_at)}</span>
         </button>
       ))}
     </div>

@@ -2,10 +2,11 @@
 
 import { SlidersHorizontal } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useAccount, useAnalysis, useCandles, useSignals } from "@/lib/api";
 import { fullDateTime, providerName } from "@/lib/format";
 import { usePref } from "@/lib/prefs";
+import { TF_SECONDS } from "@/lib/live-bar";
 import type { Timeframe } from "@/lib/types";
 import { DEFAULT_STUDIES, OVERLAYS, PANES, type StudyId } from "./chart";
 import { LiveChange, LivePrice, SymbolSelect } from "./market";
@@ -48,6 +49,20 @@ export function ChartPanel({
 }: { symbol: string; timeframe: Timeframe; onSymbol: (s: string) => void; onTimeframe: (t: Timeframe) => void; height?: string }) {
   const [studies, setStudies] = usePref<StudyId[]>("studies", DEFAULT_STUDIES);
   const candles = useCandles(symbol, timeframe);
+  const { refetch } = candles;
+  // Al cerrar una vela se piden las nuevas, con segundo y medio de margen para que el exchange la publique.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const size = TF_SECONDS[timeframe] * 1000;
+    const plan = () => {
+      timer = setTimeout(() => {
+        if (!document.hidden) refetch({ cancelRefetch: false });
+        plan();
+      }, size - (Date.now() % size) + 1500);
+    };
+    plan();
+    return () => clearTimeout(timer);
+  }, [refetch, timeframe]);
   const analysis = useAnalysis(symbol, timeframe);
   const signals = useSignals({ symbol, timeframe, limit: 100 });
   const account = useAccount();

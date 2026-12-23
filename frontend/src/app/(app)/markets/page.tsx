@@ -3,10 +3,11 @@
 import { Plus, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useDeferredValue, useState } from "react";
-import { Watchlist } from "@/components/market";
+import { AssetName } from "@/components/asset-logo";
+import { LiveChange, LivePrice, Watchlist } from "@/components/market";
 import { Button, Empty, Notice, Page, Panel, Result, TimeframePicker } from "@/components/ui";
 import { api, useAction, useMarkets, useWatchlist } from "@/lib/api";
-import { BASIS, compact, num, pct, price, providerName, tone } from "@/lib/format";
+import { BASIS, compact, num, price, providerName } from "@/lib/format";
 import { useSelection } from "@/lib/selection";
 
 export default function MarketsPage() {
@@ -57,9 +58,9 @@ export default function MarketsPage() {
                   <tbody>
                     {d.rows.map((q) => (
                       <tr key={q.symbol} className="hover:bg-raised/60">
-                        <td><button type="button" className="font-semibold hover:text-info" onClick={() => go(q.symbol)}>{q.symbol}</button></td>
-                        <td className="num">{price(q.last)}</td>
-                        <td className={`num ${tone(q.change_pct)}`}>{pct(q.change_pct, true)}</td>
+                        <td><button type="button" className="hover:text-info" onClick={() => go(q.symbol)}><AssetName symbol={q.symbol} /></button></td>
+                        <td className="num"><LivePrice symbol={q.symbol} quote={q} /></td>
+                        <td className="num"><LiveChange symbol={q.symbol} fallback={q} /></td>
                         <td className="num text-soft">{compact(q.quote_volume)}</td>
                         <td className="num text-soft">{price(q.bid)} / {price(q.ask)}</td>
                         <td className="num text-soft">{q.spread_pct === null ? "–" : `${num(q.spread_pct, 3)} %`}</td>

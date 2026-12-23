@@ -25,10 +25,12 @@ class Settings(BaseSettings):
     default_assets: str = "BTC,ETH,SOL,XRP,BNB,ADA,DOGE,LINK"
     scan_timeframes: str = "15m,1h,4h"
     enable_background_tasks: bool = True
-    ticker_poll_seconds: float = 5.0
+    ticker_poll_seconds: float = 4.0
     quote_max_age_seconds: float = 30.0
     coingecko_enabled: bool = True
     news_enabled: bool = True
+    # Logotipos descargados. Se puede borrar: se vuelve a llenar solo.
+    cache_dir: str = ".cache"
 
     allowed_origins: str = "http://localhost:55055,http://127.0.0.1:55055"
     cookie_secure: bool = False

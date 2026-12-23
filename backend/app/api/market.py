@@ -3,7 +3,7 @@ import math
 from typing import Literal
 
 import pandas as pd
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Path, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select
 
@@ -117,10 +117,25 @@ async def market_list(
     return {"total": len(rows), "rows": [q.as_dict() for q in rows[:limit]]}
 
 
+@router.get("/market/logos")
+async def logos(ctx: Ctx, _: CurrentUser) -> list[str]:
+    """Activos con logotipo en el servidor. Los más conocidos ya vienen con la interfaz."""
+    return ctx.logos.available()
+
+
+@router.get("/market/logos/{base}")
+async def logo(ctx: Ctx, _: CurrentUser, base: str = Path(pattern=r"^[A-Z0-9]{1,15}$")) -> Response:
+    image = await ctx.logos.get(base)
+    if image is None:
+        raise NotFound(f"No hay logotipo de {base}")
+    return Response(image.data, media_type=image.type, headers={"Cache-Control": "private, max-age=604800"})
+
+
 @router.get("/market/candles")
 async def candles(ctx: Ctx, _: CurrentUser, symbol: str = SymbolQ, timeframe: Timeframe = "1h") -> dict:
     """Velas con sus indicadores. La última puede seguir abierta; las señales nunca la usan."""
     cs = await ctx.market.candles(symbol, timeframe)
+    ctx.live.view(symbol)
     df = await asyncio.to_thread(lambda: compute(frame(cs.rows), TF_SECONDS[timeframe]))
 
     def column(name: str) -> list[float | None]:

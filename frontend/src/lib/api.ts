@@ -45,11 +45,21 @@ export const query = (params: Record<string, string | number | null | undefined>
 };
 
 const s = 1000;
+const toSet = (names: string[]): ReadonlySet<string> => new Set(names);
 export const useMe = () =>
   useQuery({ queryKey: ["me"], queryFn: () => api<{ username: string }>("/auth/me"), staleTime: 60 * s, retry: false });
 export const useStatus = () => useQuery({ queryKey: ["status"], queryFn: () => api<Status>("/status"), refetchInterval: 10 * s });
 export const useOverview = () =>
-  useQuery({ queryKey: ["overview"], queryFn: () => api<Overview>("/market/overview"), refetchInterval: 60 * s });
+  useQuery({ queryKey: ["overview"], queryFn: () => api<Overview>("/market/overview"), refetchInterval: 5 * s });
+/** El servidor completa los logotipos durante sus primeros minutos. */
+export const useLogos = () =>
+  useQuery({
+    queryKey: ["logos"],
+    queryFn: () => api<string[]>("/market/logos"),
+    select: toSet,
+    staleTime: 60 * s,
+    refetchInterval: 60 * s,
+  });
 export const useWatchlist = (tf: Timeframe) =>
   useQuery({
     queryKey: ["watchlist", tf],
@@ -62,7 +72,7 @@ export const useMarkets = (search: string) =>
   useQuery({
     queryKey: ["markets", search],
     queryFn: () => api<{ total: number; rows: Quote[] }>(`/market/list${query({ search, limit: 200 })}`),
-    refetchInterval: 60 * s,
+    refetchInterval: 5 * s,
     placeholderData: (p) => p,
   });
 export const useSymbols = () =>
@@ -88,7 +98,7 @@ export const useAnalysis = (symbol: string, tf: Timeframe) =>
 export const useSignals = (f: { symbol?: string; timeframe?: string; direction?: Side | ""; limit?: number } = {}) =>
   useQuery({ queryKey: ["signals", f], queryFn: () => api<Signal[]>(`/signals${query(f)}`), refetchInterval: 60 * s });
 export const useAccount = () =>
-  useQuery({ queryKey: ["account"], queryFn: () => api<Account>("/paper/account"), refetchInterval: 5 * s });
+  useQuery({ queryKey: ["account"], queryFn: () => api<Account>("/paper/account"), refetchInterval: 2 * s });
 export const useEquity = () =>
   useQuery({
     queryKey: ["equity"],

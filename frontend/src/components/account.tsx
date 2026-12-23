@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { AssetName } from "./asset-logo";
 import { api, useAction } from "@/lib/api";
 import { dateTime, editable, money, parseDecimal, pct, price, providerName, qty, tone } from "@/lib/format";
 import type { Account, Position } from "@/lib/types";
@@ -76,7 +77,7 @@ export function Positions({ positions, compact }: { positions: Position[]; compa
             {positions.map((p) => (
               <tr key={p.id}>
                 <td>
-                  <span className="font-semibold">{p.symbol}</span>
+                  <AssetName symbol={p.symbol} />
                   {!compact && p.strategy && <span className="ml-2 text-xs text-info">{p.strategy}</span>}
                   {!compact && <span className="ml-2 text-xs text-faint">{p.simulated_data ? "datos simulados" : `${providerName(p.provider)}, ${p.market}`}</span>}
                 </td>

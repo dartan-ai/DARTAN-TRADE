@@ -5,14 +5,17 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { api, query, useAction, useSymbols, useWatchlist } from "@/lib/api";
 import { BASIS, base, compact, num, pct, price, providerName, tone } from "@/lib/format";
-import { useQuote } from "@/lib/live";
+import { newest, useQuote } from "@/lib/live";
 import type { Quote, Timeframe, WatchRow } from "@/lib/types";
+import { AssetLogo } from "./asset-logo";
 import { Button, cx, Empty, Result, TrendTag } from "./ui";
 
-/** Precio que destella en el sentido del último cambio. */
-export function LivePrice({ symbol, fallback, className }: { symbol: string; fallback?: number | null; className?: string }) {
-  const q = useQuote(symbol);
-  const value = q?.last ?? fallback;
+const EXPLAIN = "Precio en vivo: punto medio entre la mejor compra y la mejor venta";
+
+/** Precio en vivo, que destella en el sentido del último cambio. `fallback` se usa hasta que llega el primero. */
+export function LivePrice({ symbol, quote, fallback, className }: { symbol: string; quote?: Quote | null; fallback?: number | null; className?: string }) {
+  const q = newest(useQuote(symbol), quote);
+  const value = q?.mark ?? fallback;
   const previous = useRef(value);
   const [flash, setFlash] = useState<{ dir: "up" | "down"; n: number } | null>(null);
   useEffect(() => {
@@ -21,14 +24,14 @@ export function LivePrice({ symbol, fallback, className }: { symbol: string; fal
     if (before != null && value != null && before !== value) setFlash((f) => ({ dir: value > before ? "up" : "down", n: (f?.n ?? 0) + 1 }));
   }, [value]);
   return (
-    <span key={flash?.n} className={cx("rounded-sm", className)} style={flash ? { animation: `tick-${flash.dir} 700ms ease-out` } : undefined}>
+    <span key={flash?.n} title={q && q.mark !== q.last ? `${EXPLAIN}. Última operación: ${price(q.last)}` : undefined} className={cx("rounded-sm", className)} style={flash ? { animation: `tick-${flash.dir} 700ms ease-out` } : undefined}>
       {price(value)}
     </span>
   );
 }
 
 export function LiveChange({ symbol, fallback, showBasis }: { symbol: string; fallback?: Quote | null; showBasis?: boolean }) {
-  const q = useQuote(symbol) ?? fallback;
+  const q = newest(useQuote(symbol), fallback);
   return (
     <span className={tone(q?.change_pct)} title={q ? `Variación ${BASIS[q.change_basis]}` : undefined}>
       {pct(q?.change_pct, true)}
@@ -41,15 +44,18 @@ export function SymbolSelect({ id, value, onChange, optional }: { id?: string; v
   const symbols = useSymbols();
   const known = symbols.data ?? [];
   return (
-    <select id={id} aria-label={id ? undefined : "Activo"} className="field" value={value} onChange={(e) => onChange(e.target.value)}>
-      {optional && <option value="">{optional}</option>}
-      {value && !known.some((s) => s.symbol === value) && <option value={value}>{value}</option>}
-      {known.map((s) => (
-        <option key={s.symbol} value={s.symbol}>
-          {s.symbol}
-        </option>
-      ))}
-    </select>
+    <span className="relative block">
+      {value && <AssetLogo symbol={value} className="pointer-events-none absolute left-2 top-2" />}
+      <select id={id} aria-label={id ? undefined : "Activo"} className={cx("field", value && "pl-9!")} value={value} onChange={(e) => onChange(e.target.value)}>
+        {optional && <option value="">{optional}</option>}
+        {value && !known.some((s) => s.symbol === value) && <option value={value}>{value}</option>}
+        {known.map((s) => (
+          <option key={s.symbol} value={s.symbol}>
+            {s.symbol}
+          </option>
+        ))}
+      </select>
+    </span>
   );
 }
 
@@ -99,13 +105,14 @@ export function Watchlist({ timeframe, selected, onSelect, dense }: { timeframe:
                 {rows.map((r) => (
                   <tr key={r.symbol} className={cx("hover:bg-raised/60", r.symbol === selected && "bg-raised")}>
                     <td className={cx(r.symbol === selected && "shadow-[inset_2px_0_0_var(--color-info)]")}>
-                      <button type="button" onClick={() => onSelect(r.symbol)} className="font-semibold hover:text-info" title={`Ver ${r.symbol}`}>
+                      <button type="button" onClick={() => onSelect(r.symbol)} className="inline-flex items-center gap-2 align-middle font-semibold hover:text-info" title={`Ver ${r.symbol}`}>
+                        <AssetLogo symbol={r.symbol} />
                         {base(r.symbol)}
                       </button>
                       {!dense && r.quote && <span className="ml-2 text-xs text-faint">{providerName(r.quote.provider)}, {r.quote.market}</span>}
                     </td>
                     <td className="num">
-                      <LivePrice symbol={r.symbol} fallback={r.quote?.last} />
+                      <LivePrice symbol={r.symbol} quote={r.quote} />
                     </td>
                     <td className="num">
                       <LiveChange symbol={r.symbol} fallback={r.quote} />

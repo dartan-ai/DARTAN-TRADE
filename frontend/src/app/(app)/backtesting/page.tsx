@@ -3,6 +3,7 @@
 import { Download, FileText } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
+import { AssetLogo } from "@/components/asset-logo";
 import { BacktestResult, METHODS, VerdictTag } from "@/components/backtest";
 import { SymbolSelect } from "@/components/market";
 import { Button, cx, Empty, Field, Loading, Notice, Page, Panel, Result, TimeframePicker } from "@/components/ui";
@@ -117,7 +118,7 @@ function History({ rows, selected, onSelect }: { rows: BacktestRow[]; selected: 
         return (
           <li key={r.id} className="border-b border-line/60 last:border-b-0">
             <button type="button" aria-pressed={r.id === selected} onClick={() => onSelect(r.id)} className={cx("w-full px-4 py-2.5 text-left text-sm hover:bg-raised/60", r.id === selected && "bg-raised shadow-[inset_2px_0_0_var(--color-info)]")}>
-              <span className="flex justify-between gap-2"><strong className="font-semibold">{r.symbol} {r.timeframe}</strong><span className="text-xs text-faint">{ago(r.created_at)}</span></span>
+              <span className="flex justify-between gap-2"><strong className="inline-flex items-center gap-1.5 font-semibold"><AssetLogo symbol={r.symbol} size={16} />{r.symbol} {r.timeframe}</strong><span className="text-xs text-faint">{ago(r.created_at)}</span></span>
               <span className="mt-0.5 flex justify-between gap-2 text-xs text-soft">
                 <span>{METHODS[r.method].label}, {all.length === 1 ? all[0]!.name : all.length ? `${all.length} estrategias` : STATUS[r.status]}</span>
                 {all.length === 1 && <span className="figures">{pct(all[0]!.total_return, true)}</span>}

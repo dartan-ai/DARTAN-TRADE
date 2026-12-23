@@ -6,6 +6,7 @@ export interface Quote {
   provider: string;
   market: string;
   last: number;
+  mark: number;
   bid: number | null;
   ask: number | null;
   change_pct: number | null;

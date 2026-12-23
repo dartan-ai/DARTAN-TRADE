@@ -7,6 +7,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { money, num, price, priceDecimals } from "@/lib/format";
 import { useQuote } from "@/lib/live";
+import { type LiveBar, nextBar, TF_SECONDS } from "@/lib/live-bar";
 import type { CandleData, MarketState, Position, Signal } from "@/lib/types";
 import { cx } from "./ui";
 
@@ -111,7 +112,7 @@ export function PriceChart({
     const map = new Map<string, ISeriesApi<SeriesType>>();
     const priceFormat = { type: "custom" as const, formatter: price, minMove: 10 ** -decimals };
     const candle = c.addSeries(CandlestickSeries, {
-      upColor: C.up, downColor: C.down, wickUpColor: C.up, wickDownColor: C.down, borderVisible: false, priceFormat,
+      upColor: C.up, downColor: C.down, wickUpColor: C.up, wickDownColor: C.down, borderVisible: false, priceFormat, priceLineVisible: false, lastValueVisible: false,
     });
     map.set("candle", candle);
     if (studies.includes("volume")) {
@@ -154,6 +155,7 @@ export function PriceChart({
       series.current = new Map();
       markers.current = null;
       lines.current = [];
+      nowLine.current = null;
       setHover(null);
     };
     // `key` resume activo, temporalidad, proveedor y estudios.
@@ -215,15 +217,24 @@ export function PriceChart({
   }, [signals, data, key]);
 
   // La vela en curso se mueve con cada precio del mismo proveedor, sin mezclar mercados.
+  // Entre dos cargas de velas se acumulan aquí los extremos y, si cierra la vela, se empieza la siguiente.
   const quote = useQuote(data.symbol);
+  const building = useRef<{ key: string; bar: LiveBar | null; last: number | null }>({ key: "", bar: null, last: null });
+  const nowLine = useRef<IPriceLine | null>(null);
   useEffect(() => {
     const last = data.candles.at(-1);
     const candle = series.current.get("candle");
     if (!quote || !last || !candle || quote.provider !== data.provider || quote.market !== data.market) return;
-    const size = { "1m": 60, "5m": 300, "15m": 900, "30m": 1800, "1h": 3600, "4h": 14400, "1d": 86400, "1w": 604800 }[data.timeframe];
-    if (quote.received_at < last[0] || quote.received_at >= last[0] + size) return;
-    candle.update({ time: last[0] as UTCTimestamp, open: last[1], high: Math.max(last[2], quote.last), low: Math.min(last[3], quote.last), close: quote.last });
-  }, [quote, data]);
+    if (building.current.key !== key) building.current = { key, bar: null, last: null };
+    const b = building.current;
+    b.bar = nextBar(last, b.bar, quote, b.last, TF_SECONDS[data.timeframe]);
+    b.last = quote.last;
+    if (b.bar) candle.update({ ...b.bar, time: b.bar.time as UTCTimestamp });
+    // La vela solo refleja operaciones reales. Esta línea es el precio en vivo y se mueve también entre operaciones.
+    const line = { price: quote.mark, color: quote.mark >= (b.bar?.open ?? last[1]) ? C.up : C.down };
+    if (nowLine.current) nowLine.current.applyOptions(line);
+    else nowLine.current = candle.createPriceLine({ ...line, title: "Ahora", lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true });
+  }, [quote, data, key]);
 
   const i = hover !== null && hover < data.candles.length ? hover : data.candles.length - 1;
   const row = data.candles[i];

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { AssetName } from "@/components/asset-logo";
 import { SymbolSelect } from "@/components/market";
 import { EvidenceScale, HigherTable, PlanTable } from "@/components/reading";
 import { cx, Empty, Page, Panel, Result, SideTag } from "@/components/ui";
@@ -50,7 +51,7 @@ export default function SignalsPage() {
                     <tbody>
                       {rows.map((r) => (
                         <tr key={r.id} className={cx("cursor-pointer hover:bg-raised/60", r.id === s.id && "bg-raised")} onClick={() => setSelected(r.id)}>
-                          <td><button type="button" className="font-semibold" aria-pressed={r.id === s.id}>{r.symbol}</button> <span className="text-faint">{r.timeframe}</span></td>
+                          <td><button type="button" aria-pressed={r.id === s.id}><AssetName symbol={r.symbol} /></button> <span className="text-faint">{r.timeframe}</span></td>
                           <td><SideTag side={r.direction} /></td>
                           <td className="num">{r.score}</td>
                           <td className="num">{price(r.price)}</td>

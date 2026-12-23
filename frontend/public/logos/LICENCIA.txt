@@ -1,0 +1,2 @@
+Los SVG de esta carpeta proceden de web3icons (https://github.com/0xa3k5/web3icons), con licencia MIT.
+Cada logotipo es una marca de su propietario y aquí solo identifica a la criptomoneda correspondiente.

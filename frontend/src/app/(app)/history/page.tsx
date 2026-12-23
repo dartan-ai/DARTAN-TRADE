@@ -2,6 +2,7 @@
 
 import { Download } from "lucide-react";
 import { useState } from "react";
+import { AssetName } from "@/components/asset-logo";
 import { SymbolSelect } from "@/components/market";
 import { cx, Empty, Page, Panel, Result, Stat } from "@/components/ui";
 import { query, useTrades } from "@/lib/api";
@@ -72,7 +73,7 @@ export default function HistoryPage() {
                     <tbody>
                       {rows.map((t) => (
                         <tr key={t.id}>
-                          <td className="text-soft">{t.closed_at && fullDateTime(t.closed_at)}</td><td className="font-semibold">{t.symbol}</td><td className="num">{qty(t.qty)}</td>
+                          <td className="text-soft">{t.closed_at && fullDateTime(t.closed_at)}</td><td><AssetName symbol={t.symbol} /></td><td className="num">{qty(t.qty)}</td>
                           <td className="num">{price(t.entry_price)}</td><td className="num">{price(t.exit_price)}</td><td className="num text-soft">{money(t.entry_fee + (t.exit_fee ?? 0))}</td>
                           <td className={cx("num", tone(t.pnl))}>{money(t.pnl, true)}</td><td className="num">{num(t.r_multiple)}</td><td>{t.exit_label}</td><td className="text-soft">{t.strategy ?? "Manual"}</td><td className="text-xs text-faint">{t.simulated_data ? "simulados" : providerName(t.provider)}</td>
                         </tr>

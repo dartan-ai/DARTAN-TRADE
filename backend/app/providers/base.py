@@ -9,6 +9,7 @@ from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator
 from dataclasses import asdict, dataclass, field
 
+MAX_MARK_SPREAD = 1.0  # % a partir del cual el punto medio deja de ser representativo
 Row = list[float]  # [segundos_unix, apertura, máximo, mínimo, cierre, volumen]
 
 
@@ -36,8 +37,18 @@ class Quote:
             return None
         return (self.ask - self.bid) / ((self.ask + self.bid) / 2) * 100
 
+    @property
+    def mark(self) -> float:
+        """Precio en vivo: punto medio entre compra y venta.
+
+        La última operación puede tener medio minuto en mercados tranquilos, mientras que las ofertas cambian cada
+        segundo. Con el libro vacío o muy abierto el punto medio no significa nada y se usa la última operación.
+        """
+        spread = self.spread_pct
+        return self.last if spread is None or spread > MAX_MARK_SPREAD else (self.bid + self.ask) / 2
+
     def as_dict(self) -> dict:
-        return {**asdict(self), "spread_pct": self.spread_pct}
+        return {**asdict(self), "spread_pct": self.spread_pct, "mark": self.mark}
 
 
 @dataclass(slots=True)
