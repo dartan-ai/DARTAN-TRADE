@@ -121,7 +121,9 @@ function Connect-Tailscale {
     if (-not (Test-Path $Tailscale)) {
         if (-not (Get-Command winget -ErrorAction SilentlyContinue)) { throw "Instala Tailscale desde https://tailscale.com/download y vuelve a abrir remoto.cmd." }
         Write-Host "Windows va a pedir permiso para instalar Tailscale. Pulsa Sí."
-        winget.exe install --id Tailscale.Tailscale --exact --source winget --accept-source-agreements --accept-package-agreements | Out-Host
+        # Sin tubería ni -Wait: el icono de Tailscale se queda abierto y la orden no terminaría.
+        $p = Start-Process winget.exe -NoNewWindow -PassThru -ArgumentList "install --id Tailscale.Tailscale --exact --source winget --accept-source-agreements --accept-package-agreements"
+        $p.WaitForExit()
         if (-not (Test-Path $Tailscale)) { throw "Tailscale no se ha instalado. Vuelve a abrir remoto.cmd y pulsa Sí cuando Windows lo pida." }
     }
     for ($i = 0; $i -lt 30 -and (Get-EstadoTailscale) -in $null, "NoState", "Starting"; $i++) { Start-Sleep -Seconds 1 }
