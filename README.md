@@ -88,4 +88,4 @@ Para ejecutar las del backend sobre PostgreSQL y Redis, define `DARTAN_TEST_DATA
 - Las señales no se han validado con backtesting. La confluencia mide coincidencia de evidencias, no probabilidad de acierto.
 - La comisión por defecto (0,80 %) es la tarifa taker del nivel más bajo de Kraken Pro en diciembre de 2026. Compruébala en [su página de tarifas](https://www.kraken.com/pro/fees).
 
-Más detalle en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) y [docs/SEGURIDAD.md](docs/SEGURIDAD.md).
+Más detalle en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md), [docs/FASE-1.md](docs/FASE-1.md) y [docs/SEGURIDAD.md](docs/SEGURIDAD.md).
