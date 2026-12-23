@@ -42,6 +42,14 @@ Entra en <http://localhost:55055> y crea la cuenta de propietario. La primera re
 | Copia de seguridad | `docker compose exec -T db pg_dump -U dartan -Fc -f /tmp/dartan.dump dartan` y `docker compose cp db:/tmp/dartan.dump .` |
 | Restaurar | `docker compose cp dartan.dump db:/tmp/` y `docker compose exec -T db pg_restore -U dartan -d dartan --clean --if-exists /tmp/dartan.dump` |
 
+## Windows sin Docker
+
+Necesitas Git, Python 3.12 o posterior y Node.js 22 o posterior. Clona el repositorio y haz doble clic en `iniciar.cmd`. La primera vez instala las dependencias y compila la interfaz. Después abre <http://localhost:55055>.
+
+- `parar.cmd` detiene la aplicación. Tras reiniciar el PC, vuelve a abrir `iniciar.cmd`.
+- Los datos se guardan en `backend/dartan.db` y los registros en `.local`.
+- Para actualizar, ejecuta `git pull` y vuelve a abrir `iniciar.cmd`.
+
 ## Instalación sin Docker (desarrollo)
 
 Necesitas Python 3.12 o posterior y Node.js 22. Usa SQLite y caché en memoria. Los comandos son para PowerShell.
