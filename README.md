@@ -13,6 +13,7 @@ Plataforma de análisis de mercado, señales explicables y simulación de operac
 | Practicar, Mi cartera, Límites de riesgo, Avisos, Historial, Ajustes | Funciona |
 | Bot automático (compra y vende solo, con dinero ficticio) | Funciona. No está demostrado que gane |
 | Estrategias (13), Probar con el pasado | Funciona |
+| Movimientos fuertes (avisa de subidas y bajadas grandes y dice qué ha solido pasar después) | Funciona. Solo informa: operarlos perdió dinero en las 10 pruebas |
 | Análisis con IA, Noticias | Funciona |
 | App Android para usarla desde el móvil | Funciona en la misma wifi que el PC |
 | Avisos por Telegram, conectados desde Ajustes | Funciona contra un servidor de prueba. Falta comprobarlo con una cuenta real |
@@ -123,4 +124,4 @@ Para ejecutar las del backend sobre PostgreSQL y Redis, define `DARTAN_TEST_DATA
 - Una estrategia activada solo opera con el servidor encendido. Si una señal llega tarde, se descarta.
 - La comisión por defecto (0,80 %) es la tarifa taker del nivel más bajo de Kraken Pro en diciembre de 2026. Compruébala en [su página de tarifas](https://www.kraken.com/pro/fees).
 
-Más detalle en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md), [docs/FASE-1.md](docs/FASE-1.md), [docs/FASE-2.md](docs/FASE-2.md), [docs/FASE-3.md](docs/FASE-3.md), [docs/BOT.md](docs/BOT.md) y [docs/SEGURIDAD.md](docs/SEGURIDAD.md).
+Más detalle en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md), [docs/FASE-1.md](docs/FASE-1.md), [docs/FASE-2.md](docs/FASE-2.md), [docs/FASE-3.md](docs/FASE-3.md), [docs/BOT.md](docs/BOT.md), [docs/MOVIMIENTOS.md](docs/MOVIMIENTOS.md) y [docs/SEGURIDAD.md](docs/SEGURIDAD.md).

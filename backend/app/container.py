@@ -22,6 +22,7 @@ from app.market.logos import LogoService
 from app.market.service import MarketService
 from app.ml.service import IntelligenceService
 from app.ml.training import TrainingService
+from app.moves.service import MoveService
 from app.news.service import NewsService
 from app.paper.service import PaperService
 from app.providers.base import MarketDataProvider
@@ -64,8 +65,9 @@ class Container:
         self.training = TrainingService(
             self.sessions, history, settings.quote_currency, "Con precios simulados no hay nada que aprender." if self.market.simulated else None
         )
+        self.moves = MoveService(self.sessions, self.market, self.alerts, settings.quote_currency.upper(), lambda: self.live.watched())
         self.live = LiveService(
-            self.sessions, self.market, self.analysis, self.paper, self.alerts, self.bus, settings, self.strategies, self.bot
+            self.sessions, self.market, self.analysis, self.paper, self.alerts, self.bus, settings, self.strategies, self.bot, self.moves
         )
 
     def _news_off(self) -> str | None:

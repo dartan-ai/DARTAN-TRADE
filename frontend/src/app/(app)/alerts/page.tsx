@@ -26,7 +26,7 @@ function NewRule() {
   const [telegram, setTelegram] = useState(false);
   const k = kinds.data?.find((x) => x.kind === kind);
   const needsSymbol = k?.threshold ?? true;
-  const hasSymbol = kind !== "loss_limit" && kind !== "disconnect";
+  const hasSymbol = !["loss_limit", "disconnect", "strong_move"].includes(kind);
   const asset = symbol ?? (needsSymbol ? sel.symbol : "");
   const threshold = parseDecimal(value);
   const rsi = kind.startsWith("rsi_");

@@ -59,6 +59,18 @@ export const SCREENS: Record<string, ScreenHelp> = {
     careful: "Que mucha gente hable de una moneda no significa que vaya a subir. A veces es una campaña para vendértela cara.",
     terms: ["sentimiento", "volatilidad"],
   },
+  "/moves": {
+    name: "Movimientos fuertes",
+    what: "Las criptomonedas que han subido o bajado mucho más de lo normal en 24 horas. Se revisan tu lista y las 12 del bot cada hora.",
+    steps: [
+      "Mira cuántas veces supera lo normal: un 5 % es mucho en Bitcoin y poco en otras.",
+      "Lee «Qué se ve»: si hay más dinero en juego y si se mueven todas o solo esa.",
+      "Mira «Qué ha solido pasar después» y compáralo con un momento cualquiera.",
+      "Los avisos llegan solos. Para apagarlos, entra en «Avisos».",
+    ],
+    careful: "Cuando te enteras de una subida muy fuerte, casi siempre llegas tarde: en 7 de cada 10 casos, un día después el precio no estaba más alto.",
+    terms: ["variacion", "volumen", "volatilidad", "comision", "azar"],
+  },
   "/news": {
     name: "Noticias",
     what: "Titulares sobre criptomonedas y de los bancos centrales, con enlace a la noticia original. Casi todos están en inglés.",
