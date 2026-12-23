@@ -107,3 +107,16 @@ Esta prueba no es a ciegas: la idea sale de haber visto el 19/05/2021 en estos m
 - **Actúa muy poco:** 4 recortes en un grupo y 1 en el otro, en seis años. Con tan pocos casos, los porcentajes de mejora dicen poco.
 - **No cambia los periodos que muestra la aplicación** (2022 a 2025 y último año): en ellos ninguna de las 12 llegó al 35 %.
 - **No hace que el bot gane más a menudo.** Un día puede seguir perdiendo más de un 20 %.
+
+## Tercer estudio: apostar también a la baja
+
+**Protocolo, escrito antes de medir (23/12/2026).** La persona pide que el bot pueda ganar también cuando el precio cae. Se prueba una sola versión, espejo de las reglas actuales, sin buscar otros valores:
+
+- **Cuándo apuesta a la baja:** la moneda cumple 3 de 4 condiciones de bajada y Bitcoin al menos 2. Las condiciones son las de subida al revés: Supertrend a la baja y precio bajo la media de 200 días, medias en orden descendente, lo último fue perder el mínimo de 20 días (y no superar el máximo de 10) y precio bajo la media de 100 días. Cierra cuando queda 1 o ninguna.
+- **Límites:** los mismos que al comprar, compartidos entre subidas y bajadas: 5 operaciones, 25 % por moneda, 60 % en total, riesgo del 2 % que baja al ganar, límite de pérdida a la misma distancia pero por encima, recorte al 35 % y tope diario. Sin apalancamiento: cada apuesta está cubierta entera con dinero del bot.
+- **Costes:** los del margen al contado de Kraken: 0,80 % al abrir y al cerrar, más 0,02 % de apertura y 0,02 % cada 4 horas (0,01 % en Bitcoin), más spread y deslizamiento. Si el precio salta por encima del límite de pérdida, cierra al precio de apertura, aunque pierda más de lo previsto.
+- **Solo como información:** lo mismo con costes de futuros (0,05 % por operación, sin contar la financiación, que puede sumar o restar).
+
+**Se acepta si**, comparado con el bot actual: el Sharpe mejora en al menos el 80 % de las mezclas con las 12 del bot y en al menos el 95 % con las que nunca ha usado (2020 a 2025), la peor bajada no empeora más de 2 puntos en ninguno, y en el último año no acaba peor en ninguno de los dos.
+
+El último año no se ha mirado con apuestas a la baja, pero ya se sabe que casi todo cayó. Es el escenario más favorable para esta idea.
