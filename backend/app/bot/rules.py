@@ -15,7 +15,8 @@ BASES = ("BTC", "ETH", "SOL", "XRP", "BNB", "ADA", "DOGE", "LINK", "LTC", "DOT",
 LEADER = "BTC"
 ENTER, LEAVE, LEADER_MIN = 3, 1, 2  # condiciones que hacen falta para comprar, para vender y en Bitcoin
 MAX_POSITIONS = 5
-ASSET_PCT, TOTAL_PCT = 25.0, 60.0  # del dinero del bot
+ASSET_PCT, TOTAL_PCT = 25.0, 60.0  # del dinero del bot, al comprar
+TRIM_PCT = 35.0  # si una crece hasta pesar más que esto, vende lo que sobra y la deja en ASSET_PCT
 RISK_PCT, RISK_FLOOR = 2.0, 1.0  # del dinero del bot, por operación: al empezar y cuando ya ha doblado el presupuesto
 STOP_WIDTH, STOP_MAX = 2.5, 0.6  # stop a 2,5 veces el movimiento semanal previsto, con un tope
 MIN_ORDER = 10.0  # por encima del mínimo de Kraken en estos activos, que ronda los 3 a 5 dólares
@@ -107,6 +108,14 @@ def stop_distance(move: float) -> float:
 def risk_pct(equity: float, budget: float) -> float:
     """Cuanto más ha ganado, menos parte de su dinero arriesga. Si va perdiendo no arriesga más para recuperarse."""
     return max(RISK_FLOOR, min(RISK_PCT, RISK_PCT * budget / equity)) if equity > 0 else RISK_PCT
+
+
+def excess(value: float, equity: float) -> float:
+    """Parte de una operación que hay que vender, entre 0 y 1, para que no pese demasiado en el conjunto."""
+    if equity <= 0 or value <= equity * TRIM_PCT / 100:
+        return 0.0
+    part = 1 - equity * ASSET_PCT / 100 / value
+    return part if value * part >= MIN_ORDER else 0.0
 
 
 def order_value(equity: float, budget: float, invested: float, distance: float, fee_pct: float) -> tuple[float, str | None]:

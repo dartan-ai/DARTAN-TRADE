@@ -78,9 +78,9 @@ En los dos grupos, el último año termina en 195,2 de 200 (−2,4 %).
 
 ## Un riesgo que no se veía
 
-El peor día (19/05/2021) DOGE pesaba el 70 % del dinero del bot. Los topes del 25 % por moneda y el 60 % en total se aplican al comprar, no después: si una sube mucho, pasa a pesar demasiado. La tabla de la aplicación empieza en 2022 y no lo muestra, así que ahora la pantalla lo avisa.
+El peor día (19/05/2021) DOGE pesaba el 70 % del dinero del bot. Los topes del 25 % por moneda y el 60 % en total se aplican al comprar, no después: si una sube mucho, pasa a pesar demasiado. La tabla de la aplicación empieza en 2022 y no lo muestra, por eso se hizo el segundo estudio, más abajo.
 
-Los datos y guiones de este estudio no están en el repositorio.
+Los datos y guiones de estos estudios no están en el repositorio.
 
 ## Segundo estudio: límite por moneda
 
@@ -92,3 +92,18 @@ No se busca ganar más, sino perder menos en un mal día. Con los mismos datos, 
 2. En ninguno empeora claramente el resultado para el riesgo que corre: el Sharpe tiene que mejorar en al menos el 20 % de las mezclas.
 
 Esta prueba no es a ciegas: la idea sale de haber visto el 19/05/2021 en estos mismos datos.
+
+**Resultado: se acepta.** De 2020 a 2025:
+
+| | Las 12, antes | Las 12, con límite | Nunca usadas, antes | Nunca usadas, con límite |
+|---|---|---|---|---|
+| Peor día | −26,8 % | −13,6 % | −26,7 % | −22,1 % |
+| Peor bajada | 54,5 % | 32,7 % | 53,8 % | 47,5 % |
+| 200 acaban en | 2.137 | 1.856 | 373 | 407 |
+| Periodos de 12 meses que ganan | 66 % | 66 % | 52 % | 53 % |
+| El Sharpe mejora en | | 99 % | | 96 % |
+
+- **Lo que cuesta:** con las 12 del bot se gana menos, 1.856 en vez de 2.137, porque se venden parte de las que más suben. En el otro grupo ganó algo más, pero con un solo recorte eso puede ser casualidad.
+- **Actúa muy poco:** 4 recortes en un grupo y 1 en el otro, en seis años. Con tan pocos casos, los porcentajes de mejora dicen poco.
+- **No cambia los periodos que muestra la aplicación** (2022 a 2025 y último año): en ellos ninguna de las 12 llegó al 35 %.
+- **No hace que el bot gane más a menudo.** Un día puede seguir perdiendo más de un 20 %.
