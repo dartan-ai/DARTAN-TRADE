@@ -1,5 +1,6 @@
 import asyncio
 import math
+from dataclasses import asdict
 from typing import Literal
 
 import pandas as pd
@@ -12,6 +13,7 @@ from app.api.deps import Ctx, CurrentUser, Db
 from app.core.clock import TF_SECONDS
 from app.core.errors import Conflict, DartanError, NotFound
 from app.db.models import PaperAccount, Signal, WatchlistItem
+from app.signals import plain
 
 router = APIRouter(tags=["market"])
 Timeframe = Literal["1m", "5m", "15m", "30m", "1h", "4h", "1d", "1w"]
@@ -152,7 +154,7 @@ async def analysis(ctx: Ctx, user: CurrentUser, db: Db, symbol: str = SymbolQ, t
         "quality": cs.quality.as_dict(),
         "from_storage": cs.from_storage,
         "state": state.as_dict() if state else None,
-        "evaluation": ev,
+        "evaluation": ev and {**asdict(ev), "evidence": [plain.clue(e, ev.side) for e in ev.evidence]},
         "reason": None if state else "No hay velas suficientes para analizar este mercado.",
     }
 
@@ -190,6 +192,8 @@ async def signals(
             "closed_at": s.candle_time + TF_SECONDS[s.timeframe],
             "created_at": s.created_at.isoformat(),
             **s.detail,
+            "evidence": [plain.clue(e, s.direction) for e in s.detail["evidence"]],
+            "plain": plain.explain(s.direction, s.detail["triggers"], s.detail["evidence"], s.score),
         }
         for s in found
     ]

@@ -14,6 +14,7 @@ from app.core.config import Settings
 from app.core.events import EventBus
 from app.core.logging import get_logger
 from app.db.models import AlertEvent, AlertRule, WatchlistItem
+from app.signals import plain
 
 log = get_logger("alerts")
 
@@ -22,30 +23,76 @@ log = get_logger("alerts")
 class Kind:
     label: str
     scope: str  # price | candle | system
+    help: str  # qué vigila, para quien crea la alerta
+    note: str = ""  # cierra cada aviso: qué no se puede deducir de él
     threshold: bool = False
     events: tuple[str, ...] = ()
 
 
+_UNSURE = "Es solo un dato: no indica si el movimiento va a continuar."
+_PRICE = "Es la cifra que elegiste. No indica si el precio va a seguir en esa dirección."
+_SIMULATED = "Es una operación de la cuenta simulada, sin dinero real."
+
 KINDS = {
-    "price_above": Kind("Precio por encima de", "price", True),
-    "price_below": Kind("Precio por debajo de", "price", True),
-    "rsi_above": Kind("RSI por encima de", "candle", True),
-    "rsi_below": Kind("RSI por debajo de", "candle", True),
-    "ema_cross": Kind(
-        "Cruce de medias", "candle", events=("ema_cross_up", "ema_cross_down", "golden_cross_up", "golden_cross_down")
+    "price_above": Kind("El precio sube por encima de", "price", "Avisa cuando el precio supera la cifra que escribas.", _PRICE, True),
+    "price_below": Kind("El precio baja por debajo de", "price", "Avisa cuando el precio cae por debajo de la cifra que escribas.", _PRICE, True),
+    "rsi_above": Kind(
+        "Subida rápida: RSI por encima de", "candle",
+        "El RSI va de 0 a 100 y mide lo rápido que sube o baja el precio. A partir de 70 se considera que ha subido muy deprisa.",
+        _UNSURE, True,
     ),
-    "macd_cross": Kind("Cruce de MACD", "candle", events=("macd_cross_up", "macd_cross_down")),
-    "breakout_up": Kind("Ruptura de resistencia", "candle", events=("breakout_up",)),
-    "breakout_down": Kind("Ruptura de soporte", "candle", events=("breakout_down",)),
-    "volume_anomaly": Kind("Volumen anómalo", "candle", events=("volume_anomaly",)),
-    "trend_change": Kind("Cambio de tendencia", "candle", events=("trend_change",)),
-    "signal": Kind("Señal de trading", "candle"),
-    "stop_loss": Kind("Stop-loss ejecutado", "system"),
-    "take_profit": Kind("Take-profit ejecutado", "system"),
-    "loss_limit": Kind("Límite de pérdidas alcanzado", "system"),
-    "news": Kind("Noticia que puede mover el mercado", "system"),
-    "disconnect": Kind("Desconexión de datos", "system"),
-}
+    "rsi_below": Kind(
+        "Bajada rápida: RSI por debajo de", "candle",
+        "El RSI va de 0 a 100 y mide lo rápido que sube o baja el precio. Por debajo de 30 se considera que ha caído muy deprisa.",
+        _UNSURE, True,
+    ),
+    "ema_cross": Kind(
+        "Cambio de ritmo (cruce de medias)", "candle",
+        "Avisa cuando el precio medio reciente cruza al de un periodo más largo.", _UNSURE,
+        events=("ema_cross_up", "ema_cross_down", "golden_cross_up", "golden_cross_down"),
+    ),
+    "macd_cross": Kind(
+        "Cambio de impulso (cruce de MACD)", "candle", "Avisa cuando el impulso del precio gira hacia arriba o hacia abajo.", _UNSURE,
+        events=("macd_cross_up", "macd_cross_down"),
+    ),
+    "breakout_up": Kind(
+        "Supera un nivel que lo frenaba (ruptura de resistencia)", "candle",
+        "Avisa cuando el precio pasa por encima de un nivel en el que antes se frenaba.", _UNSURE, events=("breakout_up",),
+    ),
+    "breakout_down": Kind(
+        "Pierde un nivel que lo sostenía (ruptura de soporte)", "candle",
+        "Avisa cuando el precio cae por debajo de un nivel que antes lo sostenía.", _UNSURE, events=("breakout_down",),
+    ),
+    "volume_anomaly": Kind(
+        "Se negocia mucho más de lo normal (volumen anómalo)", "candle",
+        "Avisa cuando se compra y se vende mucho más de lo habitual.", _UNSURE, events=("volume_anomaly",),
+    ),
+    "trend_change": Kind(
+        "El precio cambia de rumbo (cambio de tendencia)", "candle",
+        "Avisa cuando el precio pasa a subir, a bajar o a no tener un rumbo claro.", _UNSURE, events=("trend_change",),
+    ),
+    "signal": Kind(
+        "Varias pistas coinciden (señal)", "candle",
+        "Avisa cuando el precio hace un cambio reciente y al menos tres de las cinco pistas que mira la aplicación apuntan al mismo lado.", plain.SIGNAL_NOTE,
+    ),
+    "stop_loss": Kind(
+        "Venta por límite de pérdida (stop-loss)", "system",
+        "Avisa cuando una operación simulada se cierra sola al llegar a su límite de pérdida.", _SIMULATED,
+    ),
+    "take_profit": Kind(
+        "Venta al llegar al objetivo (take-profit)", "system",
+        "Avisa cuando una operación simulada se cierra sola al llegar a su precio objetivo.", _SIMULATED,
+    ),
+    "loss_limit": Kind(
+        "Límite de pérdidas de la cuenta", "system",
+        "Avisa cuando la cuenta simulada pierde más de lo permitido y se bloquean las compras.", "Afecta a la cuenta simulada, sin dinero real.",
+    ),
+    "news": Kind(
+        "Noticia que puede mover el mercado", "system",
+        "Avisa de noticias sobre sucesos que suelen mover los precios.", "Puede mover el precio, pero no se sabe hacia dónde ni cuánto.",
+    ),
+    "disconnect": Kind("Fallo en los datos de mercado", "system", "Avisa cuando dejan de llegar precios y cuando vuelven."),
+}  # fmt: skip
 DEFAULT_RULES = ("signal", "stop_loss", "take_profit", "loss_limit", "disconnect")
 
 
@@ -115,7 +162,7 @@ class AlertService:
         await db.commit()
         self._bus.publish("alert", {"user_id": rule.user_id, **event_dict(event)})
         if rule.telegram:
-            task = asyncio.create_task(self._deliver(event.id, f"DARTAN TRADE\n{message}"))
+            task = asyncio.create_task(self._deliver(event.id, telegram_text(rule.kind, message)))
             self._tasks.add(task)
             task.add_done_callback(self._tasks.discard)
         return True
@@ -161,8 +208,8 @@ class AlertService:
                     db,
                     r,
                     met,
-                    f"{r.symbol} en {price_text(price)}: {'supera' if above else 'cae por debajo de'} "
-                    f"{price_text(r.threshold)}",
+                    f"{r.symbol} está en {price_text(price)}: ha {'subido por encima' if above else 'bajado por debajo'} "
+                    f"de {price_text(r.threshold)}.",
                     r.symbol,
                 )
 
@@ -192,8 +239,9 @@ class AlertService:
                         db,
                         r,
                         met,
-                        f"{tag}{symbol} {tf}: RSI en {_n(value, 1)}, "
-                        f"{'por encima' if above else 'por debajo'} de {_n(r.threshold, 0)}",
+                        f"{tag}{symbol}, {plain.chart(tf)}: el RSI está en {_n(value, 1)}, "
+                        f"{'por encima' if above else 'por debajo'} de {_n(r.threshold, 0)}.\n"
+                        "El RSI va de 0 a 100 y mide lo rápido que sube o baja el precio.",
                         symbol,
                     )
                 elif r.kind == "signal":
@@ -201,15 +249,23 @@ class AlertService:
                         await self._emit(
                             db,
                             r,
-                            f"{tag}{symbol} {tf}: {signal['summary']} Confluencia {signal['score']} de 100.",
+                            plain.signal_message(
+                                symbol, tf, signal["side"], signal["trigger"], signal["agree"], signal["score"], tag
+                            ),
                             symbol=symbol,
                             dedupe=key,
                         )
                 else:
                     hits = [c for c in s.conditions if c.code in KINDS[r.kind].events]
                     if hits:
+                        text = plain.EVENT_TEXT[hits[0].code]
                         await self._emit(
-                            db, r, f"{tag}{symbol} {tf}: {hits[0].label}. {hits[0].detail}.", symbol=symbol, dedupe=key
+                            db,
+                            r,
+                            f"{tag}{symbol}, {plain.chart(tf)}: {text[0].lower()}{text[1:]}\n"
+                            f"Dato técnico: {hits[0].label.lower()}. {hits[0].detail}.",
+                            symbol=symbol,
+                            dedupe=key,
                         )
 
     async def system(
@@ -231,14 +287,26 @@ class AlertService:
                     await self._emit(db, r, message, symbol=symbol, severity=severity, dedupe=dedupe)
 
 
+def full_text(kind: str, message: str) -> str:
+    """Aviso completo: titular en la primera línea, explicación y, al final, lo que no significa."""
+    note = KINDS[kind].note if kind in KINDS else ""
+    return "\n".join(filter(None, (plain.modern(message), note)))
+
+
+def telegram_text(kind: str, message: str) -> str:
+    return "DARTAN TRADE\n" + full_text(kind, message).replace("\n", "\n\n")
+
+
 def event_dict(e: AlertEvent) -> dict:
+    headline, _, detail = full_text(e.kind, e.message).partition("\n")
     return {
         "id": e.id,
         "kind": e.kind,
         "label": KINDS[e.kind].label if e.kind in KINDS else e.kind,
         "severity": e.severity,
         "symbol": e.symbol,
-        "message": e.message,
+        "message": headline,
+        "detail": detail,
         "telegram_status": e.telegram_status,
         "read": e.read,
         "created_at": e.created_at.isoformat(),

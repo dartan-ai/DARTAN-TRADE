@@ -45,6 +45,11 @@ REASONS = {
     "emergency": "Parada de emergencia",
     "strategy": "Regla de la estrategia",
 }
+CLOSED_BY = {  # motivos que generan un aviso
+    "stop_loss": "al llegar a su límite de pérdida (stop-loss)",
+    "trailing_stop": "al llegar a su límite móvil, que sube con el precio (trailing stop)",
+    "take_profit": "al llegar a su objetivo (take-profit)",
+}
 
 
 def dec(x: float) -> Decimal:
@@ -423,8 +428,9 @@ class PaperService:
             tag = "[SIMULADO] " if p.simulated_data else ""
             await self._alerts.system(
                 kind,
-                f"{tag}Paper trading, {p.symbol}: {REASONS[reason].lower()} a {price_text(float(p.exit_price))}. "
-                f"Resultado {_n(float(p.realized_pnl))} {p.symbol.split('/')[1]}.",
+                f"{tag}{p.symbol}: la operación simulada se ha cerrado sola a {price_text(float(p.exit_price))}, {CLOSED_BY[reason]}. "
+                f"Resultado: {'ganancia' if p.realized_pnl > 0 else 'pérdida'} de {_n(abs(float(p.realized_pnl)))} "
+                f"{p.symbol.split('/')[1]}, comisiones incluidas.",
                 user_id=user_id,
                 symbol=p.symbol,
                 dedupe=f"position:{p.id}",
@@ -603,7 +609,7 @@ class PaperService:
         if tripped:
             await self._alerts.system(
                 "loss_limit",
-                f"{tripped}. No se admiten órdenes nuevas.",
+                f"{tripped}. Las compras nuevas quedan bloqueadas.",
                 user_id=user_id,
                 severity="critical",
                 dedupe=f"breaker:{now:%Y-%m-%d}:{tripped[:40]}",

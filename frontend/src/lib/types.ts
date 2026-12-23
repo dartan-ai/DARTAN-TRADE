@@ -84,6 +84,8 @@ export interface Evidence {
   verdict: "for" | "against" | "neutral";
   weight: number;
   detail: string;
+  plain_label: string;
+  plain: string;
 }
 
 export interface Plan {
@@ -164,6 +166,7 @@ export interface Signal {
   closed_at: number;
   created_at: string;
   summary: string;
+  plain: { headline: string; happened: string[]; score: string; note: string };
   triggers: string[];
   evidence: Evidence[];
   risks: string[];
@@ -306,6 +309,7 @@ export interface AlertKind {
   label: string;
   scope: "price" | "candle" | "system";
   threshold: boolean;
+  help: string;
 }
 
 export interface AlertRule {
@@ -328,6 +332,7 @@ export interface AlertEvent {
   severity: "info" | "warning" | "critical";
   symbol: string | null;
   message: string;
+  detail: string;
   telegram_status: string | null;
   read: boolean;
   created_at: string;

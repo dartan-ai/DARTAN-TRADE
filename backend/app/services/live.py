@@ -164,7 +164,7 @@ class LiveService:
         alive = any(self._market.fresh(self._market.cached_quote(s)) for s in symbols)
         if alive:
             if self.connected is False:
-                await self._alerts.system("disconnect", "Los datos de mercado vuelven a llegar.", severity="info")
+                await self._alerts.system("disconnect", "Los precios vuelven a llegar. Todo funciona de nuevo.", severity="info")
             self.connected, self._down_since = True, None
             return
         self._down_since = self._down_since or time.time()
@@ -172,7 +172,7 @@ class LiveService:
             self.connected = False
             await self._alerts.system(
                 "disconnect",
-                "Sin datos de mercado: ningún proveedor responde. Las salidas de paper trading no se pueden vigilar.",
+                "No llegan precios: ningún proveedor responde. Hasta que vuelvan, la aplicación no puede cerrar sola tus operaciones simuladas.",
                 severity="critical",
             )
 
@@ -246,11 +246,14 @@ class LiveService:
             self._bus.publish(
                 "signal", {"symbol": symbol, "timeframe": tf, "direction": ev.direction, "score": ev.score}
             )
-        await self._alerts.on_candle(
-            symbol, tf, state, signal and {"summary": ev.summary, "score": ev.score}, cs.simulated
-        )
+        await self._alerts.on_candle(symbol, tf, state, signal and alert_facts(ev), cs.simulated)
         self._scanned[(symbol, tf)] = state.candle_time
         return True
+
+
+def alert_facts(ev) -> dict:
+    agree = sum(e["verdict"] == "for" for e in ev.evidence)
+    return {"side": ev.direction, "trigger": ev.triggers[0], "agree": agree, "score": ev.score}
 
 
 def signal_detail(ev, state) -> dict:

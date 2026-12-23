@@ -66,7 +66,7 @@ export function SignalCell({ row }: { row: WatchRow }) {
   return (
     <span title={summary}>
       <TrendTag direction={direction === "long" ? "up" : "down"}>
-        {direction === "long" ? "Alcista" : "Bajista"} {score}
+        {direction === "long" ? "Subida" : "Bajada"} {score}
       </TrendTag>
     </span>
   );
