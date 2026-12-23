@@ -1,11 +1,14 @@
 import asyncio
 
 from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse
 from sqlalchemy import select, text
 
 from app import __version__
 from app.api.deps import COOKIE, Ctx, CurrentUser, Db, user_from_token
-from app.db.models import AuditLog
+from app.core.errors import TooManyRequests
+from app.db.audit import audit
+from app.db.models import AuditLog, RiskSettings, TelegramLink
 
 router = APIRouter(tags=["system"])
 
@@ -19,12 +22,14 @@ async def health(ctx: Ctx, db: Db) -> dict:
 
 
 @router.get("/status")
-async def status(ctx: Ctx, _: CurrentUser) -> dict:
+async def status(ctx: Ctx, user: CurrentUser, db: Db) -> dict:
     s = ctx.settings
+    risk = await db.get(RiskSettings, user.id)
+    link = await db.get(TelegramLink, user.id)
     return {
         "version": __version__,
         "environment": s.environment,
-        "mode": "PAPER",
+        "mode": "ANALYSIS" if risk and risk.mode == "analysis" else "PAPER",
         "live_trading": False,
         "simulated": ctx.market.simulated,
         "quote_currency": s.quote_currency.upper(),
@@ -47,6 +52,7 @@ async def status(ctx: Ctx, _: CurrentUser) -> dict:
         "database": ctx.engine.dialect.name,
         "store": ctx.store.kind,
         "telegram_configured": ctx.telegram.configured,
+        "telegram": {"bot": link.bot_username, "chat": link.chat_name} if link and link.chat_id else None,
         "mobile_url": s.mobile_url or None,
     }
 
@@ -57,6 +63,34 @@ async def audit_log(user: CurrentUser, db: Db, limit: int = Query(100, ge=1, le=
         await db.scalars(select(AuditLog).where(AuditLog.user_id == user.id).order_by(AuditLog.id.desc()).limit(limit))
     ).all()
     return [{"id": a.id, "action": a.action, "detail": a.detail, "created_at": a.created_at.isoformat()} for a in found]
+
+
+def _backups(ctx: Ctx) -> dict:
+    b = ctx.backups
+    return {"supported": b.supported, "folder": b.folder, "error": b.error, "items": b.items() if b.supported else []}
+
+
+@router.get("/backups")
+async def backups(ctx: Ctx, _: CurrentUser) -> dict:
+    return _backups(ctx)
+
+
+@router.post("/backups", status_code=201)
+async def backup_now(ctx: Ctx, user: CurrentUser, db: Db) -> dict:
+    if await ctx.store.incr(f"backup:{user.id}", 60) > 3:
+        raise TooManyRequests("Espera un minuto antes de guardar otra copia")
+    await ctx.backups.create()
+    audit(db, user.id, "backup.created")
+    await db.commit()
+    return _backups(ctx)
+
+
+@router.get("/backups/{name}")
+async def backup_file(name: str, ctx: Ctx, user: CurrentUser, db: Db) -> FileResponse:
+    path = ctx.backups.path(name)
+    audit(db, user.id, "backup.downloaded", name=name)
+    await db.commit()
+    return FileResponse(path, filename=name, media_type="application/octet-stream")
 
 
 @router.websocket("/ws")

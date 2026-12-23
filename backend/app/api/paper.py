@@ -5,7 +5,7 @@ from decimal import Decimal
 
 from fastapi import APIRouter, Query
 from fastapi.responses import Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from app.api.deps import Ctx, CurrentUser, Db
 from app.paper.service import OrderRequest, Prepared
@@ -22,7 +22,14 @@ class OrderBody(BaseModel):
     take_profit: Decimal | None = Field(default=None, gt=0, le=Decimal("1e12"))
     trailing_pct: float | None = Field(default=None, ge=0.1, le=50)
     qty: Decimal | None = Field(default=None, gt=0, le=Decimal("1e12"))
+    amount: Decimal | None = Field(default=None, gt=0, le=Decimal("1e12"))
     signal_id: int | None = None
+
+    @model_validator(mode="after")
+    def _one_size(self):
+        if self.qty is not None and self.amount is not None:
+            raise ValueError("Indica la cantidad o el importe, no los dos")
+        return self
 
     def to_request(self) -> OrderRequest:
         return OrderRequest(**self.model_dump())
@@ -121,10 +128,11 @@ async def trades(
     user: CurrentUser,
     db: Db,
     symbol: str | None = SymbolF,
+    strategy: str | None = Query(None, max_length=30),
     start: date | None = None,
     end: date | None = None,
 ) -> dict:
-    found = await ctx.paper.closed_trades(db, user.id, symbol, *_bounds(start, end))
+    found = await ctx.paper.closed_trades(db, user.id, symbol, *_bounds(start, end), strategy)
     curve = await ctx.paper.equity_curve(user.id, max_points=1_000_000)
     return {
         "stats": {**trade_stats(found), "max_drawdown": max_drawdown([p["equity"] for p in curve])},
@@ -139,10 +147,11 @@ async def trades_csv(
     user: CurrentUser,
     db: Db,
     symbol: str | None = SymbolF,
+    strategy: str | None = Query(None, max_length=30),
     start: date | None = None,
     end: date | None = None,
 ) -> Response:
-    found = await ctx.paper.closed_trades(db, user.id, symbol, *_bounds(start, end))
+    found = await ctx.paper.closed_trades(db, user.id, symbol, *_bounds(start, end), strategy)
     out = io.StringIO()
     w = csv.writer(out)
     w.writerow(

@@ -1,13 +1,14 @@
 "use client";
 
-import { Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { SymbolSelect } from "@/components/market";
 import { SignalGuide } from "@/components/reading";
-import { Button, cx, Empty, Field, Notice, Page, Panel, Result, Toggle } from "@/components/ui";
+import { DesktopNotices } from "@/components/settings/desktop";
+import { Button, Confirm, cx, Empty, Field, Notice, Page, Panel, Result, Toggle } from "@/components/ui";
 import { api, useAction, useEvents, useKinds, useRules, useStatus } from "@/lib/api";
-import { fullDateTime, num, parseDecimal, price } from "@/lib/format";
+import { dateTime, editable, fullDateTime, num, parseAmount, parseDecimal, price } from "@/lib/format";
 import { useSelection } from "@/lib/selection";
 import type { AlertRule, Timeframe } from "@/lib/types";
 import { TIMEFRAMES } from "@/lib/types";
@@ -60,11 +61,25 @@ function NewRule() {
           <span>Enviar también a Telegram</span>
           <Toggle label="Enviar a Telegram" checked={telegram} onChange={setTelegram} disabled={!status.data?.telegram_configured} />
         </div>
-        {status.data && !status.data.telegram_configured && <p className="text-xs text-faint">Telegram está pendiente de configurar. <Link href="/settings" className="text-info hover:underline">Ver cómo</Link></p>}
         {create.error && <Notice kind="error">{create.error.message}</Notice>}
         <Button type="submit" variant="primary" busy={create.isPending} disabled={bad}>Crear alerta</Button>
       </form>
     </Panel>
+  );
+}
+
+function EditRule({ r, onClose }: { r: AlertRule; onClose: () => void }) {
+  const rsi = r.kind.startsWith("rsi_");
+  const [value, setValue] = useState(editable(r.threshold ?? 0));
+  const [wait, setWait] = useState(String(r.cooldown_minutes));
+  const v = parseDecimal(value), w = parseAmount(wait);
+  const bad = v === null || (rsi && v >= 100) || w === null || !Number.isInteger(w) || w > 10080;
+  const save = useAction(() => api(`/alerts/rules/${r.id}`, { method: "PATCH", body: { threshold: v, cooldown_minutes: w } }), ["rules"], onClose);
+  return (
+    <Confirm open title={`${r.label} (${r.symbol})`} action="Guardar" variant="primary" busy={save.isPending} onClose={onClose} onConfirm={() => !bad && save.mutate(undefined)} error={save.error?.message ?? (bad ? "Revisa los valores: números positivos sin separador de miles." : null)}>
+      <Field label={rsi ? "Valor del RSI" : "Precio"}>{(id) => <input id={id} className="field" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} />}</Field>
+      <Field label="Minutos sin repetir el aviso" hint="Si el precio cruza varias veces seguidas, solo avisa una vez en ese tiempo.">{(id) => <input id={id} className="field" inputMode="numeric" value={wait} onChange={(e) => setWait(e.target.value)} />}</Field>
+    </Confirm>
   );
 }
 
@@ -81,6 +96,7 @@ export default function AlertsPage() {
   const patch = useAction(({ id, ...body }: { id: number; enabled?: boolean; telegram?: boolean }) => api(`/alerts/rules/${id}`, { method: "PATCH", body }), ["rules"]);
   const remove = useAction((id: number) => api(`/alerts/rules/${id}`, { method: "DELETE" }), ["rules"]);
   const read = useAction(() => api("/alerts/events/read", { method: "POST" }), ["events"]);
+  const [editing, setEditing] = useState<AlertRule | null>(null);
   const error = patch.error ?? remove.error;
   return (
     <Page title="Avisos" intro="Elige qué quieres vigilar y la aplicación te avisa cuando ocurre. Un aviso cuenta lo que ha pasado, no lo que va a pasar.">
@@ -98,11 +114,11 @@ export default function AlertsPage() {
                       {rows.map((r) => (
                         <tr key={r.id} className={cx(!r.enabled && "text-faint")}>
                           <td className="min-w-48 whitespace-normal! font-medium">{r.label} {r.threshold !== null && (r.kind.startsWith("rsi") ? num(r.threshold, 0) : price(r.threshold))}</td>
-                          <td>{describe(r)}</td>
-                          <td className="text-soft">{r.last_fired_at ? fullDateTime(r.last_fired_at) : "Nunca"}</td>
+                          <td className="min-w-32 whitespace-normal!">{describe(r)}</td>
+                          <td className="text-soft">{r.last_fired_at ? dateTime(r.last_fired_at) : "Nunca"}</td>
                           <td><Toggle label={`Telegram para ${r.label}`} checked={r.telegram} disabled={!status.data?.telegram_configured && !r.telegram} onChange={(v) => patch.mutate({ id: r.id, telegram: v })} /></td>
                           <td><Toggle label={`Activar ${r.label}`} checked={r.enabled} onChange={(v) => patch.mutate({ id: r.id, enabled: v })} /></td>
-                          <td className="num"><Button small variant="quiet" aria-label={`Eliminar alerta: ${r.label}, ${describe(r)}`} onClick={() => remove.mutate(r.id)}><Trash2 className="size-3.5" aria-hidden /></Button></td>
+                          <td className="num">{r.threshold !== null && <Button small variant="quiet" aria-label={`Cambiar alerta: ${r.label}, ${describe(r)}`} onClick={() => setEditing(r)}><Pencil className="size-3.5" aria-hidden /></Button>}<Button small variant="quiet" aria-label={`Eliminar alerta: ${r.label}, ${describe(r)}`} onClick={() => remove.mutate(r.id)}><Trash2 className="size-3.5" aria-hidden /></Button></td>
                         </tr>
                       ))}
                     </tbody>
@@ -111,6 +127,7 @@ export default function AlertsPage() {
               ) : <Empty>No tienes alertas. Crea la primera con el formulario.</Empty>}
             </Result>
           </Panel>
+          {editing && <EditRule key={editing.id} r={editing} onClose={() => setEditing(null)} />}
           <Panel title="Lo que ha pasado" className="-order-1" flush aside={!!events.data?.unread && <Button small onClick={() => read.mutate(undefined)}>Marcar {events.data.unread} como leídos</Button>}>
             <Result of={events}>
               {(d) => d.events.length ? (
@@ -130,7 +147,7 @@ export default function AlertsPage() {
             </Result>
           </Panel>
         </div>
-        <NewRule />
+        <div className="space-y-5"><NewRule /><Panel title="Dónde te llegan"><DesktopNotices />{status.data && <p className="mt-4 border-t border-line pt-4 text-sm">{status.data.telegram_configured ? "Telegram está conectado: elige en la tabla qué avisos te envía." : <>Para recibirlos en el móvil, <Link href="/settings" className="text-info hover:underline">conecta Telegram en Ajustes</Link>.</>}</p>}</Panel></div>
       </div>
     </Page>
   );

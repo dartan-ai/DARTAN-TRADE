@@ -4,7 +4,7 @@ import asyncio
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from decimal import Decimal
+from decimal import ROUND_DOWN, Decimal
 from uuid import uuid4
 
 from sqlalchemy import func, select
@@ -22,6 +22,7 @@ from app.db.models import EquityPoint, PaperAccount, PaperPosition, RiskSettings
 from app.market.service import MarketService
 from app.paper.execution import Fill, simulate_fill
 from app.risk.engine import (
+    QTY_STEP,
     Check,
     Held,
     Limits,
@@ -69,6 +70,7 @@ class OrderRequest:
     take_profit: Decimal | None = None
     trailing_pct: float | None = None
     qty: Decimal | None = None  # None: la calcula el motor de riesgo
+    amount: Decimal | None = None  # dinero que se quiere gastar, comisión incluida
     signal_id: int | None = None
     strategy: str | None = None
 
@@ -164,6 +166,7 @@ class PaperService:
             kill_switch=risk.kill_switch,
             breaker_reason=risk.breaker_reason,
             prices_reliable=all(f for *_, f in marks),
+            trading=risk.mode != "analysis",
         )
 
     @staticmethod
@@ -256,6 +259,7 @@ class PaperService:
         symbol: str | None = None,
         start: datetime | None = None,
         end: datetime | None = None,
+        strategy: str | None = None,
     ) -> list[PaperPosition]:
         a = await self._account(db, user_id)
         q = select(PaperPosition).where(
@@ -263,6 +267,8 @@ class PaperService:
         )
         if symbol:
             q = q.where(PaperPosition.symbol == symbol)
+        if strategy:
+            q = q.where(PaperPosition.strategy.is_(None) if strategy == "manual" else PaperPosition.strategy == strategy)
         if start:
             q = q.where(PaperPosition.closed_at >= start)
         if end:
@@ -299,12 +305,17 @@ class PaperService:
         state, limits = self._state(a, risk, positions, correlations), self.limits(risk)
         ask = dec(book.asks[0][0]) * (1 + dec(a.slippage_bps) / 10_000)
         sized_by, fill, error, qty = None, None, None, req.qty
-        if qty is None:
+        if req.amount is not None:
+            qty = (req.amount / (ask * (1 + dec(a.fee_pct) / 100))).quantize(QTY_STEP, rounding=ROUND_DOWN)
+        elif qty is None:
             qty, sized_by = position_size(state, limits, req.symbol, ask, req.stop_loss, a.fee_pct, a.slippage_bps)
         try:
             if qty > 0:
                 fill = simulate_fill(book, "buy", qty, a.fee_pct, a.slippage_bps)
-                if req.qty is None and fill.price > ask:  # la profundidad consumida encarece la entrada
+                if req.amount is not None and fill.price > ask:
+                    qty = (req.amount / (fill.price * (1 + dec(a.fee_pct) / 100))).quantize(QTY_STEP, rounding=ROUND_DOWN)
+                    fill = simulate_fill(book, "buy", qty, a.fee_pct, a.slippage_bps) if qty > 0 else None
+                elif req.qty is None and fill.price > ask:  # la profundidad consumida encarece la entrada
                     qty, sized_by = position_size(
                         state, limits, req.symbol, fill.price, req.stop_loss, a.fee_pct, a.slippage_bps
                     )

@@ -97,6 +97,7 @@ docker-compose.yml
 | `analyses` | Petición, estado y resultado de cada análisis de AI Intelligence |
 | `news` | Titulares con fuente, fecha de publicación, enlace, tema y sentimiento. Se borran a los 90 días |
 | `alert_rules`, `alert_events` | Reglas y avisos |
+| `telegram_links` | Bot y chat conectados desde Ajustes, con el token cifrado |
 | `audit_log` | Registro de solo inserción de órdenes, rechazos y cambios |
 
 El dinero usa `NUMERIC(28,10)`, nunca coma flotante. Las fechas son UTC en el servidor y hora local en pantalla.
@@ -125,6 +126,10 @@ El dinero usa `NUMERIC(28,10)`, nunca coma flotante. Las fechas son UTC en el se
 
 **Un modelo solo habla si mejora la referencia.** Cada modelo aprende de velas anteriores a las que se usan para medirlo, y entre ambas se descartan las que aún no tenían resultado. Se publica una predicción solo si supera a una regla sencilla con un margen del 99 %, ajustado por el número de modelos comparados. Si no, la pantalla lo dice.
 
+**Modo «solo análisis».** Es un límite más del motor de riesgo: bloquea cualquier compra, manual o automática, y no toca las salidas de lo ya comprado.
+
+**Decisiones de tipos.** Las fechas de la Reserva Federal y del BCE se copian a mano de sus calendarios en `news/calendar.py`, sin horas. Hay que ampliarlas cada año.
+
 **La IA no opera.** Ni los modelos ni el sentimiento cambian las señales, las estrategias o el tamaño de una posición.
 
 **Noticias con su fecha.** Se usa la fecha de publicación, nunca la de modificación. Pasadas 24 horas, el titular se marca como antiguo, y solo se avisa de los publicados hace menos de dos horas. La misma historia en varios medios cuenta una vez.
@@ -145,7 +150,7 @@ El dinero usa `NUMERIC(28,10)`, nunca coma flotante. Las fechas son UTC en el se
 - **Backtesting:** comparación, curva de capital, distribución, tramos de walk-forward, operaciones y exportación.
 - **AI Intelligence:** rango previsto, dirección, régimen, anomalías, patrones, calidad de las señales e informe descargable.
 - **News & Sentiment:** titulares con filtros, resumen de sentimiento, estado de cada fuente y método.
-- **Live Trading, pendiente:** dice qué incluirá y en qué fase. No tiene botones simulados.
+- **Live Trading:** cambia entre «Solo análisis» y «Práctica», y comprueba con datos de la cuenta los requisitos previos. No existe el modo real.
 
 ## Plan por fases
 

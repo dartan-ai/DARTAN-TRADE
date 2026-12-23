@@ -6,9 +6,11 @@ import {
 } from "lightweight-charts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { money, num, price, priceDecimals } from "@/lib/format";
+import { type Drawing, type Point, POINTS, type Tool, toTime } from "@/lib/drawings";
 import { useQuote } from "@/lib/live";
 import { type LiveBar, nextBar, TF_SECONDS } from "@/lib/live-bar";
 import type { CandleData, MarketState, Position, Signal } from "@/lib/types";
+import { DrawingLayer } from "./chart-drawings";
 import { cx } from "./ui";
 
 const C = { up: "#1fb586", down: "#e5484d", grid: "#1f2940", line: "#2b3650", text: "#b4c0d3", panel: "#141b2b", info: "#6aa9ff", soft: "#8c9ab1" };
@@ -90,15 +92,20 @@ function options(daily: boolean) {
   };
 }
 
+const NONE: Drawing[] = [];
+
 export function PriceChart({
-  data, studies, state, signals = [], position, className,
-}: { data: CandleData; studies: StudyId[]; state?: MarketState | null; signals?: Signal[]; position?: Position; className?: string }) {
+  data, studies, state, signals = [], position, className, drawings = NONE, tool = null, onDraw,
+}: { data: CandleData; studies: StudyId[]; state?: MarketState | null; signals?: Signal[]; position?: Position; className?: string; drawings?: Drawing[]; tool?: Tool | null; onDraw?: (a: Point, b?: Point) => void }) {
   const host = useRef<HTMLDivElement>(null);
   const chart = useRef<IChartApi | null>(null);
   const series = useRef(new Map<string, ISeriesApi<SeriesType>>());
   const lines = useRef<IPriceLine[]>([]);
   const markers = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
   const [hover, setHover] = useState<number | null>(null);
+  const layer = useRef<DrawingLayer | null>(null);
+  const drawing = useRef({ drawings, tool, onDraw, first: null as Point | null, measured: null as { kind: Tool; a: Point; b?: Point } | null });
+  Object.assign(drawing.current, { drawings, tool, onDraw });
   const daily = data.timeframe === "1d" || data.timeframe === "1w";
   const key = `${data.symbol}|${data.timeframe}|${data.provider}|${[...studies].sort().join()}`;
   const decimals = priceDecimals(data.candles.at(-1)?.[4] ?? 1);
@@ -107,8 +114,9 @@ export function PriceChart({
 
   // La estructura solo se reconstruye al cambiar de activo, temporalidad, proveedor o estudios.
   useEffect(() => {
-    if (!host.current) return;
-    const c = createChart(host.current, options(daily));
+    const el = host.current;
+    if (!el) return;
+    const c = createChart(el, options(daily));
     const map = new Map<string, ISeriesApi<SeriesType>>();
     const priceFormat = { type: "custom" as const, formatter: price, minMove: 10 ** -decimals };
     const candle = c.addSeries(CandlestickSeries, {
@@ -145,15 +153,56 @@ export function PriceChart({
       const i = t === undefined ? -1 : latest.current.candles.findIndex((x) => x[0] === t);
       setHover(i >= 0 ? i : null);
     });
+    layer.current = new DrawingLayer();
+    candle.attachPrimitive(layer.current);
+    const point = (e: MouseEvent): Point | null => {
+      const box = el.getBoundingClientRect(), x = e.clientX - box.left, y = e.clientY - box.top;
+      if (x < 0 || y < 0 || x > c.timeScale().width() || y > (c.panes()[0]?.getHeight() ?? 0)) return null;
+      const value = candle.coordinateToPrice(y), logical = c.timeScale().coordinateToLogical(x);
+      const { candles, timeframe } = latest.current;
+      return value === null || logical === null ? null : { time: toTime(candles.map((v) => v[0]), TF_SECONDS[timeframe], logical), price: value };
+    };
+    // Clics propios del navegador: la librería se queda los que van seguidos, por si son un doble clic.
+    let down = { x: 0, y: 0 };
+    const pressed = (e: PointerEvent) => (down = { x: e.clientX, y: e.clientY });
+    const clicked = (e: MouseEvent) => {
+      if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) return; // era un arrastre
+      const d = drawing.current, at = d.tool && point(e);
+      if (!d.tool || !at) return;
+      if (POINTS[d.tool] === 2 && !d.first) {
+        d.first = at;
+        d.measured = null;
+        layer.current?.show(d.drawings, { kind: d.tool, a: at });
+        return;
+      }
+      const a = d.first ?? at;
+      d.first = null;
+      if (d.tool === "measure") {
+        d.measured = { kind: "measure", a, b: at };
+        layer.current?.show(d.drawings, d.measured);
+      } else d.onDraw?.(a, d.tool === "line" ? at : undefined);
+    };
+    const moved = (e: PointerEvent) => {
+      const d = drawing.current, at = d.tool && d.first ? point(e) : null;
+      if (at && d.first && d.tool) layer.current?.show(d.drawings, { kind: d.tool, a: d.first, b: at });
+    };
+    el.addEventListener("pointerdown", pressed, true);
+    el.addEventListener("pointermove", moved);
+    el.addEventListener("click", clicked);
     chart.current = c;
     series.current = map;
     markers.current = createSeriesMarkers(candle, []);
     lines.current = [];
     return () => {
+      el.removeEventListener("pointerdown", pressed, true);
+      el.removeEventListener("pointermove", moved);
+      el.removeEventListener("click", clicked);
       c.remove();
       chart.current = null;
       series.current = new Map();
       markers.current = null;
+      layer.current = null;
+      drawing.current.first = drawing.current.measured = null;
       lines.current = [];
       nowLine.current = null;
       setHover(null);
@@ -161,6 +210,15 @@ export function PriceChart({
     // `key` resume activo, temporalidad, proveedor y estudios.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, daily, decimals]);
+
+  // Al cambiar de herramienta se abandona lo que estuviera a medias.
+  useEffect(() => {
+    drawing.current.first = drawing.current.measured = null;
+  }, [tool]);
+  useEffect(() => {
+    layer.current?.setTimes(data.candles.map((c) => c[0]), TF_SECONDS[data.timeframe]);
+    layer.current?.show(drawings, drawing.current.measured);
+  }, [data, drawings, tool, key]);
 
   const fitted = useRef("");
   useEffect(() => {

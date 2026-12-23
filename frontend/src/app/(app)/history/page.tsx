@@ -1,16 +1,18 @@
 "use client";
 
 import { Download } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useState } from "react";
 import { AssetName } from "@/components/asset-logo";
 import { SymbolSelect } from "@/components/market";
-import { cx, Empty, Page, Panel, Result, Stat } from "@/components/ui";
-import { query, useTrades } from "@/lib/api";
+import { cx, Empty, Loading, Page, Panel, Result, Stat } from "@/components/ui";
+import { query, useAccount, useEquity, useStrategies, useTrades } from "@/lib/api";
 import { fullDateTime, money, num, pct, price, providerName, qty, tone } from "@/lib/format";
 import type { Group } from "@/lib/types";
 
 const PERIODS = { by_day: "Día", by_week: "Semana", by_month: "Mes" } as const;
-const REASONS: Record<string, string> = { manual: "Cierre manual", stop_loss: "Stop-loss", trailing_stop: "Trailing stop", take_profit: "Take-profit", emergency: "Parada de emergencia", strategy: "Regla de la estrategia" };
+const REASONS: Record<string, string> = { manual: "Cierre manual", stop_loss: "Stop-loss", trailing_stop: "Trailing stop", take_profit: "Take-profit", emergency: "Parada de emergencia", strategy: "Regla de la estrategia", bot: "Decisión del bot", bot_stop: "Bot detenido a mano", bot_trim: "Pesaba demasiado" };
+const EquityChart = dynamic(() => import("@/components/chart").then((m) => m.EquityChart), { ssr: false, loading: () => <Loading /> });
 
 function Breakdown({ rows, label }: { rows: Group[]; label: string }) {
   return (
@@ -26,7 +28,11 @@ export default function HistoryPage() {
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [period, setPeriod] = useState<keyof typeof PERIODS>("by_day");
-  const filters = { symbol, start, end };
+  const [strategy, setStrategy] = useState("");
+  const filters = { symbol, strategy, start, end };
+  const strategies = useStrategies();
+  const equity = useEquity();
+  const account = useAccount();
   const trades = useTrades(filters);
   return (
     <Page
@@ -34,7 +40,11 @@ export default function HistoryPage() {
       intro="Operaciones cerradas de la cuenta simulada actual. Los resultados son netos de comisiones y las fechas de los filtros, UTC."
       actions={
         <>
-          <div className="w-40"><SymbolSelect value={symbol} onChange={setSymbol} optional="Todos los activos" /></div>
+          <div className="w-48"><SymbolSelect value={symbol} onChange={setSymbol} optional="Todos los activos" /></div>
+          <select aria-label="Quién la hizo" className="field w-auto!" value={strategy} onChange={(e) => setStrategy(e.target.value)}>
+            <option value="">Hechas por cualquiera</option><option value="manual">Hechas por mí</option><option value="bot">Hechas por el bot</option>
+            {(strategies.data ?? []).map((x) => <option key={x.key} value={x.key}>{x.name}</option>)}
+          </select>
           <input type="date" aria-label="Desde" className="field w-auto!" value={start} max={end || undefined} onChange={(e) => setStart(e.target.value)} />
           <input type="date" aria-label="Hasta" className="field w-auto!" value={end} min={start || undefined} onChange={(e) => setEnd(e.target.value)} />
           {!!trades.data?.total && <a href={`/api/paper/trades.csv${query(filters)}`} download className="inline-flex h-10 items-center gap-1.5 rounded-sm border pointer-coarse:h-12 border-line px-3.5 text-sm font-medium hover:bg-raised"><Download className="size-4" aria-hidden /> Exportar CSV</a>}
@@ -44,12 +54,12 @@ export default function HistoryPage() {
       <Result of={trades}>
         {({ stats: s, trades: rows, total }) =>
           total === 0 ? (
-            <Panel><Empty>{symbol || start || end ? "Ninguna operación coincide con los filtros." : "Todavía no hay operaciones cerradas. Aparecerán aquí al cerrar una posición en Practicar."}</Empty></Panel>
+            <Panel><Empty>{symbol || strategy || start || end ? "Ninguna operación coincide con los filtros." : "Todavía no hay operaciones cerradas. Aparecerán aquí al cerrar una posición en Practicar."}</Empty></Panel>
           ) : (
             <>
               <Panel>
                 <div className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4 xl:grid-cols-8">
-                  <Stat label="Resultado neto" value={<span className={tone(s.net_pnl)}>{money(s.net_pnl, true)}</span>} sub={`${s.trades} operaciones`} />
+                  <Stat label="Resultado neto" value={<span className={tone(s.net_pnl)}>{money(s.net_pnl, true)}</span>} sub={`${s.trades} ${s.trades === 1 ? "operación" : "operaciones"}`} />
                   <Stat label="Tasa de acierto" value={pct(s.win_rate, false, 1)} sub={`${s.wins} ganadas, ${s.losses} perdidas`} />
                   <Stat label="Profit factor" value={num(s.profit_factor)} sub={s.profit_factor === null ? "Sin pérdidas con que comparar" : undefined} />
                   <Stat label="Esperanza por operación" value={money(s.expectancy, true)} />
@@ -60,6 +70,7 @@ export default function HistoryPage() {
                 </div>
                 {s.trades < 30 && <p className="mt-4 text-xs text-faint">Con {s.trades} {s.trades === 1 ? "operación" : "operaciones"} estas cifras no dicen nada fiable sobre una estrategia.</p>}
               </Panel>
+              {account.data && (equity.data?.length ?? 0) > 1 && <Panel title="Evolución de tu dinero" aside="Toda la cuenta, sin filtros" flush><EquityChart points={equity.data!} initial={account.data.initial_capital} /></Panel>}
               <div className="grid items-start gap-4 lg:grid-cols-2 2xl:grid-cols-4">
                 <Panel title="Por periodo" flush aside={<select aria-label="Periodo" className="field h-7! w-auto! text-xs!" value={period} onChange={(e) => setPeriod(e.target.value as keyof typeof PERIODS)}>{Object.entries(PERIODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}><Breakdown rows={[...s[period]].reverse().slice(0, 31)} label={PERIODS[period]} /></Panel>
                 <Panel title="Por activo" flush><Breakdown rows={s.by_symbol} label="Activo" /></Panel>

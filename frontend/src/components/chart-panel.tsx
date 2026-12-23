@@ -2,16 +2,20 @@
 
 import { SlidersHorizontal } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAccount, useAnalysis, useCandles, useSignals } from "@/lib/api";
 import { fullDateTime, providerName } from "@/lib/format";
+import { type Drawing, MAX_DRAWINGS, type Tool } from "@/lib/drawings";
 import { usePref } from "@/lib/prefs";
 import { TF_SECONDS } from "@/lib/live-bar";
 import type { Timeframe } from "@/lib/types";
 import { DEFAULT_STUDIES, OVERLAYS, PANES, type StudyId } from "./chart";
+import { DrawingTools, HINTS } from "./drawing-tools";
 import { LiveChange, LivePrice, SymbolSelect } from "./market";
 import { cx, Empty, Loading, Notice, Result, TimeframePicker } from "./ui";
 
+const NO_DRAWINGS: Record<string, Drawing[]> = {};
+const EMPTY: Drawing[] = [];
 const PriceChart = dynamic(() => import("./chart").then((m) => m.PriceChart), { ssr: false, loading: () => <Loading label="Preparando el gráfico" /> });
 
 function Studies({ value, onChange }: { value: StudyId[]; onChange: (v: StudyId[]) => void }) {
@@ -48,6 +52,16 @@ export function ChartPanel({
   symbol, timeframe, onSymbol, onTimeframe, height = "h-[22rem] lg:h-[32rem]",
 }: { symbol: string; timeframe: Timeframe; onSymbol: (s: string) => void; onTimeframe: (t: Timeframe) => void; height?: string }) {
   const [studies, setStudies] = usePref<StudyId[]>("studies", DEFAULT_STUDIES);
+  const [saved, setSaved] = usePref<Record<string, Drawing[]>>("drawings", NO_DRAWINGS);
+  const [tool, setTool] = useState<Tool | null>(null);
+  const drawings = saved[symbol] ?? EMPTY;
+  const keep = (list: Drawing[]) => setSaved({ ...saved, [symbol]: list.slice(-MAX_DRAWINGS) });
+  useEffect(() => {
+    if (!tool) return;
+    const stop = (e: KeyboardEvent) => e.key === "Escape" && setTool(null);
+    window.addEventListener("keydown", stop);
+    return () => window.removeEventListener("keydown", stop);
+  }, [tool]);
   const candles = useCandles(symbol, timeframe);
   const { refetch } = candles;
   // Al cerrar una vela se piden las nuevas, con segundo y medio de margen para que el exchange la publique.
@@ -80,8 +94,10 @@ export function ChartPanel({
         <div className="flex max-w-full flex-wrap items-center gap-2 sm:ml-auto">
           <TimeframePicker value={timeframe} onChange={onTimeframe} />
           <Studies value={studies} onChange={setStudies} />
+          <DrawingTools tool={tool} count={drawings.length} onTool={setTool} onUndo={() => keep(drawings.slice(0, -1))} onClear={() => keep([])} />
         </div>
       </div>
+      {tool && <p role="status" className="border-b border-line bg-brand/10 px-3 py-2 text-sm">{HINTS[tool]}</p>}
       {symbol ? (
         <Result of={candles}>
           {(d) => (
@@ -91,7 +107,9 @@ export function ChartPanel({
               ) : !d.quality.usable ? (
                 <div className="p-2"><Notice kind="warning">La serie está {d.quality.stale ? "atrasada" : `incompleta: faltan ${d.quality.missing} velas`}. No genera señales.</Notice></div>
               ) : null}
-              <PriceChart data={d} studies={studies} state={analysis.data?.state} signals={signals.data} position={position} className={height} />
+              <PriceChart data={d} studies={studies} state={analysis.data?.state} signals={signals.data} position={position} className={cx(height, tool && "cursor-crosshair")}
+                drawings={drawings} tool={tool} onDraw={(a, b) => { keep([...drawings, { id: crypto.getRandomValues(new Uint32Array(1))[0]!.toString(36), kind: b ? "line" : "level", a, b }]); setTool(null); }}
+              />
               <p className={cx("border-t border-line px-3 py-1.5 text-xs", d.simulated ? "text-caution" : "text-faint")}>
                 {d.simulated ? "Datos simulados" : `Datos reales de ${providerName(d.provider)}, mercado ${d.market}`}. La última vela puede seguir abierta. Hora local.
               </p>

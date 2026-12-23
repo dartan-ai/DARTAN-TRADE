@@ -31,6 +31,12 @@ class Settings(BaseSettings):
     news_enabled: bool = True
     # Logotipos descargados. Se puede borrar: se vuelve a llenar solo.
     cache_dir: str = ".cache"
+    # Copias diarias de la base de datos SQLite.
+    backup_dir: str = "backups"
+
+    # Clave que cifra el token de Telegram y el segundo paso. Vacía = se crea en secret_key_file.
+    secret_key: SecretStr = SecretStr("")
+    secret_key_file: str = "dartan.key"  # noqa: S105
 
     allowed_origins: str = "http://localhost:55055,http://127.0.0.1:55055"
     # Dirección para abrir la aplicación desde el móvil. La rellena movil.cmd y se muestra en Ajustes.

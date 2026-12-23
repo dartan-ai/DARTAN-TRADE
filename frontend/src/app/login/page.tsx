@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button, Field, Loading, Notice } from "@/components/ui";
 import { Logo } from "@/components/logo";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -17,13 +17,18 @@ export default function LoginPage() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [token, setToken] = useState("");
+  const [code, setCode] = useState("");
+  const [askCode, setAskCode] = useState(false);
+  const [remember, setRemember] = useState(false);
   const setup = state.data?.setup_required ?? false;
   const enter = useMutation({
     mutationKey: ["login"],
-    mutationFn: () => api<{ username: string }>(setup ? "/auth/setup" : "/auth/login", { method: "POST", body: { username, password, ...(setup ? { setup_token: token } : {}) } }),
-    onSuccess: (me) => {
+    mutationFn: () => api<{ username: string }>(setup ? "/auth/setup" : "/auth/login", { method: "POST", body: { username, password, ...(setup ? { setup_token: token } : { code, remember }) } }),
+    onError: (e) => {
+      if (e instanceof ApiError && e.code === "code_required") setAskCode(true);
+    },
+    onSuccess: () => {
       qc.clear();
-      qc.setQueryData(["me"], me);
       router.replace("/");
     },
   });
@@ -63,7 +68,18 @@ export default function LoginPage() {
                 {(id) => <input id={id} type="password" className="field" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" required />}
               </Field>
             )}
-            {enter.error && <Notice kind="error">{enter.error.message}</Notice>}
+            {!setup && askCode && (
+              <Field label="Código de verificación" hint="Las 6 cifras de tu aplicación del móvil, o un código de recuperación.">
+                {(id) => <input id={id} className="field" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="one-time-code" autoCapitalize="none" maxLength={20} required autoFocus />}
+              </Field>
+            )}
+            {!setup && (
+              <label className="flex min-h-11 items-center gap-2.5 text-sm text-soft">
+                <input type="checkbox" className="size-4 accent-brand" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+                Mantener la sesión abierta 30 días en este dispositivo
+              </label>
+            )}
+            {enter.error && !(askCode && !code) && <Notice kind="error">{enter.error.message}</Notice>}
             <Button type="submit" variant="primary" busy={enter.isPending} className="w-full">
               {setup ? "Crear cuenta" : "Iniciar sesión"}
             </Button>

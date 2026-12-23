@@ -35,6 +35,9 @@ class User(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     username: Mapped[str] = mapped_column(String(64), unique=True)
     password_hash: Mapped[str] = mapped_column(String(255))
+    totp_secret: Mapped[str | None] = mapped_column(String(255))  # cifrado; nulo = sin segundo paso
+    totp_step: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # último código usado: no se repite
+    recovery_codes: Mapped[list | None] = mapped_column(JSON)  # hashes de los que quedan
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
@@ -101,6 +104,7 @@ class RiskSettings(Base):
     correlation_threshold: Mapped[float] = mapped_column(Float, default=0.8)
     daily_loss_limit_pct: Mapped[float] = mapped_column(Float, default=2)
     max_drawdown_pct: Mapped[float] = mapped_column(Float, default=10)
+    mode: Mapped[str] = mapped_column(String(10), default="paper", server_default="paper")  # analysis | paper
     kill_switch: Mapped[bool] = mapped_column(Boolean, default=False)
     breaker_reason: Mapped[str | None] = mapped_column(String(255))
     breaker_until: Mapped[datetime | None] = mapped_column(UTCDateTime)  # nulo + motivo = rearme manual
@@ -244,6 +248,18 @@ class EquityPoint(Base):
     at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     equity: Mapped[Decimal] = mapped_column(Money)
     cash: Mapped[Decimal] = mapped_column(Money)
+
+
+class TelegramLink(Base):
+    """Bot y chat de Telegram conectados desde Ajustes. Mandan sobre los del archivo .env."""
+
+    __tablename__ = "telegram_links"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    token: Mapped[str] = mapped_column(String(400))  # cifrado
+    bot_username: Mapped[str] = mapped_column(String(64))
+    chat_id: Mapped[str | None] = mapped_column(String(40))  # nulo hasta que la persona escribe al bot
+    chat_name: Mapped[str | None] = mapped_column(String(120))
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
 class AlertRule(Base):

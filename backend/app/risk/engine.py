@@ -39,6 +39,7 @@ class State:
     kill_switch: bool = False
     breaker_reason: str | None = None
     prices_reliable: bool = True
+    trading: bool = True  # False en el modo «solo análisis»
 
     @property
     def daily_loss_pct(self) -> float:
@@ -122,6 +123,8 @@ def check_order(state: State, limits: Limits, o: Order) -> list[Check]:
     def add(code: str, label: str, ok: bool, detail: str) -> None:
         checks.append(Check(code, label, bool(ok), detail))
 
+    if not state.trading:
+        add("mode", "Modo de trabajo", False, "Está en «Solo análisis»: no se admiten compras. Se cambia en Trading real")
     add("kill_switch", "Parada de emergencia", not state.kill_switch, "Activada" if state.kill_switch else "Inactiva")
     add("breaker", "Circuit breaker", not state.breaker_reason, state.breaker_reason or "Sin bloqueos")
     add(

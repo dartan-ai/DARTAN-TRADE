@@ -86,6 +86,24 @@ jobs:
           Invoke-RestMethod $url/api/auth/login -Method Post -ContentType application/json -Headers @{ Origin = $url } -Body '{"username":"prueba","password":"clave-de-prueba-1"}' -SessionVariable s
           if ((Invoke-RestMethod $url/api/status -WebSession $s).mobile_url -ne $url) { throw "Ajustes no muestra la dirección" }
           powershell -File scripts/windows.ps1 parar
+      - name: Copia, restauración y arranque con Windows
+        run: |
+          powershell -File scripts/windows.ps1 iniciar -SinNavegador
+          $cuenta = @{ Uri = "http://localhost:55055/api/auth/login"; Method = "Post"; ContentType = "application/json"; Body = '{"username":"prueba","password":"clave-de-prueba-1"}' }
+          Invoke-RestMethod @cuenta -SessionVariable s
+          $copia = (Invoke-RestMethod http://localhost:55055/api/backups -Method Post -WebSession $s).items[0].name
+          $cambio = '{"current":"clave-de-prueba-1","new":"otra-clave-distinta-2"}'
+          Invoke-RestMethod http://localhost:55055/api/auth/password -Method Post -ContentType application/json -Body $cambio -WebSession $s
+          powershell -File scripts/windows.ps1 restaurar -Copia $copia -SinNavegador
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Invoke-RestMethod @cuenta  # la contraseña vuelve a ser la de la copia
+          if (-not (Get-ChildItem backend/dartan.db.antes-*)) { throw "No conserva la base de datos anterior" }
+          $lnk = Join-Path ([Environment]::GetFolderPath("Startup")) "DARTAN TRADE.lnk"
+          powershell -File scripts/windows.ps1 autoarranque
+          if (-not (Test-Path $lnk)) { throw "No crea el acceso directo" }
+          powershell -File scripts/windows.ps1 autoarranque
+          if (Test-Path $lnk) { throw "No quita el acceso directo" }
+          powershell -File scripts/windows.ps1 parar
   android:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: android } }

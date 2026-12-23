@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.analysis.trend import MarketState, _n, price_text
 from app.core.clock import utcnow
 from app.core.config import Settings
+from app.core.errors import MarketDataUnavailable
 from app.core.events import EventBus
 from app.core.logging import get_logger
 from app.db.models import AlertEvent, AlertRule, WatchlistItem
@@ -99,26 +100,43 @@ DEFAULT_RULES = ("signal", "stop_loss", "take_profit", "loss_limit", "disconnect
 
 class TelegramNotifier:
     def __init__(self, settings: Settings, transport: httpx.AsyncBaseTransport | None = None) -> None:
-        self._token = settings.telegram_bot_token.get_secret_value()
-        self._chat = settings.telegram_chat_id
-        self.configured = settings.telegram_configured
+        self._from_env = (settings.telegram_bot_token.get_secret_value(), settings.telegram_chat_id)
+        self._token, self._chat = self._from_env
         self._transport = transport
+
+    @property
+    def configured(self) -> bool:
+        return bool(self._token and self._chat)
+
+    def use(self, token: str, chat_id: str) -> None:
+        self._token, self._chat = token, chat_id
+
+    def forget(self) -> None:
+        """Vuelve a lo que diga el archivo .env, si dice algo."""
+        self._token, self._chat = self._from_env
+
+    async def call(self, token: str, method: str, **params) -> dict | list | None:
+        """Resultado de un método de la API, o None si Telegram no lo acepta. El error nunca lleva la URL."""
+        try:
+            async with httpx.AsyncClient(timeout=10, transport=self._transport, trust_env=True) as client:
+                r = await client.post(f"https://api.telegram.org/bot{token}/{method}", json=params)
+            data = r.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            log.warning("telegram_failed", method=method, error=type(exc).__name__)
+            raise MarketDataUnavailable("No se puede conectar con Telegram. Comprueba tu conexión a Internet.") from None
+        if r.status_code == 200 and data.get("ok"):
+            return data.get("result", True)
+        log.warning("telegram_rejected", method=method, status=r.status_code)
+        return None
 
     async def send(self, text: str) -> str:
         """Devuelve sent, failed o not_configured. Nunca propaga la URL, que contiene el token."""
         if not self.configured:
             return "not_configured"
         try:
-            async with httpx.AsyncClient(timeout=10, transport=self._transport, trust_env=True) as client:
-                r = await client.post(
-                    f"https://api.telegram.org/bot{self._token}/sendMessage", json={"chat_id": self._chat, "text": text}
-                )
-            if r.status_code == 200 and r.json().get("ok"):
-                return "sent"
-            log.warning("telegram_rejected", status=r.status_code)
-        except (httpx.HTTPError, ValueError) as exc:
-            log.warning("telegram_failed", error=type(exc).__name__)
-        return "failed"
+            return "failed" if await self.call(self._token, "sendMessage", chat_id=self._chat, text=text) is None else "sent"
+        except MarketDataUnavailable:
+            return "failed"
 
 
 class AlertService:

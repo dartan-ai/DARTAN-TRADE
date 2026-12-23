@@ -23,6 +23,8 @@ dependencies = [
   "xgboost>=3.1,<4; sys_platform == 'darwin'",
   "defusedxml>=0.7,<1",
   "argon2-cffi>=25,<26",
+  "cryptography>=46",
+  "segno>=1.6,<2",
   "httpx>=0.28,<1",
   "structlog>=25",
 ]

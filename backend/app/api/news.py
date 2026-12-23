@@ -3,6 +3,8 @@ from typing import Literal
 from fastapi import APIRouter, Query
 
 from app.api.deps import Ctx, CurrentUser
+from app.core.clock import utcnow
+from app.news.calendar import upcoming
 from app.news.classify import TOPICS
 from app.news.sentiment import model
 
@@ -30,5 +32,6 @@ async def summary(ctx: Ctx, _: CurrentUser) -> dict:
         "mood": await ctx.news.mood(),
         "sources": ctx.news.sources(),
         "topics": TOPICS,
+        "calendar": upcoming(utcnow().date()),
         "model": model().meta,
     }

@@ -2,12 +2,19 @@
 
 import asyncio
 
+from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
+
 from app.alerts.service import AlertService, TelegramNotifier
 from app.backtest.service import BacktestService
 from app.bot.service import BotService
+from app.core.backup import BackupService
 from app.core.config import Settings
 from app.core.events import EventBus
+from app.core.logging import get_logger
 from app.core.store import create_store
+from app.core.vault import Vault
+from app.db.models import TelegramLink
 from app.db.session import create_engine, create_sessionmaker
 from app.market.global_stats import GlobalStats
 from app.market.history import HistoryService
@@ -22,11 +29,15 @@ from app.services.analysis import AnalysisService
 from app.services.live import LiveService
 from app.strategies.runner import StrategyRunner
 
+log = get_logger("container")
+
 
 class Container:
     def __init__(self, settings: Settings, providers: list[MarketDataProvider] | None = None) -> None:
         self.settings = settings
         self.setup_lock = asyncio.Lock()
+        self.vault = Vault(settings.secret_key.get_secret_value(), settings.secret_key_file)
+        self.backups = BackupService(settings)
         self.engine = create_engine(settings.database_url)
         self.sessions = create_sessionmaker(self.engine)
         self.store = create_store(settings.redis_url)
@@ -56,7 +67,18 @@ class Container:
             return "Las noticias son reales y no se mezclan con el mercado simulado."
         return None if self.settings.news_enabled else "Las noticias están desactivadas en la configuración."
 
+    async def load_telegram(self) -> None:
+        try:
+            async with self.sessions() as db:
+                link = await db.scalar(select(TelegramLink).where(TelegramLink.chat_id.is_not(None)))
+        except SQLAlchemyError as exc:  # sin Telegram la aplicación tiene que arrancar igual
+            log.warning("telegram_not_loaded", error=type(exc).__name__)
+            return
+        if link and (token := self.vault.open(link.token)):
+            self.telegram.use(token, link.chat_id)
+
     async def close(self) -> None:
+        await self.backups.stop()
         await self.live.stop()
         await self.news.stop()
         await self.logos.stop()

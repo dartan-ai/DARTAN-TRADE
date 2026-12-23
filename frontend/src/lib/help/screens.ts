@@ -43,6 +43,7 @@ export const SCREENS: Record<string, ScreenHelp> = {
       "Elige cuánto dura cada vela. Para empezar, 4h o 1d se leen mejor que 1m.",
       "Mira primero el rumbo general: si sube, baja o va de lado.",
       "Añade líneas en «Indicadores», de una en una. Más líneas no aciertan más.",
+      "Con los botones de dibujo puedes marcar un precio, trazar una línea o medir cuánto cambió entre dos puntos. Los dibujos se quedan guardados en este navegador.",
     ],
     careful: "La última vela puede seguir abierta y cambiar hasta que se cierre.",
     terms: ["vela", "temporalidad", "tendencia", "ema", "volumen", "soporte", "rsi", "macd", "bollinger", "vwap", "adx", "atr", "obv", "fibonacci"],
@@ -54,6 +55,7 @@ export const SCREENS: Record<string, ScreenHelp> = {
       "Marca «Solo las que pueden mover el mercado» para ver lo importante.",
       "Pulsa el titular para leer la noticia completa.",
       "Pulsa «Positiva» o «Negativa» para ver qué palabras han pesado.",
+      "Mira «Próximas decisiones de tipos»: esos días el precio suele moverse más.",
     ],
     careful: "Cuando lees una noticia, el precio suele haberse movido ya. No compres solo por un titular.",
     terms: ["sentimiento", "volatilidad"],
@@ -65,6 +67,8 @@ export const SCREENS: Record<string, ScreenHelp> = {
       "En «Nueva alerta», elige qué vigilar. Lo más fácil es un precio.",
       "Escribe el valor y pulsa «Crear alerta».",
       "Lo que vaya ocurriendo sale en «Lo que ha pasado».",
+      "Para cambiar el valor de una alerta, pulsa el lápiz.",
+      "Para recibirlos en el móvil, conecta Telegram en «Ajustes».",
     ],
     careful: "Un aviso cuenta algo que ya ha pasado. No te dice que compres. El PC tiene que estar encendido con la aplicación abierta.",
     terms: ["senal", "confluencia", "temporalidad", "rsi", "volumen"],
@@ -75,7 +79,7 @@ export const SCREENS: Record<string, ScreenHelp> = {
     steps: [
       "Elige una criptomoneda, por ejemplo BTC.",
       "Pulsa «Rellenar los dos precios por mí»: pone el límite de pérdida y el objetivo.",
-      "Deja la cantidad vacía. Se calcula sola para no arriesgar de más.",
+      "Deja vacío «Dinero que quieres gastar» y se calcula solo para no arriesgar de más. Si prefieres decidirlo tú, escribe un importe.",
       "Lee «Lo que perderías si llega al límite». Si te parece bien, pulsa «Comprar en simulación».",
       "La compra aparece en «Posiciones abiertas». Se vende sola al llegar a uno de los dos precios, o cuando pulses «Cerrar».",
     ],
@@ -99,6 +103,7 @@ export const SCREENS: Record<string, ScreenHelp> = {
     steps: [
       "Mira primero «Resultado neto»: lo que has ganado o perdido con las comisiones ya restadas.",
       "Mira cuánto se ha ido en comisiones. Si es mucho, estás operando demasiado.",
+      "Arriba puedes ver solo las que hiciste tú, las del bot o las de una estrategia.",
       "En «Por motivo de salida» ves si se vende más por el límite de pérdida o por el objetivo.",
     ],
     careful: "Con menos de 30 operaciones, ganar o perder puede ser solo suerte.",
@@ -186,8 +191,10 @@ export const SCREENS: Record<string, ScreenHelp> = {
   },
   "/settings": {
     name: "Ajustes",
-    what: "Conectar el móvil, ver si llegan los precios, reiniciar la cuenta de práctica y cambiar la contraseña.",
+    what: "Recibir avisos en el móvil, proteger tu cuenta, ver las copias de seguridad y reiniciar la cuenta de práctica.",
     steps: [
+      "Para que los avisos te lleguen al móvil, conecta Telegram. Son dos pasos y se hace una vez.",
+      "Las copias de seguridad se hacen solas. De vez en cuando, descarga una y guárdala en otro sitio.",
       "Para usarla en el móvil, sigue el primer cuadro.",
       "Si los precios no se mueven, mira «Conexiones».",
       "Para empezar de cero, elige el capital y pulsa «Reiniciar cuenta con estos valores».",
@@ -197,10 +204,11 @@ export const SCREENS: Record<string, ScreenHelp> = {
   },
   "/live-trading": {
     name: "Trading real",
-    what: "Aquí irá la conexión con un exchange para operar con dinero de verdad. Todavía no funciona, y la aplicación no puede tocar tu dinero.",
+    what: "Aquí eliges si la aplicación compra con dinero ficticio o solo analiza, y ves qué te falta antes de plantearte usar dinero de verdad. Operar con dinero real no está disponible.",
     steps: [
-      "Practica primero varias semanas con dinero ficticio.",
-      "Mira en «Historial» si ganas después de comisiones, con 30 operaciones o más.",
+      "Deja puesto el modo «Práctica» si quieres comprar y vender o tener el bot en marcha.",
+      "Usa «Solo análisis» si quieres que no se compre nada durante un tiempo.",
+      "Repasa la lista de requisitos de vez en cuando. Cumplirla no asegura que vayas a ganar.",
     ],
     careful: "No des nunca tus claves de un exchange a nadie que te prometa ganancias.",
     terms: ["exchange", "ficticio", "comision"],
