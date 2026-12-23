@@ -22,6 +22,8 @@
 | Indicadores comparados con TA-Lib | Coinciden; MACD y ADX, tras las velas de arranque |
 | Cierres de 1 h de Kraken frente a Binance, 720 velas | Diferencia media 0,10 %, máxima 0,22 % |
 | Migraciones en PostgreSQL, ida y vuelta | Correcto |
+| Instalación en Windows sin Docker con `iniciar.cmd`, parada y nuevo arranque | Correcto |
+| WebSocket de Kraken desde ese PC, 8 activos | Precios en directo |
 | `docker compose up` con todos los servicios | Correcto en Linux, antes de los últimos cambios de la API y la interfaz |
 
 Para repetirlas, consulta el README.
@@ -33,9 +35,7 @@ Para repetirlas, consulta el README.
 
 ## Sin comprobar
 
-- El WebSocket contra el Kraken real: la red de desarrollo no lo permite. El código se ha probado contra un servidor local que imita su protocolo. Si falla, la aplicación consulta los precios periódicamente.
 - El envío a un Telegram real: solo se ha probado con respuestas simuladas.
-- La instalación en Windows.
 - La utilidad de las señales: requiere el backtesting de la fase 2.
 
 ## Pendiente
@@ -44,7 +44,7 @@ Strategies y Backtesting (fase 2), AI Intelligence y News & Sentiment (fase 3) y
 
 ## Archivos creados
 
-- `Raíz`: .env.example, .gitignore, README.md, docker-compose.yml
+- `Raíz`: .env.example, .gitattributes, .gitignore, README.md, docker-compose.yml, iniciar.cmd, parar.cmd
 - `.github/workflows`: ci.yml
 - `backend`: .dockerignore, Dockerfile, alembic.ini, pyproject.toml, requirements.lock
 - `backend/app`: __init__.py, container.py, main.py
@@ -63,6 +63,7 @@ Strategies y Backtesting (fase 2), AI Intelligence y News & Sentiment (fase 3) y
 - `backend/migrations/versions`: 0001_esquema_inicial.py
 - `backend/tests`: conftest.py, test_analysis.py, test_api.py, test_indicators.py, test_market.py, test_risk.py, test_stream.py
 - `docs`: ARQUITECTURA.md, FASE-1.md, SEGURIDAD.md
+- `scripts`: windows.ps1
 - `frontend`: .dockerignore, Dockerfile, next.config.ts, package-lock.json, package.json, postcss.config.mjs, tsconfig.json
 - `frontend/src/app`: globals.css, icon.svg, layout.tsx, providers.tsx
 - `frontend/src/app/(app)`: layout.tsx, page.tsx
