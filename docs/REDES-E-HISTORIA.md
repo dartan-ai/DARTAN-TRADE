@@ -14,7 +14,7 @@
 Medidas diarias, solo con lo publicado hasta el cierre UTC de ese día y para comprar en la apertura siguiente:
 
 - **Atención:** parte de los comentarios que habla de criptomonedas, en 7 días.
-- **Tono de las redes:** media de 7 días de VADER, un diccionario fijo de 2014 que no puede conocer el futuro.
+- **Tono de las redes:** media de 7 días del optimismo que expresa cada comentario sobre la tecnología de la que habla, en los que tratan de finanzas o criptomonedas. Las valoraciones son [públicas](https://huggingface.co/datasets/adhikasp/hackernews-annotation) (ODC-By) y las hizo una IA comentario a comentario, sin preguntarle por el precio.
 - **Tono de las noticias:** media de 7 días del clasificador anterior.
 
 Cada una se compara con sus propios 365 días anteriores. No se usan los votos de los comentarios, porque se conocen más tarde.
@@ -45,3 +45,5 @@ Ocho cambios, uno a uno contra el bot actual (con el límite del 35 % por moneda
 **Se acepta** con la misma regla de BOT-MEJORAS.md: el Sharpe mejora en al menos el 80 % de las mezclas con las 12 del bot, sin empeorar la peor bajada más de 2 puntos, y en al menos el 95 % con las que nunca ha usado (1 − 5 % / número de cambios que lleguen ahí). El último año se informa, pero no decide.
 
 Estos dos grupos ya se usaron para probar otros diez cambios. Un aprobado justo valdría menos de lo que parece.
+
+**Cambio anterior a cualquier resultado.** La primera versión de este protocolo medía el tono con VADER, un diccionario de palabras. Antes de mirar ningún precio se leyeron 106 comentarios uno a uno (los leyó Claude, sin ver lo que decía cada método): VADER acierta el signo en el 44 % de los que opinan, menos que una moneda, y el clasificador de titulares de la aplicación en el 57 %. La valoración pública acierta el 85 % en los 69 que la tenían descargada, con una correlación de 0,72. Por eso se cambia.
