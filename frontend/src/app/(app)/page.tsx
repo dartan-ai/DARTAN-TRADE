@@ -6,6 +6,7 @@ import { useState } from "react";
 import { AssetName } from "@/components/asset-logo";
 import { Positions } from "@/components/account";
 import { ChartPanel } from "@/components/chart-panel";
+import { StartCard } from "@/components/help/start";
 import { Watchlist } from "@/components/market";
 import { EvidenceScale, PointsTo } from "@/components/reading";
 import { cx, Empty, Notice, Panel, Result, Stat, TrendTag } from "@/components/ui";
@@ -242,6 +243,8 @@ export default function Dashboard() {
           </div>
         </details>
       </div>
+
+      <StartCard />
 
       {(on("account") || on("market")) && (
         <div className={cx("grid gap-5", on("account") && on("market") && "lg:grid-cols-2")}>
