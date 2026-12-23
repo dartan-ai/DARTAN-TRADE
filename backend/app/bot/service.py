@@ -14,9 +14,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.alerts.service import AlertService
-from app.analysis.indicators import frame
 from app.analysis.trend import _n, price_text
 from app.bot import rules
+from app.bot.eye import Eye, explained
 from app.core.clock import TF_SECONDS, utcnow
 from app.core.errors import Conflict, DartanError, RiskRejected
 from app.core.logging import get_logger
@@ -31,6 +31,8 @@ EVERY = 60  # segundos entre intentos cuando falta algún dato
 DIARY = 60
 EVIDENCE = json.loads((Path(__file__).parent / "evidence.json").read_text(encoding="utf-8"))
 D = Decimal
+MINUTE_ON = "Ahora puede comprar en cualquier minuto del día, en cuanto se cumplan las condiciones."
+MINUTE_OFF = "Ahora solo compra una vez al día, con el precio de cierre."
 
 
 def _pct(x: float, d: int = 1) -> str:
@@ -48,19 +50,21 @@ class BotService:
         market: MarketService,
         paper: PaperService,
         alerts: AlertService,
+        eye: Eye,
         currency: str,
     ) -> None:
         self._sessions, self._market, self._paper, self._alerts = sessions, market, paper, alerts
-        self._currency = currency
+        self._eye, self._currency = eye, currency
         self._locks: dict[int, asyncio.Lock] = defaultdict(asyncio.Lock)
         self._tried: dict[int, float] = {}
+        self._acted: dict[int, float] = {}  # la última mirada con la que ya intentó comprar
 
     # ---- lectura ------------------------------------------------------------------
     async def _load(self, user_id: int) -> tuple[BotConfig, PaperAccount, list[PaperPosition]]:
         async with self._sessions() as db:
             c = await db.get(BotConfig, user_id)
             if c is None:
-                c = BotConfig(user_id=user_id, enabled=False, budget=D(200), daily_loss_pct=2.0, state={}, updated_at=utcnow())
+                c = BotConfig(user_id=user_id, enabled=False, budget=D(200), daily_loss_pct=2.0, minute=False, state={}, updated_at=utcnow())
             a = await db.get(PaperAccount, user_id)
             q = select(PaperPosition).where(
                 PaperPosition.user_id == user_id, PaperPosition.generation == a.generation, PaperPosition.strategy == KEY
@@ -91,7 +95,7 @@ class BotService:
         today = state.get("day") == self._today()
         base = state.get("base") if today else None
         return {
-            "enabled": c.enabled, "daily_loss_pct": c.daily_loss_pct, "currency": self._currency,
+            "enabled": c.enabled, "daily_loss_pct": c.daily_loss_pct, "minute": c.minute, "now": self._eye.view(), "currency": self._currency,
             **{k: m[k] for k in ("budget", "equity", "pnl", "invested", "open")}, "closed": m["closed"][::-1][:50],
             "day_pnl": m["equity"] - base if base else 0.0, "paused": bool(today and state.get("paused")),
             "checked_at": state.get("checked_at"), "next_check": (int(self._market._clock()) // DAY + 1) * DAY,
@@ -104,7 +108,7 @@ class BotService:
         return int(self._market._clock()) // DAY
 
     # ---- configuración ---------------------------------------------------------------
-    async def configure(self, user_id: int, enabled: bool, budget: Decimal, daily_loss_pct: float) -> dict:
+    async def configure(self, user_id: int, enabled: bool, budget: Decimal, daily_loss_pct: float, minute: bool | None = None) -> dict:
         async with self._locks[user_id]:
             _, a, positions = await self._load(user_id)
             if budget > a.cash + sum((p.qty * p.entry_price for p in positions if p.status == "open"), D(0)):
@@ -124,6 +128,9 @@ class BotService:
                         db.add(AlertRule(user_id=user_id, kind=KEY, cooldown_minutes=0))
                 elif row.enabled and not enabled:
                     self._note(state, "off", None, "Bot apagado. No compra nada más; lo que ya tiene conserva su límite de pérdida.")
+                if minute is not None and minute != bool(row.minute):
+                    row.minute = minute
+                    self._note(state, "on", None, MINUTE_ON if minute else MINUTE_OFF)
                 row.enabled, row.budget, row.daily_loss_pct, row.state, row.updated_at = enabled, budget, daily_loss_pct, state, utcnow()
                 audit(db, user_id, "bot.saved", enabled=enabled, budget=str(budget), daily_loss_pct=daily_loss_pct)
                 await db.commit()
@@ -171,6 +178,10 @@ class BotService:
         return f"{'Gana' if pnl > 0 else 'Pierde'} {_n(abs(pnl))} {self._currency}, comisiones incluidas."
 
     # ---- trabajo ------------------------------------------------------------------------
+    async def enabled(self) -> bool:
+        async with self._sessions() as db:
+            return await db.scalar(select(BotConfig.user_id).where(BotConfig.enabled).limit(1)) is not None
+
     async def step(self) -> None:
         async with self._sessions() as db:
             users = list((await db.scalars(select(BotConfig.user_id))).all())
@@ -193,6 +204,9 @@ class BotService:
         if state.get("seen") != candle and clock - self._tried.get(user_id, 0) >= EVERY and clock % DAY >= 5:
             self._tried[user_id] = clock
             await self._review(user_id, c, a, holding, state, candle, news)
+        if c.enabled and c.minute and state.get("seen") == candle and self._acted.get(user_id) != self._eye.at:
+            self._acted[user_id] = self._eye.at
+            await self._minute(user_id, c, a, state, candle, news)
         if state != before:
             for kind, symbol, text in news:
                 self._note(state, kind, symbol, text)
@@ -229,29 +243,10 @@ class BotService:
                 ("pause", None, f"Hoy pierde {_n(lost)} {self._currency} y llega a tu tope del {_pct(c.daily_loss_pct)}. No comprará más hasta mañana.")
             )
 
-    async def _readings(self) -> tuple[dict[str, rules.Reading | None], list[str]]:
-        """Lecturas por activo. None: no hay historia suficiente. La lista son los que no han respondido bien."""
-        offered = await self._market.symbols()
-        out, failed = {}, []
-        for symbol in (f"{b}/{self._currency}" for b in rules.BASES):
-            if symbol not in offered:
-                continue
-            try:
-                cs = await self._market.candles(symbol, "1d", closed_only=True)
-            except DartanError:
-                failed.append(symbol)
-                continue
-            rows = cs.closed(self._market._clock())
-            if not cs.quality.usable or not rows or int(rows[-1][0]) != (self._today() - 1) * DAY:
-                failed.append(symbol)
-                continue
-            out[symbol] = await asyncio.to_thread(rules.read, frame(rows))
-        return out, failed
-
     async def _review(self, user_id: int, c: BotConfig, a: PaperAccount, holding: list[PaperPosition], state: dict, candle: int, news: list) -> None:
-        found, failed = await self._readings()
+        found, failed = await self._eye.closed()
         held = {p.symbol: p for p in holding}
-        leader = f"{rules.LEADER}/{self._currency}"
+        leader = self._eye.leader
         if leader in failed or any(s in failed for s in held) or not found:
             return  # sin Bitcoin o sin lo que ya tiene no se decide nada: se reintenta en un minuto
         said: dict[str, tuple[str, str]] = {}
@@ -291,7 +286,7 @@ class BotService:
         bought = [s for s, (k, _) in said.items() if k == "buy"]
         state["readings"] = {
             s: {
-                "symbol": s, "score": r.score if r else None, "checks": self._explained(r), "move_pct": r.move * 100 if r else None,
+                "symbol": s, "score": r.score if r else None, "checks": explained(r), "move_pct": r.move * 100 if r else None,
                 "action": said[s][0] if s in said else "none", "text": said[s][1] if s in said else "Aún no tiene historia suficiente para que el bot la valore.",
             }
             for s, r in found.items()
@@ -302,6 +297,23 @@ class BotService:
             state["seen"] = candle  # si faltó algún activo se vuelve a mirar, sin repetir compras: el identificador es único por vela
         if not bought and not failed and not any(n[0] in ("buy", "sell") for n in news):
             self._note(state, "wait", None, state["headline"])
+
+    async def _minute(self, user_id: int, c: BotConfig, a: PaperAccount, state: dict, candle: int, news: list) -> None:
+        """Compra durante el día lo que ya cumple las condiciones, sin esperar al cierre. No vende: eso lo hace el cierre."""
+        found = self._eye.current()
+        top = found.get(self._eye.leader)
+        if state.get("paused") or not top or top.score < rules.LEADER_MIN:
+            return
+        _, _, positions = await self._load(user_id)
+        held = {p.symbol: p for p in positions if p.status == "open"}
+        for symbol in sorted((s for s, r in found.items() if r.score >= rules.ENTER and s not in held), key=lambda s: (-found[s].score, -found[s].momentum)):
+            if len(held) >= rules.MAX_POSITIONS:
+                return
+            action, text = await self._buy(user_id, c, a, symbol, found[symbol], state, candle, held, news)
+            if symbol in state.get("readings", {}):
+                state["readings"][symbol] |= {"action": action, "text": text}
+            if action == "buy":
+                state["headline"] = f"Hoy ha comprado {symbol} en cuanto ha cumplido las condiciones."
 
     async def _trim(self, user_id: int, p: PaperPosition, r: rules.Reading, state: dict, news: list) -> tuple[str, str]:
         """Mantiene la operación y, si ha crecido tanto que pesa demasiado, vende lo que sobra."""
@@ -323,10 +335,6 @@ class BotService:
         news.append(("sell", p.symbol, text))
         state["why"] = dict(list({**state.get("why", {}), str(done.id): text}.items())[-DIARY:])
         return "sell", text
-
-    @staticmethod
-    def _explained(r: rules.Reading | None) -> list[dict]:
-        return [{"key": k, "ok": ok, "text": rules.CHECKS[k][1 if ok else 2]} for k, ok in r.checks.items()] if r else []
 
     @staticmethod
     def _headline(bought: list[str], held: dict, calm: bool, top: rules.Reading | None, waiting: list[str], found: dict) -> str:

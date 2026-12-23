@@ -22,6 +22,9 @@ $Regla = "DARTAN TRADE movil"
 $Modo = Join-Path $Estado "modo.txt"
 $Remoto = Join-Path $Estado "remoto.txt"
 $Tailscale = Join-Path $env:ProgramFiles "Tailscale\tailscale.exe"
+# Enlace propio (carpeta enlace/): si está, sustituye a la aplicación de Tailscale y no pide permisos de administrador.
+$Enlace = Join-Path $Estado "enlace"
+$ProgramaEnlace = Join-Path $Enlace "enlace.exe"
 $Copias = Join-Path $Backend "backups"
 $Acceso = Join-Path ([Environment]::GetFolderPath("Startup")) "DARTAN TRADE.lnk"
 
@@ -139,7 +142,16 @@ function Connect-Tailscale {
     $ip
 }
 
+function Stop-Enlace {
+    foreach ($p in @(Get-Process enlace -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $ProgramaEnlace })) {
+        Stop-Process $p -Force
+        $p.WaitForExit(10000) | Out-Null
+    }
+}
+
 function Disable-Remoto {
+    Stop-Enlace
+    if (Test-Path $Enlace) { Remove-Item $Enlace -Recurse }
     if (Test-Path $Remoto) { Remove-Item $Remoto }
     if (Test-Path $Tailscale) { cmd.exe /d /c "`"$Tailscale`" serve --tcp=$PuertoWeb off 2>&1" | Out-Host }
 }
@@ -213,6 +225,12 @@ try {
         if ($Quitar) {
             Disable-Remoto
             Write-Host "Ya no se puede entrar desde fuera de casa."
+            exit 0
+        }
+        if (Test-Path $ProgramaEnlace) {
+            Write-Host "El acceso desde fuera ya está preparado, sin instalar Tailscale en este PC."
+            if (Test-Path $Remoto) { Write-Host "En el móvil, con Tailscale encendido, escribe: $((Get-Content $Remoto -Raw).Trim().Substring(7))" -ForegroundColor Green }
+            else { Write-Host "Falta iniciar sesión: abre el enlace de $Enlace\entrar.txt" }
             exit 0
         }
         # Antes de parar nada: si algo falla, la aplicación sigue en marcha como estaba.
@@ -292,6 +310,12 @@ try {
     ConvertTo-Json $lista | Set-Content $Procesos
 
     Wait-Respuesta "http://127.0.0.1:$PuertoWeb/api/health"
+    if (Test-Path $ProgramaEnlace) {
+        # Puede venir de antes, arrancado aparte: solo debe haber uno.
+        Stop-Enlace
+        $lista += Start-Servicio "enlace" $ProgramaEnlace @("-dir", "`"$Enlace`"", "-direccion", "`"$Remoto`"") $Enlace
+        ConvertTo-Json $lista | Set-Content $Procesos
+    }
     Set-Content $Modo $(if ($Movil) { "movil" } else { "pc" })
     Write-Host "DARTAN TRADE está en marcha en $Url"
     if ($Movil) {

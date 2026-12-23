@@ -1,0 +1,114 @@
+{
+ "from": "2020-01-01",
+ "to": "2025-12-22",
+ "budget": 200,
+ "funding_day_pct": 0.03,
+ "levels": [
+  {
+   "leverage": 2,
+   "own": {
+    "final": 5609,
+    "drawdown_pct": 54,
+    "worst_day_pct": -24,
+    "lose_pct": 19,
+    "half_pct": 1,
+    "last_year": 194
+   },
+   "new": {
+    "final": 329,
+    "drawdown_pct": 84,
+    "worst_day_pct": -43,
+    "lose_pct": 44,
+    "half_pct": 14,
+    "last_year": 230
+   }
+  },
+  {
+   "leverage": 3,
+   "own": {
+    "final": 11314,
+    "drawdown_pct": 68,
+    "worst_day_pct": -32,
+    "lose_pct": 20,
+    "half_pct": 5,
+    "last_year": 191
+   },
+   "new": {
+    "final": 320,
+    "drawdown_pct": 91,
+    "worst_day_pct": -47,
+    "lose_pct": 46,
+    "half_pct": 25,
+    "last_year": 242
+   }
+  },
+  {
+   "leverage": 5,
+   "own": {
+    "final": 28331,
+    "drawdown_pct": 76,
+    "worst_day_pct": -32,
+    "lose_pct": 21,
+    "half_pct": 13,
+    "last_year": 188
+   },
+   "new": {
+    "final": 232,
+    "drawdown_pct": 96,
+    "worst_day_pct": -52,
+    "lose_pct": 49,
+    "half_pct": 42,
+    "last_year": 265
+   }
+  },
+  {
+   "leverage": 10,
+   "own": {
+    "final": 39254,
+    "drawdown_pct": 90,
+    "worst_day_pct": -42,
+    "lose_pct": 28,
+    "half_pct": 34,
+    "last_year": 208
+   },
+   "new": {
+    "final": 40,
+    "drawdown_pct": 99,
+    "worst_day_pct": -57,
+    "lose_pct": 60,
+    "half_pct": 56,
+    "last_year": 53
+   }
+  }
+ ],
+ "minute": {
+  "plain": {
+   "own": [
+    1954,
+    2010
+   ],
+   "new": [
+    412,
+    427
+   ],
+   "new_drawdown": [
+    47,
+    53
+   ]
+  },
+  "leveraged": {
+   "own": [
+    5572,
+    5609
+   ],
+   "new": [
+    323,
+    329
+   ],
+   "new_drawdown": [
+    79,
+    84
+   ]
+  }
+ }
+}

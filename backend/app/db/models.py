@@ -183,8 +183,52 @@ class BotConfig(Base):
     enabled: Mapped[bool] = mapped_column(Boolean, default=False)
     budget: Mapped[Decimal] = mapped_column(Money, default=Decimal(200))
     daily_loss_pct: Mapped[float] = mapped_column(Float, default=2)
+    minute: Mapped[bool] = mapped_column(Boolean, default=False)  # compra en cualquier minuto y no solo al cierre
     state: Mapped[dict] = mapped_column(JSON, default=dict)  # lecturas, diario y capital al empezar el día
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class LeverageBot(Base):
+    """Bot con apalancamiento simulado. Su dinero es ficticio y no sale de la cuenta de práctica."""
+
+    __tablename__ = "leverage_bots"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    budget: Mapped[Decimal] = mapped_column(Money, default=Decimal(200))
+    daily_loss_pct: Mapped[float] = mapped_column(Float, default=2)
+    leverage: Mapped[int] = mapped_column(Integer, default=2)
+    minute: Mapped[bool] = mapped_column(Boolean, default=True)
+    run: Mapped[int] = mapped_column(Integer, default=1)  # cada vez que empieza de nuevo; los intentos viejos se guardan
+    state: Mapped[dict] = mapped_column(JSON, default=dict)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class LeverageTrade(Base):
+    __tablename__ = "leverage_trades"
+    __table_args__ = (
+        UniqueConstraint("user_id", "key"),
+        Index("ix_leverage_trades_user_id_run_status", "user_id", "run", "status"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    run: Mapped[int] = mapped_column(Integer)
+    key: Mapped[str] = mapped_column(String(64))  # activo y día: no compra dos veces lo mismo en un día
+    symbol: Mapped[str] = mapped_column(String(30))
+    provider: Mapped[str] = mapped_column(String(20))
+    status: Mapped[str] = mapped_column(String(8), default="open")
+    leverage: Mapped[int] = mapped_column(Integer)
+    qty: Mapped[Decimal] = mapped_column(Money)
+    entry_price: Mapped[Decimal] = mapped_column(Money)
+    stop_loss: Mapped[Decimal] = mapped_column(Money)
+    fees: Mapped[Decimal] = mapped_column(Money)
+    funding: Mapped[Decimal] = mapped_column(Money, default=Decimal(0))
+    funded_at: Mapped[int] = mapped_column(BigInteger)  # hasta cuándo está cobrada la financiación
+    why: Mapped[str] = mapped_column(String(600))
+    opened_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    exit_price: Mapped[Decimal | None] = mapped_column(Money)
+    exit_reason: Mapped[str | None] = mapped_column(String(20))
+    pnl: Mapped[Decimal | None] = mapped_column(Money)
+    closed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
 
 
 class Backtest(Base):

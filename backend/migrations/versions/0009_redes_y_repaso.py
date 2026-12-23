@@ -1,7 +1,7 @@
 """comentarios de redes, conclusiones diarias y repaso de la IA
 
-Revision ID: 0008
-Revises: 0006
+Revision ID: 0009
+Revises: 0007
 """
 
 import sqlalchemy as sa
@@ -9,8 +9,8 @@ from alembic import op
 
 import app.db.types
 
-revision = "0008"
-down_revision = "0006"
+revision = "0009"
+down_revision = "0007"
 branch_labels = None
 depends_on = None
 

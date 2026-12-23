@@ -101,6 +101,13 @@ def read(df: pd.DataFrame) -> Reading | None:
     return Reading(float(c.iloc[-1]), {k: bool(last[k]) for k in CHECKS}, move, float(c.iloc[-1] / c.iloc[-1 - MOMENTUM] - 1))
 
 
+def read_now(df: pd.DataFrame, closed: Reading) -> Reading:
+    """Las condiciones con la vela de hoy a medias. La previsión y el impulso siguen siendo los del último cierre."""
+    t = Table(df)
+    last = conditions(t).iloc[-1]
+    return Reading(float(t.close.iloc[-1]), {k: bool(last[k]) for k in CHECKS}, closed.move, closed.momentum)
+
+
 def stop_distance(move: float) -> float:
     return min(STOP_MAX, STOP_WIDTH * move)
 

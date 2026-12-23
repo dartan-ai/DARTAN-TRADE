@@ -1,14 +1,15 @@
 "use client";
 
-import { Check, X } from "lucide-react";
 import { useState } from "react";
 import { AssetName } from "@/components/asset-logo";
+import { Diary, MinuteSwitch, Watching } from "@/components/bot/shared";
+import { Leveraged } from "@/components/bot/leveraged";
 import { Button, Confirm, cx, Empty, Field, Notice, Page, Panel, Result, Stat, Toggle } from "@/components/ui";
-import { api, useAction, useBot } from "@/lib/api";
+import { api, useAction, useBot, useLeverage } from "@/lib/api";
 import { ago, dateTime, day, editable, money, num, parseDecimal, pct, price, shortDateTime, tone } from "@/lib/format";
-import type { BotPeriod, BotReading, BotView } from "@/lib/types";
+import type { BotPeriod, BotView, LeverageView } from "@/lib/types";
 
-const REFRESH = ["bot", "account", "trades", "equity", "kinds", "rules"];
+const REFRESH = ["bot", "leverage", "account", "trades", "equity", "kinds", "rules"];
 
 function Hero({ b }: { b: BotView }) {
   const [selling, setSelling] = useState(false);
@@ -31,7 +32,7 @@ function Hero({ b }: { b: BotView }) {
       </p>
       {b.enabled && (
         <p className="mt-1 text-sm text-faint">
-          {b.checked_at && <>Última revisión {ago(b.checked_at)}. </>}La siguiente es el {dateTime(b.next_check)}, o cuando enciendas el PC.
+          {b.checked_at && <>Última decisión diaria {ago(b.checked_at)}. </>}La siguiente es el {dateTime(b.next_check)}, o cuando enciendas el PC.{b.minute && " Entre medias puede comprar en cualquier minuto."}
         </p>
       )}
       {save.error && <div className="mt-3"><Notice kind="error">{save.error.message}</Notice></div>}
@@ -70,60 +71,6 @@ function OpenTrades({ b }: { b: BotView }) {
   );
 }
 
-const ACTION: Record<BotReading["action"], { text: string; cls: string }> = {
-  buy: { text: "Compra", cls: "text-up" }, hold: { text: "Mantiene", cls: "text-up" }, sell: { text: "Vende", cls: "text-down" },
-  wait: { text: "Espera", cls: "text-soft" }, none: { text: "Sin datos", cls: "text-faint" },
-};
-
-function Watching({ b }: { b: BotView }) {
-  if (!b.readings.length) return <Empty>{b.enabled ? "La primera revisión está en marcha." : "Enciende el bot para ver qué opina de cada criptomoneda."}</Empty>;
-  return (
-    <ul>
-      {[...b.readings].sort((x, y) => (y.score ?? -1) - (x.score ?? -1)).map((r) => (
-        <li key={r.symbol} className="border-b border-line/60 last:border-b-0">
-          <details>
-            <summary className="flex min-h-12 list-none items-center gap-3 px-4 py-2 hover:bg-raised/60 lg:px-5 [&::-webkit-details-marker]:hidden">
-              <span className="w-28 shrink-0"><AssetName symbol={r.symbol} short /></span>
-              {r.score !== null && (
-                <span className="flex shrink-0 gap-1" role="img" aria-label={`Cumple ${r.score} de ${r.checks.length} condiciones`}>
-                  {r.checks.map((c) => <span key={c.key} className={cx("h-2 w-4 rounded-full", c.ok ? "bg-up" : "bg-raised")} />)}
-                </span>
-              )}
-              <span className={cx("ml-auto text-sm font-medium", ACTION[r.action].cls)}>{ACTION[r.action].text}</span>
-            </summary>
-            <div className="space-y-2 px-4 pb-4 text-sm lg:px-5">
-              <p>{r.text}</p>
-              <ul className="space-y-1 text-soft">
-                {r.checks.map((c) => (
-                  <li key={c.key} className="flex items-start gap-2">
-                    {c.ok ? <Check className="mt-0.5 size-4 shrink-0 text-up" aria-label="Se cumple" /> : <X className="mt-0.5 size-4 shrink-0 text-faint" aria-label="No se cumple" />}
-                    {c.text}
-                  </li>
-                ))}
-              </ul>
-              {r.move_pct !== null && <p className="text-soft">La IA calcula que en una semana puede moverse un {pct(r.move_pct, false, 1)}. No sabe hacia dónde.</p>}
-            </div>
-          </details>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function Diary({ b }: { b: BotView }) {
-  if (!b.diary.length) return <Empty>Aquí contará cada cosa que haga y por qué.</Empty>;
-  return (
-    <ul className="max-h-96 overflow-y-auto">
-      {b.diary.map((d, i) => (
-        <li key={`${d.at}-${i}`} className="border-b border-line/60 px-4 py-3 text-sm last:border-b-0 lg:px-5">
-          <p className={d.kind === "wait" ? "text-soft" : undefined}>{d.text}</p>
-          <p className="mt-0.5 text-xs text-faint">{shortDateTime(d.at)}</p>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 function Past({ b }: { b: BotView }) {
   const rows: [string, (p: BotPeriod) => string, ((p: BotPeriod) => string)?][] = [
     [`Con ${money(b.evidence.periods[0]?.budget)} habría acabado con`, (p) => money(p.final)],
@@ -154,14 +101,16 @@ function Past({ b }: { b: BotView }) {
   );
 }
 
-function Settings({ b }: { b: BotView }) {
+function Settings({ b, tested }: { b: BotView; tested: LeverageView["evidence"]["minute"]["plain"] }) {
+  const { own, new: fresh, new_drawdown: fall } = tested;
+  const minute = useAction((v: boolean) => api("/bot", { method: "PUT", body: { enabled: b.enabled, budget: b.budget, daily_loss_pct: b.daily_loss_pct, minute: v } }), REFRESH);
   const [budget, setBudget] = useState(editable(b.budget));
   const [loss, setLoss] = useState(editable(b.daily_loss_pct));
   const m = parseDecimal(budget), l = parseDecimal(loss);
   const wrong = { m: m === null || m < 50 ? "Desde 50" : null, l: l === null || l < 0.5 || l > 20 ? "Entre 0,5 y 20" : null };
   const save = useAction(() => api("/bot", { method: "PUT", body: { enabled: b.enabled, budget: m, daily_loss_pct: l } }), REFRESH);
   return (
-    <Panel title="Tus dos ajustes">
+    <Panel title="Ajustes">
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (!wrong.m && !wrong.l) save.mutate(undefined); }}>
         <Field label={`Dinero para el bot (${b.currency} ficticios)`} error={wrong.m} hint="Sale de tu cuenta de práctica.">
           {(id) => <input id={id} className="field" inputMode="decimal" value={budget} onChange={(e) => setBudget(e.target.value)} />}
@@ -175,29 +124,70 @@ function Settings({ b }: { b: BotView }) {
         {save.error && <Notice kind="error">{save.error.message}</Notice>}
         <Button type="submit" busy={save.isPending} disabled={!!wrong.m || !!wrong.l || (m === b.budget && l === b.daily_loss_pct)}>Guardar</Button>
       </form>
+      <MinuteSwitch checked={b.minute} busy={minute.isPending} error={minute.error?.message} onChange={(v) => minute.mutate(v)}>
+        En la prueba de 2020 a 2025 dio casi igual: {num(own[1], 0)} en vez de {num(own[0], 0)} con sus 12 criptomonedas. Con las que nunca había usado acabó con {num(fresh[1], 0)} en vez de {num(fresh[0], 0)}, pero su peor bajada fue mayor: {fall[1]} % en vez de {fall[0]} %. Por eso empieza apagado.
+      </MinuteSwitch>
     </Panel>
+  );
+}
+
+type Which = "plain" | "leveraged";
+
+function Compare({ plain, lev, which, onChange }: { plain: BotView; lev: LeverageView; which: Which; onChange: (w: Which) => void }) {
+  const cards = [
+    { id: "plain" as const, name: "Sin apalancar", b: plain, moves: plain.invested, text: "Mueve solo lo que pone." },
+    { id: "leveraged" as const, name: `Apalancado x${lev.leverage}`, b: lev, moves: lev.moved, text: `Mueve ${lev.leverage} veces lo que pone.` },
+  ];
+  return (
+    <div role="group" aria-label="Elige qué bot quieres ver" className="mb-5 grid grid-cols-2 gap-3 lg:gap-5">
+      {cards.map(({ id, name, b, moves, text }) => (
+        <button
+          key={id} type="button" aria-pressed={which === id} onClick={() => onChange(id)}
+          className={cx("figures min-w-0 rounded-2xl border p-4 text-left transition-colors lg:p-5", which === id ? "border-brand bg-panel" : "border-line bg-panel/50 hover:bg-panel")}
+        >
+          <span className="flex flex-wrap items-center justify-between gap-x-3">
+            <span className="font-semibold">{name}</span>
+            <span className={cx("text-sm", b.enabled ? "text-up" : "text-faint")}>{b.enabled ? "Encendido" : "Apagado"}</span>
+          </span>
+          <span className="mt-3 block text-2xl font-semibold">{money(b.equity)}</span>
+          <span className={cx("block text-sm font-medium", tone(b.pnl) || "text-soft")}>{money(b.pnl, true)} ({pct((b.pnl / b.budget) * 100, true, 1)})</span>
+          <span className="mt-2 block text-sm text-faint">{text}{b.open.length > 0 && ` Ahora: ${money(moves)}.`}</span>
+        </button>
+      ))}
+    </div>
   );
 }
 
 export default function BotPage() {
   const bot = useBot();
+  const leverage = useLeverage();
+  const [which, setWhich] = useState<Which>("plain");
   return (
-    <Page title="Bot automático" intro="Compra y vende solo, con dinero ficticio y precios reales. Revisa 12 criptomonedas una vez al día y te cuenta por qué hace cada cosa.">
+    <Page title="Bot automático" intro="Dos bots que compran y venden solos, con dinero ficticio y precios reales. Miran 12 criptomonedas cada minuto y te cuentan por qué hacen cada cosa.">
       <Result of={bot}>
         {(b) => (
-          <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-            <div className="min-w-0 space-y-5">
-              <Hero b={b} />
-              <Panel title="Lo que tiene comprado" flush><OpenTrades b={b} /></Panel>
-              <Past b={b} />
-            </div>
-            <div className="min-w-0 space-y-5">
-              <Panel title="Qué está mirando" aside={`Compra con ${b.needed} de 4 condiciones`} flush><Watching b={b} /></Panel>
-              <Panel title="Diario" flush><Diary b={b} /></Panel>
-              <Settings b={b} />
-              <p className="text-xs text-faint">El límite de pérdida de cada operación se vigila cada 2 segundos, solo mientras el PC está encendido con la aplicación en marcha.</p>
-            </div>
-          </div>
+          <Result of={leverage}>
+            {(l) => (
+              <>
+                <Compare plain={b} lev={l} which={which} onChange={setWhich} />
+                {which === "leveraged" ? <Leveraged b={l} /> : (
+                  <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+                    <div className="min-w-0 space-y-5">
+                      <Hero b={b} />
+                      <Panel title="Lo que tiene comprado" flush><OpenTrades b={b} /></Panel>
+                      <Past b={b} />
+                    </div>
+                    <div className="min-w-0 space-y-5">
+                      <Watching b={b} />
+                      <Panel title="Diario" flush><Diary b={b} /></Panel>
+                      <Settings b={b} tested={l.evidence.minute.plain} />
+                      <p className="text-xs text-faint">El límite de pérdida de cada operación se vigila cada 2 segundos, solo mientras el PC está encendido con la aplicación en marcha.</p>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </Result>
         )}
       </Result>
     </Page>

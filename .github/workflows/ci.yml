@@ -116,6 +116,29 @@ jobs:
           if ((Get-Content "$env:FALSO\ordenes.txt") -notcontains "serve --tcp=55055 off") { throw "No apaga el acceso" }
           if (Test-Path .local/remoto.txt) { throw "Recuerda la dirección" }
           powershell -File scripts/windows.ps1 parar
+      - uses: actions/setup-go@v5
+        with: { go-version-file: enlace/go.mod, cache-dependency-path: enlace/go.sum }
+      - name: Fuera de casa, con el enlace propio
+        run: |
+          $e = Join-Path $PWD ".local\enlace"
+          Push-Location enlace
+          go vet ./...
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          go test ./...
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          go build -trimpath -o "$e\enlace.exe" .
+          Pop-Location
+          Set-Content .local/remoto.txt "http://100.64.0.9:55055"  # como si ya hubiera iniciado sesión
+          powershell -File scripts/windows.ps1 iniciar -SinNavegador
+          for ($i = 0; $i -lt 60 -and -not (Test-Path "$e\entrar.txt"); $i++) { Start-Sleep 1 }
+          if ((Get-Content "$e\entrar.txt") -notmatch "^https://login\.tailscale\.com/") { throw "No da el enlace para iniciar sesión" }
+          if (@(Get-Process enlace).Count -ne 1) { throw "Debe haber un solo enlace" }
+          powershell -File scripts/windows.ps1 parar
+          if (Get-Process enlace -ErrorAction SilentlyContinue) { throw "El enlace sigue en marcha" }
+          powershell -File scripts/windows.ps1 iniciar -SinNavegador
+          powershell -File scripts/windows.ps1 remoto -Quitar
+          if ((Get-Process enlace -ErrorAction SilentlyContinue) -or (Test-Path $e) -or (Test-Path .local/remoto.txt)) { throw "No lo quita" }
+          powershell -File scripts/windows.ps1 parar
       - name: Copia, restauración y arranque con Windows
         run: |
           powershell -File scripts/windows.ps1 iniciar -SinNavegador
