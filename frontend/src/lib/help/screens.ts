@@ -80,7 +80,7 @@ export const SCREENS: Record<string, ScreenHelp> = {
       "Elige una criptomoneda, por ejemplo BTC.",
       "Pulsa «Rellenar los dos precios por mí»: pone el límite de pérdida y el objetivo.",
       "Deja vacío «Dinero que quieres gastar» y se calcula solo para no arriesgar de más. Si prefieres decidirlo tú, escribe un importe.",
-      "Lee «Lo que perderías si llega al límite». Si te parece bien, pulsa «Comprar en simulación».",
+      "Lee lo que perderías si llega al límite y lo que ganarías si llega al objetivo. Si te avisa de que el objetivo está demasiado cerca, súbelo. Si te parece bien, pulsa «Comprar en simulación».",
       "La compra aparece en «Posiciones abiertas». Se vende sola al llegar a uno de los dos precios, o cuando pulses «Cerrar».",
     ],
     careful: "Si no te deja comprar, mira las líneas con una ✕: dicen qué límite no se cumple. No es un fallo, te está protegiendo.",

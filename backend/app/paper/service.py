@@ -29,6 +29,7 @@ from app.risk.engine import (
     Order,
     State,
     breaker_for,
+    breakeven,
     check_order,
     loss_per_unit,
     position_size,
@@ -85,6 +86,8 @@ class Prepared:
     market: str
     simulated: bool
     risk_amount: Decimal
+    breakeven: Decimal
+    target_profit: Decimal | None
     error: str | None = None
 
     @property
@@ -332,7 +335,12 @@ class PaperService:
         risk_amount = (
             qty * loss_per_unit(entry, req.stop_loss, a.fee_pct, a.slippage_bps) if req.stop_loss < entry else D(0)
         )
-        return Prepared(qty, sized_by, fill, checks, book.provider, book.market, book.simulated, risk_amount, error), a
+        even = breakeven(entry, a.fee_pct, a.slippage_bps)
+        # La misma cuenta que en el stop: lo que se «pierde» al vender en el objetivo, con el signo cambiado.
+        gain = -qty * loss_per_unit(entry, req.take_profit, a.fee_pct, a.slippage_bps) if req.take_profit else None
+        return Prepared(
+            qty, sized_by, fill, checks, book.provider, book.market, book.simulated, risk_amount, even, gain, error
+        ), a
 
     async def preview(self, user_id: int, req: OrderRequest) -> Prepared:
         async with self._sessions() as db:

@@ -83,6 +83,12 @@ def loss_per_unit(entry: Decimal, stop: Decimal, fee_pct: float, slippage_bps: f
     return (entry - out) + entry * fee + out * fee
 
 
+def breakeven(entry: Decimal, fee_pct: float, slippage_bps: float = 0) -> Decimal:
+    """Precio de venta desde el que se recuperan las dos comisiones y el deslizamiento de salida."""
+    fee, slip = D(str(fee_pct)) / 100, D(str(slippage_bps)) / 10_000
+    return entry * (1 + fee) / ((1 - slip) * (1 - fee))
+
+
 def position_size(
     state: State, limits: Limits, symbol: str, entry: Decimal, stop: Decimal, fee_pct: float, slippage_bps: float = 0
 ) -> tuple[Decimal, str]:

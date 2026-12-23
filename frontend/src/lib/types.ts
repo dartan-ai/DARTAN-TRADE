@@ -243,6 +243,8 @@ export interface Preview {
   market: string;
   simulated_data: boolean;
   risk_amount: number;
+  breakeven: number;
+  target_profit: number | null;
   checks: Check[];
   fill: { price: number; reference: number; fee: number; notional: number; cost_pct: number; levels: number } | null;
 }
