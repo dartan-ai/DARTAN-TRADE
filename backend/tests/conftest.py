@@ -97,6 +97,7 @@ def settings(tmp_path):
         _env_file=None, environment="test", database_url=url, redis_url=os.getenv("DARTAN_TEST_REDIS_URL", ""),
         enable_background_tasks=False, coingecko_enabled=False, default_assets="BTC,ETH", log_level="ERROR",
         backup_dir=str(tmp_path / "copias"), secret_key_file=str(tmp_path / "clave"),
+        reset_file=str(tmp_path / "codigo"),
     )  # fmt: skip
 
 
