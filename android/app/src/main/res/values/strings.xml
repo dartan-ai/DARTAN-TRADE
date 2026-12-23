@@ -14,6 +14,8 @@
     <string name="found">PC encontrado en %1$s</string>
     <string name="offline_title">No puedo conectar con tu PC</string>
     <string name="offline_text">Comprueba que está encendido, que has abierto movil.cmd y que el móvil usa la misma wifi.\n\nÚltima dirección: %1$s</string>
+    <string name="crashed_title">La pantalla se ha cerrado</string>
+    <string name="crashed_text">Ha fallado el componente de Android que muestra la app. Tus datos siguen en el PC. Si vuelve a pasar, actualiza «Android System WebView» en Google Play.\n\nÚltima dirección: %1$s</string>
     <string name="retry">Reintentar</string>
     <string name="change">Buscar otra vez</string>
     <string name="downloading">Descargando. Lo encontrarás en Descargas.</string>

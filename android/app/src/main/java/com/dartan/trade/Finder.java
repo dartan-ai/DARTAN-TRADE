@@ -26,7 +26,7 @@ final class Finder {
         }
         pool.shutdown();
         try {
-            for (int i = 0; i < 200 && found.get() == null; i++) if (pool.awaitTermination(100, TimeUnit.MILLISECONDS)) break;
+            for (int i = 0; i < 300 && found.get() == null; i++) if (pool.awaitTermination(100, TimeUnit.MILLISECONDS)) break;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
@@ -38,7 +38,7 @@ final class Finder {
         HttpURLConnection c = null;
         try {
             c = (HttpURLConnection) new URL(origin + "/api/health").openConnection();
-            c.setConnectTimeout(1200);
+            c.setConnectTimeout(2000);
             c.setReadTimeout(3000);
             c.setInstanceFollowRedirects(false);
             if (c.getResponseCode() != 200) return false;

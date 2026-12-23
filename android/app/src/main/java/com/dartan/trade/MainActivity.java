@@ -38,6 +38,7 @@ import java.util.concurrent.Executors;
 /** Muestra la aplicación que sirve el PC. Todo el análisis y los datos siguen en el PC. */
 public class MainActivity extends Activity {
     private static final String ORIGIN = "origin";
+    private static final String CRASHED = "crashed";
     private SharedPreferences prefs;
     private WebView web;
     private View setup, offline;
@@ -45,7 +46,7 @@ public class MainActivity extends Activity {
     private EditText address;
     private TextView message;
     private String origin;
-    private boolean failed;
+    private boolean failed, crashed;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -76,6 +77,7 @@ public class MainActivity extends Activity {
 
         origin = prefs.getString(ORIGIN, null);
         if (origin == null) show(setup);
+        else if (crashed = state != null && state.getBoolean(CRASHED)) showOffline(R.string.crashed_title, R.string.crashed_text);
         else if (state == null || web.restoreState(state) == null) open();
         else show(web);
     }
@@ -85,7 +87,7 @@ public class MainActivity extends Activity {
     }
 
     private void open() {
-        failed = false;
+        failed = crashed = false;
         show(web);
         web.loadUrl(origin + "/");
     }
@@ -173,12 +175,12 @@ public class MainActivity extends Activity {
 
             @Override
             public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
-                if (r.isForMainFrame()) showOffline();
+                if (r.isForMainFrame()) showOffline(R.string.offline_title, R.string.offline_text);
             }
 
             @Override
             public void onReceivedHttpError(WebView v, WebResourceRequest r, WebResourceResponse e) {
-                if (r.isForMainFrame() && e.getStatusCode() >= 500) showOffline();
+                if (r.isForMainFrame() && e.getStatusCode() >= 500) showOffline(R.string.offline_title, R.string.offline_text);
             }
 
             @Override
@@ -188,6 +190,9 @@ public class MainActivity extends Activity {
 
             @Override
             public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
+                // Tras un fallo se espera a «Reintentar»: volver a cargar sola podría repetirlo sin fin.
+                failed = true;
+                crashed = d.didCrash();
                 recreate();
                 return true;
             }
@@ -207,9 +212,10 @@ public class MainActivity extends Activity {
         });
     }
 
-    private void showOffline() {
+    private void showOffline(int title, int text) {
         failed = true;
-        ((TextView) findViewById(R.id.offline_text)).setText(getString(R.string.offline_text, origin));
+        ((TextView) findViewById(R.id.offline_title)).setText(title);
+        ((TextView) findViewById(R.id.offline_text)).setText(getString(text, origin));
         show(offline);
     }
 
@@ -226,6 +232,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
+        out.putBoolean(CRASHED, crashed);
         if (!failed && origin != null) web.saveState(out);
     }
 
