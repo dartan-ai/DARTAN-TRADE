@@ -37,7 +37,7 @@ def conclude(f: dict, usual: list[dict]) -> list[dict]:
     s, n, btc, fear = f["social"], f["news"], f["btc_pct"], f["fear"]
     total, mood = s["posts"], side(s["balance"])
     if total:
-        text = f"Se leyeron {total} comentarios válidos y se descartaron {s['discarded']} por ser publicidad, repetidos o de cuentas que publican sin parar."
+        text = f"Comentarios válidos: {total}. Descartados por ser publicidad, repetidos o de cuentas que publican sin parar: {s['discarded']}."
         before = [u["social"]["posts"] for u in usual if u["social"]["posts"] and u["complete"]]
         if f["complete"] and len(before) >= MIN_USUAL:
             ratio = total / (sum(before) / len(before))
@@ -63,7 +63,7 @@ def conclude(f: dict, usual: list[dict]) -> list[dict]:
     feel = side(n["balance"], 0.15)
     if feel is not None:
         text = {1: "Predominan las noticias positivas", 0: "Las noticias están equilibradas", -1: "Predominan las noticias negativas"}[feel]
-        text += f" ({n['positive']} positivas y {n['negative']} negativas)."
+        text += f" (positivas: {n['positive']}, negativas: {n['negative']})."
         if mood is not None and mood * feel < 0:
             text += " La gente y la prensa no coinciden."
         say("news", "Lo que dice la prensa", text + " La prensa suele contar lo que el precio ya ha hecho, no lo que hará.")

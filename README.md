@@ -15,6 +15,8 @@ Plataforma de análisis de mercado, señales explicables y simulación de operac
 | Estrategias (13), Probar con el pasado | Funciona |
 | Movimientos fuertes (avisa de subidas y bajadas grandes y dice qué ha solido pasar después) | Funciona. Solo informa: operarlos perdió dinero en las 10 pruebas |
 | Análisis con IA, Noticias | Funciona |
+| Qué dice la gente (lee Bluesky y Hacker News y saca conclusiones cada día) | La lectura en directo está sin comprobar. Solo informa: en las pruebas no hizo ganar más al bot |
+| Repaso semanal de la IA del bot con todo el histórico | Funciona. Solo informa: no cambia el bot por su cuenta |
 | App Android para usarla desde el móvil | Funciona en la misma wifi que el PC |
 | Avisos por Telegram, conectados desde Ajustes | Funciona contra un servidor de prueba. Falta comprobarlo con una cuenta real |
 | Copias de seguridad diarias, verificación en dos pasos | Funciona |
@@ -23,6 +25,8 @@ Plataforma de análisis de mercado, señales explicables y simulación de operac
 Los datos vienen de **Kraken**, con los datos públicos de **Binance** como respaldo. Ninguno necesita cuenta. El histórico largo del backtesting sale de Binance (BTC/USDT, por ejemplo), porque Kraken solo publica las últimas 720 velas. La capitalización y la dominancia vienen de CoinGecko.
 
 Las noticias se leen de los canales RSS públicos de CoinDesk, Cointelegraph, Decrypt, la Reserva Federal, el Banco Central Europeo y la SEC. Para no consultarlos, pon `DARTAN_NEWS_ENABLED=false` en `.env`. Si vas a comercializar la aplicación, revisa antes las condiciones de uso de cada medio.
+
+Los comentarios se leen de las direcciones públicas de Bluesky y Hacker News, sin cuenta, y el índice de miedo y codicia es de alternative.me. Para no consultarlos, pon `DARTAN_SOCIAL_ENABLED=false`. X cobra por cada mensaje leído y Reddit exige un permiso, así que no se usan. Lo medido está en [docs/REDES-E-HISTORIA.md](docs/REDES-E-HISTORIA.md).
 
 ## Instalación con Docker (recomendada)
 

@@ -9,6 +9,7 @@ flowchart LR
     B[Binance datos públicos]
     G[CoinGecko]
     N[RSS: medios, bancos centrales, SEC]
+    SO[Bluesky, Hacker News, índice de miedo]
   end
   subgraph API[API FastAPI, un proceso]
     P[providers] --> M[market: conmutación, validación, caché]
@@ -21,11 +22,14 @@ flowchart LR
     M --> PT
     NW[news: lectura, historias, sentimiento] --> AL
     M --> ML[ml: modelos y validación]
+    NW --> SC[social: comentarios, tono, conclusiones]
+    M --> SC
   end
   K --> P
   B --> P
   G --> M
   N --> NW
+  SO --> SC
   AL --> T[Telegram]
   API <--> DB[(PostgreSQL)]
   API <--> RD[(Redis)]
@@ -49,6 +53,7 @@ backend/
     ml/          Regímenes, volatilidad, dirección, anomalías, patrones e informe
     market/      Conmutación entre proveedores, control de calidad, datos globales
     news/        Lectura de RSS, clasificación, historias y sentimiento
+    social/      Comentarios de redes públicas, filtro de publicidad, tono y conclusiones diarias
     paper/       Cuenta simulada, modelo de ejecución, estadísticas
     providers/   Contrato de proveedor, adaptador CCXT, mercado simulado
     risk/        Límites, tamaño de posición y comprobación de órdenes
@@ -96,6 +101,9 @@ docker-compose.yml
 | `backtests` | Petición, resumen y resultado de cada prueba |
 | `analyses` | Petición, estado y resultado de cada análisis de AI Intelligence |
 | `news` | Titulares con fuente, fecha de publicación, enlace, tema y sentimiento. Se borran a los 90 días |
+| `social_posts` | Comentarios públicos, con el autor sustituido por un código. Se borran a los 14 días |
+| `daily_digests` | Hechos y conclusiones de cada día |
+| `trainings` | Resultado de cada repaso semanal de la IA del bot |
 | `alert_rules`, `alert_events` | Reglas y avisos |
 | `telegram_links` | Bot y chat conectados desde Ajustes, con el token cifrado |
 | `audit_log` | Registro de solo inserción de órdenes, rechazos y cambios |
@@ -136,6 +144,10 @@ El dinero usa `NUMERIC(28,10)`, nunca coma flotante. Las fechas son UTC en el se
 
 **Sentimiento con un modelo propio.** Es una regresión logística guardada como texto en `news/sentiment_model.json`. No envía los titulares a ningún servicio y puede explicar qué palabras han pesado. Los comunicados oficiales no se valoran.
 
+**Los comentarios son datos, nunca órdenes.** Las conclusiones salen de reglas fijas sobre recuentos; ningún texto de un comentario puede cambiar lo que hace la aplicación. No cuentan la publicidad, los mensajes repetidos ni más de tres al día de la misma cuenta. El bot no los usa, porque en las pruebas no mejoró con ellos.
+
+**El repaso semanal no cambia nada solo.** Compara, con datos no vistos, cómo aprende hoy la IA del bot con aprender de tres años, de toda la historia o de todas las monedas a la vez. Un candidato que gane tiene que superar después la prueba del bot, con comisiones.
+
 **El riesgo incluye los costes.** El tamaño de la posición descuenta comisiones de entrada y salida y deslizamiento. Si falta la correlación entre dos activos, se supone que existe.
 
 **Un precio antiguo no decide nada.** Sin precio reciente no se ejecutan stops ni se admiten órdenes; se avisa de la desconexión.
@@ -150,6 +162,7 @@ El dinero usa `NUMERIC(28,10)`, nunca coma flotante. Las fechas son UTC en el se
 - **Backtesting:** comparación, curva de capital, distribución, tramos de walk-forward, operaciones y exportación.
 - **AI Intelligence:** rango previsto, dirección, régimen, anomalías, patrones, calidad de las señales e informe descargable.
 - **News & Sentiment:** titulares con filtros, resumen de sentimiento, estado de cada fuente y método.
+- **Qué dice la gente:** conclusiones de cada día, comentarios con su tono, estado de las fuentes y si han servido para acertar.
 - **Live Trading:** cambia entre «Solo análisis» y «Práctica», y comprueba con datos de la cuenta los requisitos previos. No existe el modo real.
 
 ## Plan por fases

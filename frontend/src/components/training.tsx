@@ -21,8 +21,8 @@ function Run({ r, used }: { r: TrainingRun; used: number }) {
           ? "No se cambia sola. Antes tiene que superar la prueba del bot, con comisiones y con criptomonedas que no ha usado."
           : "Se examinó con el último año, que ninguna forma de aprender había visto."}
       </p>
-      <div className="mt-4 overflow-x-auto">
-        <table className="figures w-full min-w-[30rem] text-sm">
+      <div className="mt-4">
+        <table className="figures w-full text-sm">
           <thead><tr className="border-b border-line text-left text-xs text-faint"><th className="py-2 pr-3 font-medium">Cómo aprende</th><th className="py-2 pr-3 text-right font-medium">Error medio</th><th className="py-2 font-medium">Frente a la actual</th></tr></thead>
           <tbody>
             <tr className="border-b border-line/60"><td className="py-2.5 pr-3 font-medium">La actual: últimos {used} días</td><td className="py-2.5 pr-3 text-right">{pct(r.error, false, 1)}</td><td className="py-2.5 text-soft">En uso</td></tr>

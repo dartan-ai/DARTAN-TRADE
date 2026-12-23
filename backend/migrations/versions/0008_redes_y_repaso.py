@@ -1,6 +1,6 @@
 """comentarios de redes, conclusiones diarias y repaso de la IA
 
-Revision ID: 0007
+Revision ID: 0008
 Revises: 0006
 """
 
@@ -9,7 +9,7 @@ from alembic import op
 
 import app.db.types
 
-revision = "0007"
+revision = "0008"
 down_revision = "0006"
 branch_labels = None
 depends_on = None

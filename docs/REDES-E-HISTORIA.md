@@ -47,3 +47,58 @@ Ocho cambios, uno a uno contra el bot actual (con el límite del 35 % por moneda
 Estos dos grupos ya se usaron para probar otros diez cambios. Un aprobado justo valdría menos de lo que parece.
 
 **Cambio anterior a cualquier resultado.** La primera versión de este protocolo medía el tono con VADER, un diccionario de palabras. Antes de mirar ningún precio se leyeron 106 comentarios uno a uno (los leyó Claude, sin ver lo que decía cada método): VADER acierta el signo en el 44 % de los que opinan, menos que una moneda, y el clasificador de titulares de la aplicación en el 57 %. La valoración pública acierta el 85 % en los 69 que la tenían descargada, con una correlación de 0,72. Por eso se cambia.
+
+## Resultados
+
+Medido el 23/12/2026. **Ningún cambio se acepta y el bot sigue igual.** R8 está pendiente: falta descargar el histórico del índice.
+
+### Leer el tono
+
+Las valoraciones públicas del archivo de Hacker News sirvieron para enseñar a un clasificador propio, que es el que usa la aplicación. En 19.789 comentarios que no había visto acierta el 59,6 %; responder siempre lo más frecuente acierta el 48,5 %. Dice lo contrario de lo correcto en el 4,8 %. Con los 106 leídos uno a uno, acierta el signo en el 70 % de los que opinan.
+
+### Prueba 1
+
+Cambio del error respecto a la referencia (negativo es mejor):
+
+| Cuánto se moverá | Cambio | Conclusión |
+|---|---|---|
+| Con redes y noticias | −1,0 % | No concluyente |
+| De todas las monedas a la vez | −0,6 % | No concluyente |
+| Solo los 3 últimos años | +0,15 % | No concluyente |
+| Solo 720 días | −0,9 % | No concluyente |
+
+**Hacia dónde irá.** Con redes y noticias se acierta un 1,5 % peor que con la frecuencia histórica, y el área bajo la curva es 0,464 (0,5 es azar). En el último año, 0,495.
+
+**Quién va delante.** El tono de las noticias acompaña al precio de Bitcoin de la semana anterior (correlación 0,52) y no dice nada de la siguiente (0,01). La atención y el tono de los comentarios no guardan relación con ninguna de las dos.
+
+### Prueba 2
+
+Dinero final empezando con 200, y porcentaje de mezclas en las que mejora el Sharpe. Hacía falta el 80 % con las 12 del bot.
+
+| | Las 12 del bot | Mejora | Las nunca usadas | Mejora |
+|---|---|---|---|---|
+| Bot actual | 1.856 | | 407 | |
+| R1 | 1.741 | 2,8 % | 404 | 39 % |
+| R2 | 712 | 2,4 % | 381 | 18 % |
+| R3 | 1.754 | 5,3 % | 394 | 27 % |
+| R4 | 1.659 | 13 % | 436 | 77,5 % |
+| R5 | 999 | 21,7 % | 567 | 86,5 % |
+| R6 | 1.881 | 59,5 % | 401 | 45 % |
+| R7 | 1.681 | 39,6 % | 434 | 65 % |
+| Aprender de 720 días (informativo) | 1.813 | 8,1 % | 385 | 31,7 % |
+
+R5 mejora con las monedas nunca usadas y empeora mucho con las 12 del bot, así que no se puede elegir por ese lado. Las cifras de dinero son de una simulación con el pasado y no anuncian lo que ganará el bot.
+
+### Repaso semanal
+
+El mismo código que lleva la aplicación, con velas diarias reales de Binance de las 12 monedas desde 2017 (35.469 velas) y 358 días de examen: hoy se equivoca de media un 51,3 %; con 3 años, un 48,5 %; con toda la historia, un 48,8 %; con todas las monedas a la vez, un 48,8 %. Apunta a que más historia ayuda, pero la diferencia no es concluyente.
+
+### Hasta dónde llega la historia
+
+Las velas diarias que usa la aplicación empiezan en 2017, y Bitcoin existe desde 2009. No hay varias décadas de criptomonedas de las que aprender.
+
+### Límites
+
+- Los comentarios históricos son casi todos de Hacker News: público técnico, en inglés. No representa a Bluesky, X ni Reddit.
+- El archivo tiene valoraciones hechas después por otra IA, que podría conocer ya lo que pasó con el precio.
+- Bluesky tiene poca historia disponible, por eso solo se puede medir hacia delante. La aplicación lo hace cada día y no da opinión hasta tener 30 días.
