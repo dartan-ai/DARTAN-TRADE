@@ -120,3 +120,20 @@ Esta prueba no es a ciegas: la idea sale de haber visto el 19/05/2021 en estos m
 **Se acepta si**, comparado con el bot actual: el Sharpe mejora en al menos el 80 % de las mezclas con las 12 del bot y en al menos el 95 % con las que nunca ha usado (2020 a 2025), la peor bajada no empeora más de 2 puntos en ninguno, y en el último año no acaba peor en ninguno de los dos.
 
 El último año no se ha mirado con apuestas a la baja, pero ya se sabe que casi todo cayó. Es el escenario más favorable para esta idea.
+
+**Resultado: no se acepta.** Costes de margen, 200 de partida:
+
+| | Las 12 del bot | Las que nunca había usado |
+|---|---|---|
+| 2020 a 2025, solo compras | 1.856 | 407 |
+| 2020 a 2025, también a la baja | 1.317 | 371 |
+| Peor bajada | 32,7 % a 40,3 % | 47,5 % a 47,0 % |
+| Apuestas a la baja que ganan | 15 % de 78 | 29 % de 79 |
+| El Sharpe mejora en | 1 % (hacía falta 80 %) | 28 % (hacía falta 95 %) |
+| Último año, solo compras | 195,2 | 195,2 |
+| Último año, también a la baja | 201,5 | 200,9 |
+
+- **Ni en el escenario más favorable compensa claramente.** En el último año el mercado cayó cerca de la mitad y apostar a la baja sumó unos 6. Esa ganancia viene de apuestas aún abiertas al final: las ya cerradas perdieron 14 y 6.
+- **Por qué falla:** las caídas de las criptomonedas tienen rebotes bruscos que hacen saltar el límite de pérdida, y mantener la apuesta cuesta un 0,12 % al día (0,06 % en Bitcoin).
+- **Con costes de futuros** tampoco pasaría la prueba: mejora en el 7 % y en el 59 % de las mezclas. En el último año acabaría en 231,7 y 212,3, sin contar la financiación.
+- **El grupo de confirmación favorece a esta idea,** porque incluye monedas que se hundieron y que en Kraken quizá no se puedan vender en corto.

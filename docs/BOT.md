@@ -47,6 +47,7 @@ Un margen tan ancho impide afirmar que la ventaja sea real.
 ## Lo que se probó y no funcionó
 
 - **Ocho cambios para ganar más, tres de ellos con una IA nueva.** Ninguno superó la prueba: [BOT-MEJORAS.md](BOT-MEJORAS.md).
+- **Apostar también a la baja.** De 2020 a 2025 empeora el resultado en los dos grupos de monedas: [BOT-MEJORAS.md](BOT-MEJORAS.md).
 - **Operar varias veces al día.** 12 estrategias, en velas de 15 minutos y de 1 hora: todas pierden después de comisiones. Comprar y vender cuesta alrededor del 1,6 %, y antes de costes las reglas de 1 hora dan entre −0,05 % y +0,30 % por operación.
 - **Una IA que elija las entradas** (regresión ridge y gradient boosting, entrenadas solo con el pasado). En 15 minutos y 1 hora, incluso el mejor tercio de operaciones pierde. En 4 horas y 1 día no hay una mejora clara. No se usa.
 - **El bot con velas de 4 horas:** −14 % en el último año.
