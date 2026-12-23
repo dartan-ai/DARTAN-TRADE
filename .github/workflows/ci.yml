@@ -81,7 +81,7 @@ jobs:
         run: |
           powershell -File scripts/windows.ps1 iniciar -Movil -SinNavegador
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          $ip = @((Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway } | Select-Object -First 1).IPv4Address)[0].IPAddress
+          $ip = @(Get-NetIPAddress -AddressFamily IPv4 -InterfaceIndex (Get-NetRoute -DestinationPrefix 0.0.0.0/0 | Sort-Object { $_.RouteMetric + $_.InterfaceMetric } | Select-Object -First 1).InterfaceIndex)[0].IPAddress
           $url = "http://${ip}:55055"
           Invoke-RestMethod $url/api/auth/login -Method Post -ContentType application/json -Headers @{ Origin = $url } -Body '{"username":"prueba","password":"clave-de-prueba-1"}' -SessionVariable s
           if ((Invoke-RestMethod $url/api/status -WebSession $s).mobile_url -ne $url) { throw "Ajustes no muestra la dirección" }

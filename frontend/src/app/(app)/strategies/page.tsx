@@ -110,6 +110,9 @@ export default function StrategiesPage() {
       title="Estrategias"
       intro="Reglas de entrada y salida que puedes ajustar, probar y ejecutar en la cuenta de práctica. Al activar una, compra y vende sola en la cuenta simulada cuando cierra una vela, y cada compra pasa por tus límites de riesgo."
     >
+      <Notice action={<Link href="/bot" className="shrink-0 font-medium text-info hover:underline">Ir al bot</Link>}>
+        Esta pantalla es para experimentar por tu cuenta. Si solo quieres que la aplicación opere sola, usa el Bot automático.
+      </Notice>
       <Result of={catalog}>
         {(all) => (
           <div className="grid items-start gap-4 lg:grid-cols-2 2xl:grid-cols-3">

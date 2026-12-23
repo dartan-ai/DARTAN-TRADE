@@ -648,3 +648,53 @@ export interface InsightResult {
 export interface InsightDetail extends InsightRow {
   result: InsightResult | null;
 }
+
+export interface BotReading {
+  symbol: string;
+  score: number | null;
+  checks: { key: string; ok: boolean; text: string }[];
+  move_pct: number | null;
+  action: "buy" | "sell" | "hold" | "wait" | "none";
+  text: string;
+}
+
+export interface BotPeriod {
+  name: string;
+  from: number;
+  to: number;
+  budget: number;
+  final: number;
+  return_pct: number;
+  drawdown_pct: number;
+  worst_day_pct: number;
+  per_day: number;
+  trades: number;
+  trades_month: number;
+  win_rate: number | null;
+  coins_pct: number;
+  coins: number;
+}
+
+export interface BotView {
+  enabled: boolean;
+  budget: number;
+  daily_loss_pct: number;
+  currency: string;
+  equity: number;
+  pnl: number;
+  invested: number;
+  day_pnl: number;
+  paused: boolean;
+  open: (Position & { why: string | null })[];
+  closed: (Position & { why: string | null })[];
+  checked_at: string | null;
+  next_check: number;
+  headline: string | null;
+  readings: BotReading[];
+  diary: { at: string; kind: "buy" | "sell" | "wait" | "pause" | "on" | "off"; symbol: string | null; text: string }[];
+  needed: number;
+  risk_pct: number;
+  limits: { max_positions: number; min_order: number };
+  evidence: { fee_pct: number; daily_loss_pct: number; periods: BotPeriod[] };
+  fee_pct: number;
+}

@@ -45,7 +45,7 @@ def trade_stats(trades: list[PaperPosition]) -> dict:
         "fees": float(fees),
         "execution_cost": float(slip),
         "by_symbol": grouped(lambda t: t.symbol),
-        "by_strategy": grouped(lambda t: STRATEGIES[t.strategy].name if t.strategy in STRATEGIES else "Manual"),
+        "by_strategy": grouped(lambda t: STRATEGIES[t.strategy].name if t.strategy in STRATEGIES else "Bot automático" if t.strategy == "bot" else "Manual"),
         "by_reason": grouped(lambda t: t.exit_reason or "manual"),
         "by_day": grouped(lambda t: t.closed_at.strftime("%Y-%m-%d")),
         "by_week": grouped(lambda t: t.closed_at.strftime("%G-S%V")),

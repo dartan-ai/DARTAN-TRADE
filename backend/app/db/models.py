@@ -171,6 +171,18 @@ class StrategyConfig(Base):
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
+class BotConfig(Base):
+    """Bot automático de un usuario. Su dinero es una parte de la cuenta simulada."""
+
+    __tablename__ = "bot_configs"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    budget: Mapped[Decimal] = mapped_column(Money, default=Decimal(200))
+    daily_loss_pct: Mapped[float] = mapped_column(Float, default=2)
+    state: Mapped[dict] = mapped_column(JSON, default=dict)  # lecturas, diario y capital al empezar el día
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
 class Backtest(Base):
     __tablename__ = "backtests"
     __table_args__ = (Index("ix_backtests_user_id_symbol_timeframe", "user_id", "symbol", "timeframe"),)
