@@ -37,7 +37,7 @@ class RuleBody(BaseModel):
             self.threshold = None
         if kind.scope != "candle":
             self.timeframe = None
-        if kind.scope == "system" and self.kind in ("loss_limit", "disconnect"):
+        if kind.scope == "system" and self.kind in ("loss_limit", "disconnect", "strong_move"):
             self.symbol = None
         return self
 

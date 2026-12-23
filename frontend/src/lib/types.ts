@@ -711,3 +711,39 @@ export interface BotView {
   evidence: { fee_pct: number; daily_loss_pct: number; periods: BotPeriod[] };
   fee_pct: number;
 }
+
+export type MoveGroup = "up_strong" | "up_huge" | "down_strong" | "down_huge" | "usual";
+/** Precio `h` horas después de casos parecidos: `up` de cada 100 más altos, y lo típico (`mid`) con uno de cada diez peores y mejores. */
+export interface MoveAfter { h: number; n: number; up: number; low: number; mid: number; high: number }
+export interface MoveRow {
+  symbol: string;
+  time: number;
+  side: "up" | "down";
+  huge: boolean;
+  group: MoveGroup;
+  headline: string;
+  change_pct: number;
+  times: number;
+  usual_pct: number;
+  before: number;
+  price: number;
+  now: number | null;
+  since_pct: number | null;
+  facts: string[];
+  news: { title: string; url: string; source: string; published_at: string }[];
+}
+export interface MovesView {
+  checked_at: number | null;
+  watched: number;
+  without_history: string[];
+  simulated: boolean;
+  recent_hours: number;
+  limits: { strong: number; huge: number; min_pct: number; busy: number };
+  moves: MoveRow[];
+  now: { symbol: string; change_pct: number; times: number; usual_pct: number; seen: number }[];
+  evidence: {
+    from: number; to: number; coins: number; after: Record<MoveGroup, MoveAfter[]>;
+    rules_from: number; rules_to: number; budget: number; cost_pct: number;
+    rules: { name: string; hours: number; trades: number; win_rate: number; mean_pct: number; final: number }[];
+  };
+}

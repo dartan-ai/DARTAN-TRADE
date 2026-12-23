@@ -15,6 +15,14 @@ BUSY = 2.0  # veces el volumen normal
 NEED = USUAL + 2 * SPAN  # velas para la primera lectura
 
 
+def hours(df: pd.DataFrame) -> pd.DataFrame:
+    """Una fila por hora. Las horas sin operaciones no traen vela: conservan el precio anterior, con volumen cero."""
+    grid = np.arange(int(df["time"].iloc[0]), int(df["time"].iloc[-1]) + 1, 3600)
+    out = df[["time", "close", "volume"]].set_index("time").reindex(grid).rename_axis("time").reset_index()
+    out["close"], out["volume"] = out["close"].ffill(), out["volume"].fillna(0.0)
+    return out
+
+
 def table(df: pd.DataFrame) -> pd.DataFrame:
     """Lectura de cada hora: cambio en 24 horas y cuántas veces supera lo normal. Solo mira hacia atrás."""
     log_c = np.log(df["close"])
