@@ -150,14 +150,16 @@ export const SCREENS: Record<string, ScreenHelp> = {
   },
   "/bot": {
     name: "Bot automático",
-    what: "Un programa que compra y vende solo, siempre con dinero ficticio, siguiendo unas reglas fijas.",
+    what: "Un programa que compra y vende solo, siempre con dinero ficticio, siguiendo unas reglas fijas. Revisa el mercado una vez al día.",
     steps: [
-      "Enciéndelo con el interruptor.",
-      "Lee qué está mirando y por qué entra o no entra. Que pase tiempo sin comprar es normal.",
-      "Vuelve otro día y mira en «Historial» si gana o pierde después de comisiones.",
+      "Escribe el «Dinero para el bot» y el «Tope de pérdida diaria (%)», y pulsa «Guardar».",
+      "Actívalo con el interruptor «Encender el bot».",
+      "Lee qué está mirando y por qué entra o no entra. Que pasen días sin comprar es normal.",
+      "Mira en «Historial» si gana o pierde después de comisiones.",
+      "Para pararlo del todo, pulsa «Vender todo y apagar». Solo aparece si tiene algo comprado.",
     ],
-    careful: "Ningún bot sabe cuándo va a ganar seguro: también tendrá operaciones con pérdida. El PC tiene que estar encendido para que trabaje.",
-    terms: ["estrategia", "stop", "objetivo", "riesgo", "comision", "azar", "breaker"],
+    careful: "No está demostrado que el bot gane dinero. El tope frena las compras hasta el día siguiente, pero no vende lo que ya tiene, así que ese día puede perder algo más. El PC tiene que estar encendido para que trabaje.",
+    terms: ["estrategia", "stop", "riesgo", "comision", "azar"],
   },
   "/strategies": {
     name: "Estrategias",
