@@ -67,7 +67,7 @@ def market(ctx, provider, monkeypatch):
     async def readings():
         return {s: reading(n, provider.prices[s]) for s, n in said.items()}, []
 
-    monkeypatch.setattr(ctx.bot, "_readings", readings)
+    monkeypatch.setattr(ctx.eye, "closed", readings)
 
     async def day(**scores):
         now[0] += DAY
@@ -174,7 +174,7 @@ async def test_price_that_already_moved_is_not_chased(client, ctx, provider, mar
     async def old():
         return {"BTC/USD": reading(4, 900.0)}, []
 
-    monkeypatch.setattr(ctx.bot, "_readings", old)
+    monkeypatch.setattr(ctx.eye, "closed", old)
     await client.put("/api/bot", json=ON)
     await market()
     b = await bot(client)
@@ -214,5 +214,5 @@ async def test_changing_the_budget_is_not_a_profit(client, ctx, market):
 
 async def test_real_readings_skip_incomplete_markets(client, ctx, provider):
     provider.candles[("BTC/USD", "1d")] = walk()
-    found, failed = await ctx.bot._readings()
+    found, failed = await ctx.eye.closed()
     assert found["BTC/USD"] is not None and found["ETH/USD"] is None and failed == []
