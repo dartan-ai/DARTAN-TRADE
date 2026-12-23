@@ -15,7 +15,7 @@ from app.db.models import Base
 from app.main import create_app
 from app.providers.base import MarketDataProvider, OrderBook, ProviderError, Quote
 
-ORIGIN = "http://localhost:3000"
+ORIGIN = "http://localhost:55055"
 PASSWORD = "una-clave-larga-de-prueba"
 
 

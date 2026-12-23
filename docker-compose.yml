@@ -42,7 +42,7 @@ services:
     build: ./frontend
     # Solo accesible desde este equipo. Para publicarlo, pon delante un proxy con HTTPS.
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:55055:3000"
     depends_on:
       api: { condition: service_healthy }
     restart: unless-stopped

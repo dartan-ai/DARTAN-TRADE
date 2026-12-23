@@ -32,7 +32,7 @@ Abre `.env`, escribe una contraseña en `POSTGRES_PASSWORD` (letras, números, `
 docker compose up -d --build
 ```
 
-Entra en <http://localhost:3000> y crea la cuenta de propietario. La primera revisión de velas tarda alrededor de un minuto.
+Entra en <http://localhost:55055> y crea la cuenta de propietario. La primera revisión de velas tarda alrededor de un minuto.
 
 | Para | Comando |
 |---|---|

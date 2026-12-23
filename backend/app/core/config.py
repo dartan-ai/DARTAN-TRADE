@@ -29,7 +29,7 @@ class Settings(BaseSettings):
     quote_max_age_seconds: float = 30.0
     coingecko_enabled: bool = True
 
-    allowed_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+    allowed_origins: str = "http://localhost:55055,http://127.0.0.1:55055"
     cookie_secure: bool = False
     session_hours: int = 12
     setup_token: SecretStr = SecretStr("")
