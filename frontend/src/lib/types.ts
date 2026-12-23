@@ -689,26 +689,96 @@ export interface BotPeriod {
   coins: number;
 }
 
-export interface BotView {
+/** Lo que tienen en común los dos bots. */
+export interface BotBase {
   enabled: boolean;
   budget: number;
   daily_loss_pct: number;
+  minute: boolean;
   currency: string;
   equity: number;
   pnl: number;
-  invested: number;
   day_pnl: number;
   paused: boolean;
-  open: (Position & { why: string | null })[];
-  closed: (Position & { why: string | null })[];
   checked_at: string | null;
   next_check: number;
   headline: string | null;
   readings: BotReading[];
-  diary: { at: string; kind: "buy" | "sell" | "wait" | "pause" | "on" | "off"; symbol: string | null; text: string }[];
+  diary: { at: string; kind: "buy" | "sell" | "wait" | "pause" | "on" | "off" | "liquidated"; symbol: string | null; text: string }[];
+  now: {
+    at: number | null;
+    every: number;
+    leader: number | null;
+    leader_needed: number;
+    coins: { symbol: string; score: number; price: number; checks: BotReading["checks"] }[];
+  };
+  open: { symbol: string }[];
   needed: number;
   risk_pct: number;
   limits: { max_positions: number; min_order: number };
+}
+
+export interface LeverageTrade {
+  id: number;
+  symbol: string;
+  status: "open" | "closed";
+  leverage: number;
+  qty: number;
+  entry_price: number;
+  stop_loss: number;
+  fees: number;
+  funding: number;
+  pnl: number;
+  why: string;
+  opened_at: string;
+  mark?: number;
+  value?: number;
+  exit_price?: number;
+  exit_label?: string;
+  closed_at?: string;
+}
+
+interface LevelResult {
+  final: number;
+  drawdown_pct: number;
+  worst_day_pct: number;
+  lose_pct: number;
+  half_pct: number;
+  last_year: number;
+}
+
+interface MinuteResult {
+  own: [number, number];
+  new: [number, number];
+  new_drawdown: [number, number];
+}
+
+export interface LeverageView extends BotBase {
+  leverage: number;
+  run: number;
+  moved: number;
+  margin: number;
+  fees: number;
+  funding: number;
+  liquidation_drop_pct: number | null;
+  liquidated: boolean;
+  open: LeverageTrade[];
+  closed: LeverageTrade[];
+  fee_pct: number;
+  maintenance_pct: number;
+  levels: number[];
+  evidence: {
+    budget: number;
+    funding_day_pct: number;
+    levels: { leverage: number; own: LevelResult; new: LevelResult }[];
+    minute: { plain: MinuteResult; leveraged: MinuteResult };
+  };
+}
+
+export interface BotView extends BotBase {
+  invested: number;
+  open: (Position & { why: string | null })[];
+  closed: (Position & { why: string | null })[];
   evidence: { fee_pct: number; daily_loss_pct: number; periods: BotPeriod[] };
   fee_pct: number;
 }

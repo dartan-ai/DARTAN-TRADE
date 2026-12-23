@@ -51,6 +51,9 @@ export const TERMS = define({
 
   senal: { name: "Señal", text: "Un aviso de que varias pistas apuntan al mismo lado. No sabe lo que va a pasar y no es una orden de compra." },
   confluencia: { name: "Puntos de 100", aka: "confluencia, a favor, en contra", text: "Cuánto coinciden las pistas entre sí. 60 de 100 no es un 60 % de probabilidad de ganar: es la coincidencia mínima para avisar." },
+  apalancamiento: { name: "Apalancamiento", aka: "x2, x3, x5, x10, leverage, margen", text: "Mover más dinero del que pones. Con x5, si pones 50 mueves 250: ganas cinco veces más si sube y pierdes cinco veces más si baja." },
+  liquidacion: { name: "Liquidación", aka: "liquidar, liquidado, perder todo", text: "Cuando las pérdidas de una operación apalancada se comen casi todo lo que pusiste, el exchange la cierra a la fuerza y te quedas sin ese dinero." },
+  financiacion: { name: "Financiación", aka: "funding, coste del apalancamiento", text: "Lo que se paga por mantener abierta una operación apalancada. Se cobra varias veces al día sobre todo el dinero que mueves." },
   estrategia: { name: "Estrategia", aka: "bot, automático", text: "Unas reglas fijas que dicen cuándo comprar y cuándo vender. Si la activas, la aplicación las sigue sola con dinero ficticio." },
   backtest: { name: "Probar con el pasado", aka: "backtesting, histórico", text: "Ver qué habría pasado si hubieras seguido una estrategia en años anteriores. Que funcionara antes no asegura que funcione después." },
   walkforward: { name: "Walk-forward y fuera de muestra", aka: "método", text: "Formas de no hacerse trampas: la estrategia se ajusta con unos años y se examina con otros que no había visto." },
@@ -72,7 +75,7 @@ export type TermId = keyof typeof TERMS;
 export const GROUPS: { title: string; terms: TermId[] }[] = [
   { title: "Lo básico", terms: ["cripto", "par", "variacion", "volumen", "capitalizacion", "exchange", "volatilidad"] },
   { title: "Comprar y vender", terms: ["ficticio", "posicion", "cerrar", "stop", "objetivo", "trailing", "comision", "spread", "deslizamiento", "r"] },
-  { title: "Cuidar el dinero", terms: ["riesgo", "exposicion", "correlacion", "drawdown", "breaker"] },
+  { title: "Cuidar el dinero", terms: ["riesgo", "exposicion", "correlacion", "drawdown", "breaker", "apalancamiento", "liquidacion", "financiacion"] },
   { title: "Leer el gráfico", terms: ["vela", "temporalidad", "tendencia", "soporte", "ema", "rsi", "macd", "bollinger", "vwap", "atr", "adx", "obv", "fibonacci"] },
   { title: "Señales, estrategias y pruebas", terms: ["senal", "confluencia", "estrategia", "backtest", "walkforward", "mantener", "acierto", "profit", "esperanza", "sharpe", "azar"] },
   { title: "IA y noticias", terms: ["modelo", "auc", "regimen", "anomalia", "sentimiento"] },

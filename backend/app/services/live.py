@@ -8,6 +8,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.alerts.service import AlertService
+from app.bot.eye import Eye
+from app.bot.leverage import LeverageService
 from app.bot.service import BotService
 from app.core.clock import TF_SECONDS
 from app.core.config import Settings
@@ -40,11 +42,13 @@ class LiveService:
         settings: Settings,
         strategies: StrategyRunner,
         bot: BotService,
+        leverage: LeverageService,
+        eye: Eye,
         moves: MoveService,
     ) -> None:
         self._sessions, self._market, self._analysis = sessions, market, analysis
         self._paper, self._alerts, self._bus, self._settings = paper, alerts, bus, settings
-        self._strategies, self._bot, self._moves = strategies, bot, moves
+        self._strategies, self._bot, self._leverage, self._eye, self._moves = strategies, bot, leverage, eye, moves
         self._tasks: list[asyncio.Task] = []
         self._streams: dict[str, tuple[frozenset[str], asyncio.Task]] = {}
         self.streaming: dict[str, bool] = {}
@@ -121,7 +125,7 @@ class LiveService:
             if names := offered.get(s):
                 out.setdefault(names[0], set()).add(s)
         active = {p.name for p in self._market.providers}
-        for provider, s in await self._paper.open_symbols():
+        for provider, s in await self._positions():
             if provider in active:
                 out.setdefault(provider, set()).add(s)
         return out
@@ -168,7 +172,7 @@ class LiveService:
         symbols = await self._followed()
         if old := [s for s in symbols if self._is_old(self._market.cached_quote(s))]:
             self._accept(list((await self._market.refresh_quotes(old)).values()))
-        for provider, s in await self._paper.open_symbols():
+        for provider, s in await self._positions():
             if self._is_old(self._market.quotes.get((provider, s))):
                 try:
                     self._accept(list((await self._market.provider(provider).fetch_quotes([s])).values()))
@@ -205,6 +209,10 @@ class LiveService:
     async def _paper_loop(self) -> None:
         for user_id in await self._paper.users():
             await self._paper.tick(user_id)
+        await self._leverage.tick()
+
+    async def _positions(self) -> list[tuple[str, str]]:
+        return sorted({*await self._paper.open_symbols(), *await self._leverage.open_symbols()})
 
     async def _strategy_loop(self) -> None:
         BACKGROUND.set(True)
@@ -212,7 +220,10 @@ class LiveService:
 
     async def _bot_loop(self) -> None:
         BACKGROUND.set(True)
+        if self._eye.watching() or await self._bot.enabled() or await self._leverage.enabled():
+            await self._eye.refresh()
         await self._bot.step()
+        await self._leverage.step()
 
     async def _moves_loop(self) -> None:
         BACKGROUND.set(True)

@@ -1,0 +1,468 @@
+"""Segundo bot: las mismas decisiones que el primero, moviendo L veces más dinero del que pone.
+
+Imita un contrato perpetuo: comisión sobre todo lo movido, financiación por horas y liquidación. Lleva sus propias
+cuentas, con dinero ficticio, sin tocar la cuenta de práctica. No existe ninguna vía hacia dinero real.
+"""
+
+import asyncio
+import json
+import math
+from collections import defaultdict
+from datetime import UTC, datetime
+from decimal import Decimal
+from pathlib import Path
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.alerts.service import AlertService
+from app.analysis.trend import _n, price_text
+from app.bot import rules
+from app.bot.eye import Eye, explained
+from app.bot.rules import Reading
+from app.bot.service import DAY, EVERY, KEY, MINUTE_OFF, MINUTE_ON, BotService, _many, _pct
+from app.core.clock import utcnow
+from app.core.errors import Conflict, DartanError
+from app.core.logging import get_logger
+from app.db.audit import audit
+from app.db.models import AlertRule, LeverageBot, LeverageTrade, RiskSettings
+from app.market.service import MarketService
+from app.paper.execution import simulate_fill
+
+log = get_logger("leverage")
+D = Decimal
+LEVELS = (2, 3, 5, 10)
+FEE_PCT, SLIPPAGE_BPS = 0.05, 5.0  # comisión de Kraken Futures para quien compra al momento
+MAINTENANCE = 0.05  # si lo que queda baja de esta parte de lo movido, se liquida
+FUNDING_DAY = 0.0003  # media de las 12 monedas de 2020 a 2025
+EVIDENCE = json.loads((Path(__file__).parent / "leverage.json").read_text(encoding="utf-8"))
+WHY = {
+    "stop_loss": "Límite de pérdida", "signal": "La subida se ha acabado", "trim": "Pesaba demasiado",
+    "manual": "Vender todo y apagar", "liquidation": "Liquidada",
+}  # fmt: skip
+_note = BotService._note
+
+
+def _tell(state: dict, news: list[tuple[str, str | None, str]]) -> None:
+    for kind, symbol, text in news:
+        _note(state, kind, symbol, text)
+
+
+def _dec(x: float) -> Decimal:
+    return D(str(round(x, 8)))
+
+
+class LeverageService:
+    def __init__(
+        self, sessions: async_sessionmaker[AsyncSession], market: MarketService, alerts: AlertService, eye: Eye, currency: str
+    ) -> None:
+        self._sessions, self._market, self._alerts, self._eye, self._currency = sessions, market, alerts, eye, currency
+        self._locks: dict[int, asyncio.Lock] = defaultdict(asyncio.Lock)
+        self._tried: dict[int, float] = {}
+        self._acted: dict[int, float] = {}
+
+    # ---- cuentas ----------------------------------------------------------------------
+    async def _load(self, user_id: int) -> tuple[LeverageBot, list[LeverageTrade]]:
+        async with self._sessions() as db:
+            c = await db.get(LeverageBot, user_id)
+            if c is None:
+                c = LeverageBot(user_id=user_id, enabled=False, budget=D(200), daily_loss_pct=2.0, leverage=LEVELS[0], minute=True, run=1, state={})
+            q = select(LeverageTrade).where(LeverageTrade.user_id == user_id, LeverageTrade.run == c.run).order_by(LeverageTrade.id)
+            return c, list((await db.scalars(q)).all())
+
+    def _mark(self, t: LeverageTrade) -> tuple[float, bool]:
+        q = self._market.cached_quote(t.symbol, t.provider)
+        return (q.bid or q.last, self._market.fresh(q)) if q else (float(t.entry_price), False)
+
+    def _funding(self, t: LeverageTrade, price: float) -> float:
+        """Lo pagado más lo que se debe desde la última vez que se anotó."""
+        days = max(0.0, self._market._clock() - t.funded_at) / DAY
+        return float(t.funding) + float(t.qty) * price * FUNDING_DAY * days
+
+    def _trade(self, t: LeverageTrade) -> dict:
+        entry, qty = float(t.entry_price), float(t.qty)
+        out = {
+            "id": t.id, "symbol": t.symbol, "status": t.status, "leverage": t.leverage, "qty": qty, "entry_price": entry,
+            "stop_loss": float(t.stop_loss), "fees": float(t.fees), "why": t.why, "opened_at": t.opened_at.isoformat(),
+        }  # fmt: skip
+        if t.status == "open":
+            mark, fresh = self._mark(t)
+            funding = self._funding(t, mark)
+            return out | {"mark": mark, "mark_fresh": fresh, "value": qty * mark, "funding": funding, "pnl": qty * (mark - entry) - out["fees"] - funding}
+        return out | {
+            "funding": float(t.funding), "pnl": float(t.pnl), "exit_price": float(t.exit_price),
+            "exit_label": WHY[t.exit_reason], "closed_at": t.closed_at.isoformat(),
+        }  # fmt: skip
+
+    def _money(self, c: LeverageBot, trades: list[LeverageTrade]) -> dict:
+        items = [self._trade(t) for t in trades]
+        opened = [i for i in items if i["status"] == "open"]
+        equity = float(c.budget) + sum(i["pnl"] for i in items)
+        moved = sum(i["value"] for i in opened)
+        return {
+            "budget": float(c.budget), "equity": equity, "pnl": equity - float(c.budget), "moved": moved,
+            "margin": sum(i["value"] / i["leverage"] for i in opened), "fresh": all(i["mark_fresh"] for i in opened),
+            "fees": sum(i["fees"] for i in items), "funding": sum(i["funding"] for i in items),
+            # caída de todo lo comprado a la vez con la que se liquidaría
+            "liquidation_drop_pct": min(100.0, max(0.0, (equity - MAINTENANCE * moved) / ((1 - MAINTENANCE) * moved) * 100)) if moved else None,
+            "open": opened, "closed": [i for i in items if i["status"] != "open"],
+        }  # fmt: skip
+
+    async def view(self, user_id: int) -> dict:
+        c, trades = await self._load(user_id)
+        m, state = self._money(c, trades), c.state
+        today = state.get("day") == self._eye.today
+        base = state.get("base") if today else None
+        return {
+            "enabled": c.enabled, "daily_loss_pct": c.daily_loss_pct, "leverage": c.leverage, "minute": c.minute, "currency": self._currency, "run": c.run,
+            **{k: v for k, v in m.items() if k not in ("fresh", "closed")}, "closed": m["closed"][::-1][:50],
+            "day_pnl": m["equity"] - base if base else 0.0, "paused": bool(today and state.get("paused")), "liquidated": bool(state.get("liquidated")),
+            "checked_at": state.get("checked_at"), "next_check": (self._eye.today + 1) * DAY, "headline": state.get("headline"),
+            "readings": list(state.get("readings", {}).values()), "diary": state.get("diary", []), "now": self._eye.view(), "needed": rules.ENTER,
+            "risk_pct": rules.risk_pct(m["equity"], m["budget"]) * c.leverage, "fee_pct": FEE_PCT, "maintenance_pct": MAINTENANCE * 100,
+            "limits": {"max_positions": rules.MAX_POSITIONS, "min_order": rules.MIN_ORDER}, "levels": LEVELS, "evidence": EVIDENCE,
+        }  # fmt: skip
+
+    async def enabled(self) -> bool:
+        async with self._sessions() as db:
+            return await db.scalar(select(LeverageBot.user_id).where(LeverageBot.enabled).limit(1)) is not None
+
+    async def open_symbols(self) -> list[tuple[str, str]]:
+        """(proveedor, símbolo) de lo que tiene comprado: necesita precio aunque no esté en la lista de seguimiento."""
+        async with self._sessions() as db:
+            q = select(LeverageTrade.provider, LeverageTrade.symbol).where(LeverageTrade.status == "open").distinct()
+            return [(r[0], r[1]) for r in (await db.execute(q)).all()]
+
+    # ---- configuración ---------------------------------------------------------------
+    async def configure(self, user_id: int, enabled: bool, budget: Decimal, daily_loss_pct: float, leverage: int, minute: bool) -> dict:
+        if leverage not in LEVELS:
+            raise DartanError("Ese nivel de apalancamiento no está disponible")
+        async with self._locks[user_id], self._sessions() as db:
+            c = await db.get(LeverageBot, user_id)
+            if c is None:
+                c = LeverageBot(user_id=user_id, enabled=False, budget=budget, leverage=leverage, minute=minute, run=1, state={})
+                db.add(c)
+            state = json.loads(json.dumps(c.state))
+            if enabled and state.get("liquidated"):
+                raise Conflict("Este bot lo ha perdido todo. Pulsa «Empezar de nuevo» para darle otros fondos ficticios")
+            if c.budget != budget and state.get("base"):
+                state["base"] += float(budget - c.budget)  # cambiar el presupuesto no es ganar ni perder
+            if c.leverage != leverage:
+                _note(state, "on", None, f"Apalancamiento cambiado de x{c.leverage} a x{leverage}. Vale para las compras nuevas.")
+            if c.minute != minute:
+                _note(state, "on", None, MINUTE_ON if minute else MINUTE_OFF)
+            if enabled and not c.enabled:
+                state.pop("seen", None)  # al encender revisa el mercado en el momento
+                _note(state, "on", None, f"Bot encendido con {_n(float(budget))} {self._currency} ficticios y apalancamiento x{leverage}.")
+                if await db.scalar(select(AlertRule.id).where(AlertRule.user_id == user_id, AlertRule.kind == KEY)) is None:
+                    db.add(AlertRule(user_id=user_id, kind=KEY, cooldown_minutes=0))
+            elif c.enabled and not enabled:
+                _note(state, "off", None, "Bot apagado. No compra nada más; lo que ya tiene conserva su límite de pérdida.")
+            c.enabled, c.budget, c.daily_loss_pct, c.leverage, c.minute = enabled, budget, daily_loss_pct, leverage, minute
+            c.state, c.updated_at = state, utcnow()
+            audit(db, user_id, "leverage.saved", enabled=enabled, budget=str(budget), daily_loss_pct=daily_loss_pct, leverage=leverage, minute=minute)
+            await db.commit()
+            self._tried.pop(user_id, None)
+        return await self.view(user_id)
+
+    async def stop(self, user_id: int) -> dict:
+        """Apaga el bot y vende todo lo que tiene."""
+        async with self._locks[user_id]:
+            c, trades = await self._load(user_id)
+            state, failed = json.loads(json.dumps(c.state)), []
+            if c.enabled:
+                _note(state, "off", None, "Bot apagado a mano.")
+            await self._save(user_id, state, enabled=False)  # primero deja de comprar, después vende
+            for t in (t for t in trades if t.status == "open"):
+                try:
+                    pnl = await self._sell(t, "manual")
+                    _note(state, "sell", t.symbol, f"Vende {t.symbol} porque has pulsado «Vender todo y apagar». {self._result(pnl)}")
+                except DartanError as exc:
+                    failed.append(f"{t.symbol}: {exc.message}")
+            await self._save(user_id, state)
+        if failed:
+            raise DartanError("El bot está apagado, pero no se ha podido vender " + "; ".join(failed))
+        return await self.view(user_id)
+
+    async def restart(self, user_id: int) -> dict:
+        """Vuelve a empezar con el presupuesto entero. Las operaciones del intento anterior no se borran."""
+        async with self._locks[user_id]:
+            c, trades = await self._load(user_id)
+            if any(t.status == "open" for t in trades):
+                raise Conflict("Todavía tiene operaciones abiertas. Pulsa antes «Vender todo y apagar»")
+            m = self._money(c, trades)
+            state = {"diary": c.state.get("diary", [])}
+            _note(state, "on", None, f"Empieza de nuevo con {_n(m['budget'])} {self._currency} ficticios. El intento anterior acabó con {_n(m['equity'])}.")
+            async with self._sessions() as db:
+                row = await db.get(LeverageBot, user_id)
+                if row is None:
+                    raise Conflict("Este bot todavía no ha empezado")
+                row.run, row.enabled, row.state = row.run + 1, False, state
+                audit(db, user_id, "leverage.restarted", equity=round(m["equity"], 2))
+                await db.commit()
+        return await self.view(user_id)
+
+    async def _save(self, user_id: int, state: dict, enabled: bool | None = None) -> None:
+        async with self._sessions() as db:
+            row = await db.get(LeverageBot, user_id)
+            if row is None:
+                return
+            row.state = json.loads(json.dumps(state))
+            if enabled is not None:
+                row.enabled = enabled
+            await db.commit()
+
+    def _result(self, pnl: float) -> str:
+        return f"{'Gana' if pnl > 0 else 'Pierde'} {_n(abs(pnl))} {self._currency}, con comisiones y financiación."
+
+    async def _send(self, user_id: int, news: list[tuple[str, str | None, str]]) -> None:
+        for kind, symbol, text in news:
+            severity = "critical" if kind == "liquidated" else "warning" if kind == "pause" else "info"
+            await self._alerts.system(KEY, f"Bot apalancado: {text}"[:500], user_id=user_id, symbol=symbol, severity=severity)
+
+    # ---- operaciones ---------------------------------------------------------------------
+    async def _sell(self, t: LeverageTrade, reason: str, part: float = 1.0) -> float:
+        """Vende al precio del libro. Devuelve lo ganado o perdido con esa parte."""
+        qty = t.qty if part >= 1 else _dec(float(t.qty) * part)
+        fill = simulate_fill(await self._market.order_book(t.symbol, t.provider), "sell", qty, FEE_PCT, SLIPPAGE_BPS)
+        return await self._book(t.id, reason, float(fill.price), float(fill.fee), qty)
+
+    async def _book(self, trade_id: int, reason: str, price: float, fee: float, qty: Decimal | None = None) -> float:
+        async with self._sessions() as db:
+            t = await db.get(LeverageTrade, trade_id)
+            if t.status != "open":
+                raise Conflict("Esa operación ya estaba cerrada")
+            now, funding = int(self._market._clock()), _dec(self._funding(t, price))
+            done = t
+            if qty is not None and qty < t.qty:  # la parte vendida se apunta como una operación propia
+                share = qty / t.qty
+                done = LeverageTrade(
+                    user_id=t.user_id, run=t.run, key=f"parte-{t.id}-{now}", symbol=t.symbol, provider=t.provider, leverage=t.leverage, qty=qty,
+                    entry_price=t.entry_price, stop_loss=t.stop_loss, fees=t.fees * share, funding=funding * share, why=t.why, opened_at=t.opened_at,
+                )  # fmt: skip
+                t.qty, t.fees, t.funding, t.funded_at = t.qty - qty, t.fees - done.fees, funding - done.funding, now
+                db.add(done)
+            else:
+                done.funding = funding
+            done.fees += _dec(fee)
+            done.status, done.exit_price, done.exit_reason, done.closed_at, done.funded_at = "closed", _dec(price), reason, utcnow(), now
+            done.pnl = done.qty * (done.exit_price - done.entry_price) - done.fees - done.funding
+            await db.commit()
+            return float(done.pnl)
+
+    async def tick(self) -> None:
+        """Cada 2 segundos: liquidación, límites de pérdida y financiación."""
+        async with self._sessions() as db:
+            users = list((await db.scalars(select(LeverageTrade.user_id).where(LeverageTrade.status == "open").distinct())).all())
+        for user_id in users:
+            async with self._locks[user_id]:
+                await self._watch(user_id)
+
+    async def _watch(self, user_id: int) -> None:
+        c, trades = await self._load(user_id)
+        m, trades = self._money(c, trades), [t for t in trades if t.status == "open"]
+        news: list = []
+        if m["fresh"] and m["equity"] <= MAINTENANCE * m["moved"]:
+            await self._liquidate(c, trades, m)
+            return
+        for t in trades:
+            mark, fresh = self._mark(t)
+            if not fresh:
+                continue
+            if mark <= float(t.stop_loss):
+                try:
+                    pnl = await self._sell(t, "stop_loss")
+                except DartanError as exc:
+                    log.error("exit_failed", trade_id=t.id, error=exc.message)
+                    continue
+                news.append(("sell", t.symbol, f"Vende {t.symbol} porque el precio ha llegado a su límite de pérdida. {self._result(pnl)}"))
+            elif self._market._clock() - t.funded_at >= 3600:
+                async with self._sessions() as db:
+                    row = await db.get(LeverageTrade, t.id)
+                    row.funding, row.funded_at = _dec(self._funding(row, mark)), int(self._market._clock())
+                    await db.commit()
+        if news:
+            state = json.loads(json.dumps(c.state))
+            _tell(state, news)
+            await self._save(user_id, state)
+            await self._send(user_id, news)
+
+    async def _all(self, c: LeverageBot) -> list[LeverageTrade]:
+        return (await self._load(c.user_id))[1]
+
+    async def _liquidate(self, c: LeverageBot, trades: list[LeverageTrade], m: dict) -> None:
+        """Como en Kraken, se cierra todo y no se devuelve nada. Tampoco se puede deber dinero."""
+        left = m["equity"]
+        for t in trades:
+            mark, _ = self._mark(t)
+            await self._book(t.id, "liquidation", mark, left)  # lo que quedaba se pierde; si era negativo, no se debe
+            left = 0.0
+        state = json.loads(json.dumps(c.state)) | {"liquidated": True, "headline": "Liquidado: ha perdido todo su dinero ficticio."}
+        news = [("liquidated", None, f"Liquidado. Movía {_n(m['moved'])} {self._currency} con {_n(m['budget'])} de presupuesto y la caída se ha llevado todo lo que quedaba.")]
+        _tell(state, news)
+        await self._save(c.user_id, state, enabled=False)
+        await self._send(c.user_id, news)
+
+    # ---- decisiones ------------------------------------------------------------------------
+    async def step(self) -> None:
+        async with self._sessions() as db:
+            users = list((await db.scalars(select(LeverageBot.user_id))).all())
+        for user_id in users:
+            c, trades = await self._load(user_id)
+            if not c.enabled and not any(t.status == "open" for t in trades):
+                continue
+            clock, candle, seen = self._market._clock(), (self._eye.today - 1) * DAY, None
+            if c.state.get("seen") != candle and clock - self._tried.get(user_id, 0) >= EVERY and clock % DAY >= 5:
+                self._tried[user_id] = clock
+                seen = await self._eye.closed()  # puede tardar: fuera del candado, para no frenar los límites de pérdida
+            async with self._locks[user_id]:
+                await self._step(user_id, candle, seen)
+
+    async def _step(self, user_id: int, candle: int, seen: tuple[dict[str, Reading | None], list[str]] | None) -> None:
+        c, trades = await self._load(user_id)
+        before = c.state
+        state, news = json.loads(json.dumps(before)), []
+        m = self._money(c, trades)
+        if m["fresh"]:
+            if state.get("day") != self._eye.today:
+                state.update(day=self._eye.today, base=round(m["equity"], 4), paused=False)
+            lost = state["base"] - m["equity"]
+            if c.enabled and not state["paused"] and lost > 0 and lost >= state["base"] * c.daily_loss_pct / 100:
+                state["paused"] = True
+                news.append(
+                    ("pause", None, f"Hoy pierde {_n(lost)} {self._currency} y llega a tu tope del {_pct(c.daily_loss_pct)}. No comprará más hasta mañana.")
+                )
+        if seen:
+            await self._review(c, state, candle, *seen, news)
+        elif c.enabled and c.minute and state.get("seen") == candle and self._acted.get(user_id) != self._eye.at and (now := self._eye.current()):
+            self._acted[user_id] = self._eye.at
+            for symbol, (action, text) in (await self._buys(c, state, candle, {s: r for s, r in now.items() if r.score >= rules.ENTER}, now, news)).items():
+                if symbol in state.get("readings", {}):
+                    state["readings"][symbol] |= {"action": action, "text": text}
+                if action == "buy":
+                    state["headline"] = f"Hoy ha comprado {symbol} en cuanto ha cumplido las condiciones."
+        _tell(state, news)
+        if state != before:
+            await self._save(user_id, state)
+        await self._send(user_id, news)
+
+    async def _review(self, c: LeverageBot, state: dict, candle: int, found: dict[str, Reading | None], failed: list[str], news: list) -> None:
+        held = {t.symbol: t for t in (await self._load(c.user_id))[1] if t.status == "open"}
+        if self._eye.leader in failed or any(s in failed for s in held) or not found:
+            return  # sin Bitcoin o sin lo que ya tiene no se decide nada: se reintenta en un minuto
+        said: dict[str, tuple[str, str]] = {}
+        for symbol, t in held.items():
+            if (r := found.get(symbol)) is None:
+                continue
+            m = self._money(c, await self._all(c))
+            value = next((i["value"] for i in m["open"] if i["id"] == t.id), 0.0) / t.leverage
+            part = rules.excess(value, m["equity"]) if m["fresh"] and r.score > rules.LEAVE else 0.0
+            if r.score > rules.LEAVE and not part:
+                said[symbol] = ("hold", f"La tiene comprada y la mantiene: cumple {_many(r.score)}.")
+                continue
+            try:
+                pnl = await self._sell(t, "trim" if part else "signal", part or 1.0)
+            except DartanError as exc:
+                log.error("exit_failed", trade_id=t.id, error=exc.message)
+                if not part:
+                    return  # vender es lo primero: se reintenta en un minuto
+                said[symbol] = ("hold", f"La tiene comprada y la mantiene: cumple {_many(r.score)}.")
+                continue
+            why = f"ha subido tanto que pesaba demasiado; deja un {_pct(rules.ASSET_PCT, 0)}" if part else f"la subida se ha acabado: solo cumple {_many(r.score)}"
+            said[symbol] = ("sell", f"Vende {'una parte de ' if part else ''}{symbol} porque {why}. {self._result(pnl)}")
+            news.append(("sell", symbol, said[symbol][1]))
+        ready = {s: r for s, r in found.items() if r and s not in said}
+        said |= await self._buys(c, state, candle, ready, found, news)
+        state["readings"] = {
+            s: {
+                "symbol": s, "score": r.score if r else None, "checks": explained(r), "move_pct": r.move * 100 if r else None,
+                "action": said[s][0] if s in said else "none", "text": said[s][1] if s in said else "Aún no tiene historia suficiente para que el bot la valore.",
+            }
+            for s, r in found.items()
+        }  # fmt: skip
+        bought, top = [s for s, (k, _) in said.items() if k == "buy"], found.get(self._eye.leader)
+        kept = {t.symbol: t for t in (await self._load(c.user_id))[1] if t.status == "open"}
+        waiting = [s for s, (k, _) in said.items() if k == "wait"]
+        state["headline"] = BotService._headline(bought, kept, top is not None and top.score >= rules.LEADER_MIN, top, waiting, found)
+        state["checked_at"] = utcnow().isoformat()
+        if not failed:
+            state["seen"] = candle
+            if not any(n[0] in ("buy", "sell") for n in news):
+                _note(state, "wait", None, state["headline"])
+
+    async def _buys(self, c: LeverageBot, state: dict, candle: int, ready: dict[str, Reading], found: dict, news: list) -> dict[str, tuple[str, str]]:
+        """Qué hace con cada activo que no tiene, de más fuerte a menos."""
+        top, said = found.get(self._eye.leader), {}
+        async with self._sessions() as db:
+            risk = await db.get(RiskSettings, c.user_id)
+        for symbol in sorted(ready, key=lambda s: (-ready[s].score, -ready[s].momentum)):
+            r = ready[symbol]
+            trades = await self._all(c)
+            held = {t.symbol for t in trades if t.status == "open"}
+            if symbol in held:
+                continue
+            if r.score < rules.ENTER:
+                why = f"cumple {_many(r.score)} y hacen falta {rules.ENTER}"
+            elif top is None or top.score < rules.LEADER_MIN:
+                why = f"cumple {_many(r.score)}, pero Bitcoin está cayendo y suele arrastrar a las demás"
+            elif not c.enabled:
+                why = "el bot está apagado"
+            elif risk and (risk.kill_switch or risk.mode == "analysis"):
+                why = "la parada de emergencia está activada" if risk.kill_switch else "la aplicación está en «Solo análisis»"
+            elif state.get("paused"):
+                why = "hoy ya ha llegado a tu tope de pérdida"
+            elif len(held) >= rules.MAX_POSITIONS:
+                why = f"ya tiene {rules.MAX_POSITIONS} operaciones abiertas, su máximo"
+            elif any(t.key == self._key(c, symbol, candle) for t in trades):
+                why = "hoy ya la compró y la vendió"
+            else:
+                try:
+                    why, text = await self._buy(c, trades, symbol, r, candle)
+                except DartanError as exc:
+                    why, text = exc.message[:1].lower() + exc.message[1:], ""
+                if text:
+                    said[symbol] = ("buy", text)
+                    news.append(("buy", symbol, text))
+                    continue
+            said[symbol] = ("wait", f"No compra: {why}.")
+        return said
+
+    @staticmethod
+    def _key(c: LeverageBot, symbol: str, candle: int) -> str:
+        return f"{symbol.replace('/', '-')}-{c.run}-{candle}"
+
+    async def _buy(self, c: LeverageBot, trades: list[LeverageTrade], symbol: str, r: Reading, candle: int) -> tuple[str, str]:
+        """(motivo, "") si no compra; ("", explicación) si compra."""
+        m = self._money(c, trades)
+        if not m["fresh"]:
+            return "falta un precio reciente de lo que ya tiene", ""
+        far = rules.stop_distance(r.move)
+        value, reason = rules.order_value(m["equity"], m["budget"], m["margin"], far, FEE_PCT)
+        if reason:
+            return reason, ""
+        book = await self._market.order_book(symbol)
+        ask = float(book.asks[0][0])
+        usual = r.move / math.sqrt(rules.HORIZON)
+        if abs(ask / r.close - 1) > usual:
+            return f"desde el cierre de ayer el precio ya se ha movido más de lo que espera en un día ({_pct(usual * 100)})", ""
+        fill = simulate_fill(book, "buy", _dec(value * c.leverage / ask), FEE_PCT, SLIPPAGE_BPS)
+        price, qty = float(fill.price), _dec(value * c.leverage / ask)
+        moved, stop = price * float(qty), price * (1 - far)
+        loss = moved * far + float(fill.fee) + moved * (1 - far) * FEE_PCT / 100
+        text = (
+            f"Compra {_n(moved)} {self._currency} de {symbol} poniendo {_n(moved / c.leverage)} (x{c.leverage}), porque cumple {_many(r.score)} de subida. "
+            f"La IA calcula que en una semana puede moverse un {_pct(r.move * 100)} hacia cualquier lado, así que venderá si baja a "
+            f"{price_text(stop)}, un {_pct(far * 100)} menos. En ese caso perdería unos {_n(loss)} {self._currency}."
+        )
+        async with self._sessions() as db:
+            db.add(
+                LeverageTrade(
+                    user_id=c.user_id, run=c.run, key=self._key(c, symbol, candle), symbol=symbol, provider=book.provider, leverage=c.leverage, qty=qty,
+                    entry_price=fill.price, stop_loss=_dec(stop), fees=fill.fee, funding=D(0), funded_at=int(self._market._clock()), why=text,
+                    opened_at=datetime.fromtimestamp(self._market._clock(), UTC),
+                )
+            )  # fmt: skip
+            await db.commit()
+        if not self._market.cached_quote(symbol, book.provider):
+            await self._market.refresh_quotes([symbol])
+        return "", text

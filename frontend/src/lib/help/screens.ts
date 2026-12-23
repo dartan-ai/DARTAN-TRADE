@@ -167,16 +167,16 @@ export const SCREENS: Record<string, ScreenHelp> = {
   },
   "/bot": {
     name: "Bot automático",
-    what: "Un programa que compra y vende solo, siempre con dinero ficticio, siguiendo unas reglas fijas. Revisa el mercado una vez al día.",
+    what: "Dos programas que compran y venden solos, siempre con dinero ficticio. Los dos siguen las mismas reglas; el apalancado mueve más dinero del que pone.",
     steps: [
-      "Escribe el «Dinero para el bot» y el «Tope de pérdida diaria (%)», y pulsa «Guardar».",
-      "Actívalo con el interruptor «Encender el bot».",
-      "Lee qué está mirando y por qué entra o no entra. Que pasen días sin comprar es normal.",
-      "Mira en «Historial» si gana o pierde después de comisiones.",
+      "Arriba eliges qué bot quieres ver y comparas cuánto dinero tiene cada uno.",
+      "Enciéndelo con el interruptor. En «Ajustes» decides su dinero y su tope de pérdida diaria.",
+      "En «Qué ve ahora mismo» tienes cada criptomoneda, revisada cada minuto, y cuántas condiciones le faltan. Que pasen días sin comprar es normal.",
+      "En el apalancado, elige el nivel en «Cuánto apalancamiento». Debajo tienes lo que habría pasado con cada uno.",
       "Para pararlo del todo, pulsa «Vender todo y apagar». Solo aparece si tiene algo comprado.",
     ],
-    careful: "No está demostrado que el bot gane dinero. El tope frena las compras hasta el día siguiente, pero no vende lo que ya tiene, así que ese día puede perder algo más. El PC tiene que estar encendido para que trabaje.",
-    terms: ["estrategia", "stop", "riesgo", "comision", "azar"],
+    careful: "No está demostrado que ninguno de los dos gane dinero, y el apalancado puede perderlo todo. El tope diario frena las compras, pero no vende lo que ya tienen. El PC tiene que estar encendido para que trabajen.",
+    terms: ["estrategia", "apalancamiento", "liquidacion", "financiacion", "stop", "comision", "azar"],
   },
   "/strategies": {
     name: "Estrategias",

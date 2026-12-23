@@ -7,6 +7,8 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.alerts.service import AlertService, TelegramNotifier
 from app.backtest.service import BacktestService
+from app.bot.eye import Eye
+from app.bot.leverage import LeverageService
 from app.bot.service import BotService
 from app.core.backup import BackupService
 from app.core.config import Settings
@@ -54,15 +56,19 @@ class Container:
         self.alerts = AlertService(self.sessions, self.bus, self.telegram)
         self.paper = PaperService(self.sessions, self.market, self.analysis, self.alerts, self.bus, settings)
         self.strategies = StrategyRunner(self.sessions, self.market, self.analysis, self.paper)
-        self.bot = BotService(self.sessions, self.market, self.paper, self.alerts, settings.quote_currency.upper())
+        quote = settings.quote_currency.upper()
+        self.eye = Eye(self.market, quote)
+        self.bot = BotService(self.sessions, self.market, self.paper, self.alerts, self.eye, quote)
+        self.leverage = LeverageService(self.sessions, self.market, self.alerts, self.eye, quote)
         history = HistoryService(self.market, self.sessions)
         self.backtests = BacktestService(self.sessions, history)
         self.intelligence = IntelligenceService(self.sessions, history)
         self.news = NewsService(self.sessions, self.alerts, self.bus, settings.quote_currency, self._news_off())
         self.moves = MoveService(self.sessions, self.market, self.alerts, settings.quote_currency.upper(), lambda: self.live.watched())
         self.live = LiveService(
-            self.sessions, self.market, self.analysis, self.paper, self.alerts, self.bus, settings, self.strategies, self.bot, self.moves
-        )
+            self.sessions, self.market, self.analysis, self.paper, self.alerts, self.bus, settings, self.strategies, self.bot,
+            self.leverage, self.eye, self.moves,
+        )  # fmt: skip
 
     def _news_off(self) -> str | None:
         if self.market.simulated:
