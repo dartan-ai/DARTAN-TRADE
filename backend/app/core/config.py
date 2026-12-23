@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     ticker_poll_seconds: float = 5.0
     quote_max_age_seconds: float = 30.0
     coingecko_enabled: bool = True
+    news_enabled: bool = True
 
     allowed_origins: str = "http://localhost:55055,http://127.0.0.1:55055"
     cookie_secure: bool = False

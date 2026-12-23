@@ -33,6 +33,17 @@ jobs:
       - name: Migraciones al día
         env: { DARTAN_DATABASE_URL: "sqlite+aiosqlite:///./ci.db" }
         run: alembic upgrade head && alembic check
+  # La instalación sin Docker se usa en Windows, con SQLite y caché en memoria.
+  backend-windows:
+    runs-on: windows-latest
+    defaults: { run: { working-directory: backend } }
+    env: { PYTHONUTF8: "1" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13", cache: pip }
+      - run: pip install -r requirements.lock && pip install pytest pytest-asyncio
+      - run: pytest -q --ignore=tests/test_indicators.py
   frontend:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: frontend } }

@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
-  Account, AlertEvent, AlertKind, AlertRule, Analysis, BacktestDetail, BacktestRow, CandleData, Overview, Quote, Risk, Side, Signal, Status, StrategyInfo, Timeframe, Trades, WatchRow,
+  Account, AlertEvent, AlertKind, AlertRule, Analysis, BacktestDetail, InsightDetail, InsightRow, NewsRow, NewsSummary, BacktestRow, CandleData, Overview, Quote, Risk, Side, Signal, Status, StrategyInfo, Timeframe, Trades, WatchRow,
 } from "./types";
 
 export class ApiError extends Error {
@@ -125,6 +125,32 @@ export const useBacktest = (id: number | null) =>
     queryFn: () => api<BacktestDetail>(`/backtests/${id}`),
     refetchInterval: (q) => (q.state.data?.status === "running" ? 1 * s : false),
   });
+
+export const useInsights = () =>
+  useQuery({
+    queryKey: ["insights"],
+    queryFn: () => api<InsightRow[]>("/intelligence"),
+    refetchInterval: (q) => (q.state.data?.some((r) => r.status === "running") ? 2 * s : false),
+  });
+export const useInsight = (id: number | null) =>
+  useQuery({
+    queryKey: ["insight", id],
+    enabled: id !== null,
+    queryFn: () => api<InsightDetail>(`/intelligence/${id}`),
+    refetchInterval: (q) => (q.state.data?.status === "running" ? 1 * s : false),
+  });
+export interface NewsFilter {
+  hours: number;
+  topic?: string;
+  asset?: string;
+  sentiment?: string;
+  events?: string;
+  limit?: number;
+}
+export const useNews = (f: NewsFilter) =>
+  useQuery({ queryKey: ["news", f], queryFn: () => api<NewsRow[]>(`/news${query({ ...f })}`), refetchInterval: 60 * s, placeholderData: (p) => p });
+export const useNewsSummary = () =>
+  useQuery({ queryKey: ["news-summary"], queryFn: () => api<NewsSummary>("/news/summary"), refetchInterval: (q) => (q.state.data?.sources.some((x) => x.ok === null) ? 5 * s : 60 * s) });
 
 /** Mutación que refresca las vistas afectadas al terminar bien. */
 export function useAction<V, R = unknown>(fn: (v: V) => Promise<R>, refresh: string[], onSuccess?: (r: R, v: V) => void) {

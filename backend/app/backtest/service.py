@@ -58,7 +58,7 @@ def trial_keys(request: dict) -> set[str]:
     }
 
 
-def _tables(rows: list) -> tuple[Table, Bars]:
+def tables(rows: list) -> tuple[Table, Bars]:
     df = frame(rows)
     return Table(df), Bars(
         df["time"].to_numpy(), *(df[c].to_numpy(dtype=float) for c in ("open", "high", "low", "close")),
@@ -69,7 +69,7 @@ def _tables(rows: list) -> tuple[Table, Bars]:
 def compute(request: dict, history: History, higher: dict[str, list], trials: int, job: Job) -> dict:
     """Parte de cálculo, en un hilo aparte. Los pasos se cuentan para poder informar del avance."""
     tf = TF_SECONDS[request["timeframe"]]
-    table, bars = _tables(history.rows)
+    table, bars = tables(history.rows)
     first = int(np.searchsorted(bars.time, request["start"]))
     if len(bars) - first < MIN_BARS:
         raise DartanError(
@@ -96,7 +96,7 @@ def compute(request: dict, history: History, higher: dict[str, list], trials: in
 
         job.phase = f"Probando {strategy.name}"
         report(0)
-        signals = _signals(key, table, history.rows, request, higher, first, report)
+        signals = signal_source(key, table, history.rows, request, higher, first, report)
         setup = Setup(bars, first, signals, params, variants, costs, limits, request["capital"], tf, exposure, tick)
         results[key] = {"name": strategy.name, "requested": params, **evaluate(setup, request["method"], trials)}
     price = bars.close[-1] / bars.open[first] - 1
@@ -110,7 +110,7 @@ def compute(request: dict, history: History, higher: dict[str, list], trials: in
     }  # fmt: skip
 
 
-def _signals(
+def signal_source(
     key: str,
     table: Table,
     rows: list,

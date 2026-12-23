@@ -8,7 +8,7 @@ import { ChartPanel } from "@/components/chart-panel";
 import { Watchlist } from "@/components/market";
 import { EvidenceScale } from "@/components/reading";
 import { cx, Empty, Notice, Panel, Result, SideTag, Stat, TrendTag } from "@/components/ui";
-import { useAccount, useAnalysis, useEvents, useOverview, useSignals, useTrades } from "@/lib/api";
+import { useAccount, useAnalysis, useEvents, useNews, useOverview, useSignals, useTrades } from "@/lib/api";
 import { ago, BASIS, base, compact, dateTime, money, pct, providerName, tone } from "@/lib/format";
 import { usePref } from "@/lib/prefs";
 import { useSelection } from "@/lib/selection";
@@ -111,13 +111,14 @@ function Reading({ symbol, timeframe }: { symbol: string; timeframe: Parameters<
   );
 }
 
-const TABS = { signals: "Señales", trades: "Operaciones", alerts: "Alertas" } as const;
+const TABS = { signals: "Señales", trades: "Operaciones", alerts: "Alertas", news: "Noticias" } as const;
 
 function ActivityPanel() {
   const [tab, setTab] = useState<keyof typeof TABS>("signals");
   const signals = useSignals({ limit: 8 });
   const trades = useTrades();
   const events = useEvents();
+  const news = useNews({ hours: 24, events: "true", limit: 8 });
   const item = "flex items-baseline justify-between gap-3 border-b border-line/60 px-4 py-2 text-sm last:border-b-0";
   return (
     <Panel
@@ -161,6 +162,15 @@ function ActivityPanel() {
               <span className="min-w-0">{e.message}</span>
               <span className="shrink-0 text-xs text-faint">{ago(e.created_at)}</span>
             </li>))}</ul> : <Empty>Todavía no ha saltado ninguna alerta.</Empty>}
+        </Result>
+      )}
+      {tab === "news" && (
+        <Result of={news}>
+          {(d) => d.length ? <ul>{d.map((n) => (
+            <li key={n.id} className={item}>
+              <a href={n.url} target="_blank" rel="noopener noreferrer" className="min-w-0 hover:text-info">{n.title} <span className="text-xs text-faint">{n.source}</span></a>
+              <span className="shrink-0 text-xs text-faint">{ago(n.published_at)}</span>
+            </li>))}</ul> : <Empty action={<Link href="/news" className="text-info hover:underline">Ver todas las noticias</Link>}>Ninguna noticia de las últimas 24 horas apunta a un suceso que suela mover el mercado.</Empty>}
         </Result>
       )}
     </Panel>

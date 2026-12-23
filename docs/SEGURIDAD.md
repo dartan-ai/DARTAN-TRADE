@@ -10,6 +10,7 @@
 - **Entradas validadas** con Pydantic y consultas parametrizadas con SQLAlchemy.
 - **Secretos solo en variables de entorno.** El token de Telegram no llega al navegador ni a los registros.
 - **Auditoría** de órdenes, rechazos, cierres y cambios de límites.
+- **Noticias como datos no fiables:** solo canales HTTPS, tamaño limitado, XML sin entidades externas, texto sin HTML y enlaces web sin credenciales.
 - **Contenedores** sin privilegios de administrador. Solo se publica el puerto de la web, y solo en `127.0.0.1`.
 - **Producción** no arranca con cookies inseguras, sin código de instalación o con datos simulados.
 

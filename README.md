@@ -4,17 +4,19 @@ Plataforma de análisis de mercado, señales explicables y simulación de operac
 
 > Herramienta de análisis y simulación. No es asesoramiento financiero, no promete rentabilidad y esta versión **no puede enviar órdenes reales**: no contiene ese código ni pide claves API.
 
-## Qué funciona en esta versión (fase 2)
+## Qué funciona en esta versión (fase 3)
 
 | Sección | Estado |
 |---|---|
 | Dashboard, Markets, Charts, Technical Analysis, Trading Signals | Funciona |
 | Paper Trading, Portfolio, Risk Management, Alerts, Trade History, Settings | Funciona |
 | Strategies, Backtesting | Funciona |
-| AI Intelligence, News & Sentiment | Pendiente, fase 3 |
+| AI Intelligence, News & Sentiment | Funciona |
 | Live Trading | Pendiente, fase 4. Deshabilitado |
 
 Los datos vienen de **Kraken**, con los datos públicos de **Binance** como respaldo. Ninguno necesita cuenta. El histórico largo del backtesting sale de Binance (BTC/USDT, por ejemplo), porque Kraken solo publica las últimas 720 velas. La capitalización y la dominancia vienen de CoinGecko.
+
+Las noticias se leen de los canales RSS públicos de CoinDesk, Cointelegraph, Decrypt, la Reserva Federal, el Banco Central Europeo y la SEC. Para no consultarlos, pon `DARTAN_NEWS_ENABLED=false` en `.env`. Si vas a comercializar la aplicación, revisa antes las condiciones de uso de cada medio.
 
 ## Instalación con Docker (recomendada)
 
@@ -94,7 +96,9 @@ Para ejecutar las del backend sobre PostgreSQL y Redis, define `DARTAN_TEST_DATA
 - Los stops se vigilan cada 2 segundos y solo con el servidor encendido. Las órdenes son de mercado; no hay órdenes límite.
 - La API tiene que ejecutarse en un solo proceso, porque las tareas de vigilancia viven dentro de ella.
 - Ni las señales ni las estrategias han demostrado ventaja después de costes: los resultados están en [docs/FASE-2.md](docs/FASE-2.md). La confluencia mide coincidencia de evidencias, no probabilidad de acierto.
+- **AI Intelligence no predice si el precio subirá o bajará:** en los siete casos medidos ningún modelo superó a la referencia. Sí mejora la estimación de cuánto puede moverse. Las cifras están en [docs/FASE-3.md](docs/FASE-3.md).
+- El sentimiento solo entiende titulares en inglés y acierta alrededor del 68 %. No interviene en las señales ni en las estrategias.
 - Una estrategia activada solo opera con el servidor encendido. Si una señal llega tarde, se descarta.
 - La comisión por defecto (0,80 %) es la tarifa taker del nivel más bajo de Kraken Pro en diciembre de 2026. Compruébala en [su página de tarifas](https://www.kraken.com/pro/fees).
 
-Más detalle en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md), [docs/FASE-1.md](docs/FASE-1.md), [docs/FASE-2.md](docs/FASE-2.md) y [docs/SEGURIDAD.md](docs/SEGURIDAD.md).
+Más detalle en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md), [docs/FASE-1.md](docs/FASE-1.md), [docs/FASE-2.md](docs/FASE-2.md), [docs/FASE-3.md](docs/FASE-3.md) y [docs/SEGURIDAD.md](docs/SEGURIDAD.md).

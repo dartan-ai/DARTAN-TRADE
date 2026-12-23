@@ -7,7 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app import __version__
-from app.api import alerts, auth, backtests, market, paper, risk, strategies, system
+from app.api import alerts, auth, backtests, intelligence, market, news, paper, risk, strategies, system
 from app.container import Container
 from app.core.config import Settings, get_settings
 from app.core.errors import DartanError
@@ -30,6 +30,7 @@ def create_app(settings: Settings | None = None, providers: list[MarketDataProvi
         app.state.container = ctx
         if settings.enable_background_tasks:
             ctx.live.start()
+            ctx.news.start()
         log.info(
             "started", providers=[p.name for p in ctx.providers], database=ctx.engine.dialect.name, store=ctx.store.kind
         )
@@ -88,6 +89,6 @@ def create_app(settings: Settings | None = None, providers: list[MarketDataProvi
         log.error("unhandled", path=request.url.path, error=type(exc).__name__, exc_info=exc)
         return JSONResponse({"code": "internal", "message": "Error interno. Consulta los registros del servidor."}, 500)
 
-    for r in (system.router, auth.router, market.router, paper.router, risk.router, alerts.router, strategies.router, backtests.router):
+    for r in (system.router, auth.router, market.router, paper.router, risk.router, alerts.router, strategies.router, backtests.router, intelligence.router, news.router):
         app.include_router(r, prefix="/api")
     return app

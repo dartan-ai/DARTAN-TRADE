@@ -502,3 +502,142 @@ export interface BacktestDetail extends BacktestRow {
     };
   };
 }
+
+export type Sentiment = "positive" | "neutral" | "negative";
+
+export interface NewsRow {
+  id: number;
+  title: string;
+  url: string;
+  summary: string;
+  source: string;
+  official: boolean;
+  published_at: string;
+  old: boolean;
+  topic: string;
+  assets: string[];
+  event: string | null;
+  sentiment: Sentiment | null;
+  score: number | null;
+  words: { text: string; weight: number }[];
+  repeated: boolean;
+}
+
+export interface Mood {
+  stories: number;
+  positive: number;
+  neutral: number;
+  negative: number;
+  balance: number | null;
+}
+
+export interface NewsSummary {
+  disabled: string | null;
+  mood: { overall: Mood; assets: (Mood & { asset: string })[]; stored: number; min_stories: number; hours: number };
+  sources: { key: string; name: string; official: boolean; ok: boolean | null; error: string | null; last_success: number | null; items: number; dropped: number }[];
+  topics: Record<string, string>;
+  model: {
+    labels_by: string;
+    train_headlines: number;
+    test: { headlines: number; accuracy: number; baseline_accuracy: number; opposite: number };
+    test_from: string;
+    test_until: string;
+  };
+}
+
+export interface InsightRow {
+  id: number;
+  symbol: string;
+  timeframe: Timeframe;
+  status: "running" | "done" | "failed" | "cancelled";
+  error: string | null;
+  created_at: string;
+  finished_at: string | null;
+  progress: number | null;
+  phase: string | null;
+}
+
+export type Compared = "better" | "worse" | "inconclusive" | "insufficient";
+type Maybe<T> = ({ available: true } & T) | { available: false; reason: string };
+
+export interface Regime {
+  id: number;
+  name: string;
+  side: Trend;
+  volatility: number;
+}
+
+export interface InsightResult {
+  span: string;
+  horizon: number;
+  valid_until: number;
+  fee_pct: number;
+  limits: string[];
+  report: { key: string; title: string; text: string }[];
+  data: { provider: string; market: string; simulated: boolean; candles: number; from: number; to: number; missing: number };
+  volatility: Maybe<{
+    publish: boolean;
+    reference: string;
+    error_model: number;
+    error_reference: number;
+    relative: number;
+    expected_pct: number;
+    current_pct: number;
+    percentile: number;
+    range: { price: number; low: number; high: number; coverage: number; measured: number };
+  }>;
+  direction: Maybe<{
+    models: { key: string; name: string; log_loss: number; auc: number | null; accuracy: number; level: Compared; relative: number }[];
+    best: string;
+    publish: boolean;
+    tested: number;
+    reference: { log_loss: number; accuracy: number; up_share: number };
+    missing: string[];
+    calibration: { from: number; to: number; predicted: number; observed: number; count: number }[];
+    importance: { name: string; loss: number }[];
+    prediction: { probability_up: number } | null;
+  }>;
+  regimes: Maybe<{
+    current: Regime & { probability: number; age: number };
+    groups: (Regime & { share: number; duration: number | null; move: number | null })[];
+    usual_move: number;
+    timeline: [number, number, number][];
+  }>;
+  anomalies: Maybe<{
+    now: boolean;
+    latest: { time: number; change_pct: number; causes: { name: string; z: number }[] }[];
+    measured_rate: number;
+    move_after: number | null;
+    usual_move: number;
+  }>;
+  signals: Maybe<{
+    tested: number;
+    level: Compared;
+    auc: number | null;
+    publish: boolean;
+    live: string[];
+    scores: { strategy: string; probability: number }[];
+    by_strategy: { name: string; trades: number; win_rate: number; mean_r: number }[];
+  }>;
+  patterns: {
+    rows: { key: string; name: string; bias: Bias; count: number; mean: number | null; low: number | null; high: number | null; level: "higher" | "lower" | "none" | "insufficient"; up_share: number | null; ago: number | null }[];
+    usual: number;
+    usual_up: number;
+  };
+  statistics: {
+    annual_volatility: number;
+    skew: number;
+    excess_kurtosis: number;
+    autocorrelation: number;
+    volatility_memory: number;
+    max_drawdown: number;
+    var_95: number;
+    shortfall_95: number;
+    best: number;
+    worst: number;
+  };
+}
+
+export interface InsightDetail extends InsightRow {
+  result: InsightResult | null;
+}

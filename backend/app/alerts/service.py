@@ -43,6 +43,7 @@ KINDS = {
     "stop_loss": Kind("Stop-loss ejecutado", "system"),
     "take_profit": Kind("Take-profit ejecutado", "system"),
     "loss_limit": Kind("Límite de pérdidas alcanzado", "system"),
+    "news": Kind("Noticia que puede mover el mercado", "system"),
     "disconnect": Kind("Desconexión de datos", "system"),
 }
 DEFAULT_RULES = ("signal", "stop_loss", "take_profit", "loss_limit", "disconnect")

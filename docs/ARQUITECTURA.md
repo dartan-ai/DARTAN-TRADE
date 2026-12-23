@@ -8,6 +8,7 @@ flowchart LR
     K[Kraken REST y WebSocket]
     B[Binance datos públicos]
     G[CoinGecko]
+    N[RSS: medios, bancos centrales, SEC]
   end
   subgraph API[API FastAPI, un proceso]
     P[providers] --> M[market: conmutación, validación, caché]
@@ -18,10 +19,13 @@ flowchart LR
     L --> AL[alerts]
     R[risk] --> PT[paper]
     M --> PT
+    NW[news: lectura, historias, sentimiento] --> AL
+    M --> ML[ml: modelos y validación]
   end
   K --> P
   B --> P
   G --> M
+  N --> NW
   AL --> T[Telegram]
   API <--> DB[(PostgreSQL)]
   API <--> RD[(Redis)]
@@ -42,7 +46,9 @@ backend/
     analysis/    Indicadores, soportes y resistencias, clasificación de tendencia
     core/        Configuración, registros, errores, eventos, caché, contraseñas
     db/          Modelos, tipos exactos de dinero y fecha, auditoría
+    ml/          Regímenes, volatilidad, dirección, anomalías, patrones e informe
     market/      Conmutación entre proveedores, control de calidad, datos globales
+    news/        Lectura de RSS, clasificación, historias y sentimiento
     paper/       Cuenta simulada, modelo de ejecución, estadísticas
     providers/   Contrato de proveedor, adaptador CCXT, mercado simulado
     risk/        Límites, tamaño de posición y comprobación de órdenes
@@ -53,6 +59,7 @@ backend/
     main.py      Aplicación FastAPI
   migrations/    Migraciones de Alembic
   tests/
+  tools/         Entrenamiento del modelo de sentimiento
 frontend/src/
   app/           Pantallas (una carpeta por sección del menú)
   components/    Gráfico, listas, lectura de señales, cuenta, estructura
@@ -69,11 +76,11 @@ docker-compose.yml
 | Gráficos | TradingView Lightweight Charts 5 | Velas y paneles de indicadores con licencia Apache 2.0 |
 | API | Python 3.12+, FastAPI, Pydantic | Mismo lenguaje que el análisis |
 | Análisis | pandas, NumPy | Indicadores propios, contrastados con TA-Lib en las pruebas |
+| Modelos | SciPy, scikit-learn, XGBoost | Se entrenan en el propio equipo, en segundo plano |
 | Mercado | CCXT | Una sola interfaz para Kraken, Binance y los que se añadan |
 | Datos | PostgreSQL 16, SQLAlchemy 2, Alembic | SQLite solo para desarrollo |
 | Caché y límites | Redis 7 | Memoria si no está configurado |
 
-SciPy, scikit-learn y XGBoost se añadirán en la fase 3, cuando haya código que los use.
 
 ## Modelo de datos
 
@@ -87,6 +94,8 @@ SciPy, scikit-learn y XGBoost se añadirán en la fase 3, cuando haya código qu
 | `paper_accounts`, `paper_positions`, `equity_points` | Cuenta simulada, operaciones y curva de capital |
 | `strategy_configs` | Parámetros, activos y estado de cada estrategia |
 | `backtests` | Petición, resumen y resultado de cada prueba |
+| `analyses` | Petición, estado y resultado de cada análisis de AI Intelligence |
+| `news` | Titulares con fuente, fecha de publicación, enlace, tema y sentimiento. Se borran a los 90 días |
 | `alert_rules`, `alert_events` | Reglas y avisos |
 | `audit_log` | Registro de solo inserción de órdenes, rechazos y cambios |
 
@@ -110,6 +119,14 @@ El dinero usa `NUMERIC(28,10)`, nunca coma flotante. Las fechas son UTC en el se
 
 **Histórico de Binance, operativa en Kraken.** Son mercados distintos (USDT y USD). La diferencia es pequeña en precio, pero el volumen no es el mismo y los filtros de volumen pueden actuar en velas distintas.
 
+**Un modelo solo habla si mejora la referencia.** Cada modelo aprende de velas anteriores a las que se usan para medirlo, y entre ambas se descartan las que aún no tenían resultado. Se publica una predicción solo si supera a una regla sencilla con un margen del 99 %, ajustado por el número de modelos comparados. Si no, la pantalla lo dice.
+
+**La IA no opera.** Ni los modelos ni el sentimiento cambian las señales, las estrategias o el tamaño de una posición.
+
+**Noticias con su fecha.** Se usa la fecha de publicación, nunca la de modificación. Pasadas 24 horas, el titular se marca como antiguo, y solo se avisa de los publicados hace menos de dos horas. La misma historia en varios medios cuenta una vez.
+
+**Sentimiento con un modelo propio.** Es una regresión logística guardada como texto en `news/sentiment_model.json`. No envía los titulares a ningún servicio y puede explicar qué palabras han pesado. Los comunicados oficiales no se valoran.
+
 **El riesgo incluye los costes.** El tamaño de la posición descuenta comisiones de entrada y salida y deslizamiento. Si falta la correlación entre dos activos, se supone que existe.
 
 **Un precio antiguo no decide nada.** Sin precio reciente no se ejecutan stops ni se admiten órdenes; se avisa de la desconexión.
@@ -122,12 +139,14 @@ El dinero usa `NUMERIC(28,10)`, nunca coma flotante. Las fechas son UTC en el se
 - **Paper Trading:** calcula cantidad, costes y límites antes de confirmar.
 - **Strategies:** parámetros, activos, últimas pruebas y activación en Paper Trading.
 - **Backtesting:** comparación, curva de capital, distribución, tramos de walk-forward, operaciones y exportación.
-- **Secciones pendientes:** dicen qué incluirán y en qué fase. No tienen botones simulados.
+- **AI Intelligence:** rango previsto, dirección, régimen, anomalías, patrones, calidad de las señales e informe descargable.
+- **News & Sentiment:** titulares con filtros, resumen de sentimiento, estado de cada fuente y método.
+- **Live Trading, pendiente:** dice qué incluirá y en qué fase. No tiene botones simulados.
 
 ## Plan por fases
 
 1. **MVP (hecha).** Datos reales, gráfico, indicadores, tendencias, señales, alertas, riesgo y paper trading.
-2. **Estrategias y backtesting (esta versión).** Las seis estrategias, histórico largo, métricas completas, pruebas fuera de muestra y walk-forward. Resultado: ninguna ha demostrado ventaja después de costes.
-3. **Inteligencia.** Regímenes, anomalías y modelos con validación temporal; noticias y sentimiento.
+2. **Estrategias y backtesting (hecha).** Las seis estrategias, histórico largo, métricas completas, pruebas fuera de muestra y walk-forward. Resultado: ninguna ha demostrado ventaja después de costes.
+3. **Inteligencia (esta versión).** Regímenes, anomalías y modelos con validación temporal; noticias y sentimiento. Resultado: se puede estimar cuánto se moverá el precio, no hacia dónde.
 4. **Ejecución real en Kraken.** Claves cifradas sin permiso de retirada, conciliación, segundo factor y periodo previo obligatorio en simulación. Antes hace falta una revisión legal y de seguridad.
 5. **Producto.** Varios usuarios, tareas separadas de la API, observabilidad, acciones y forex.

@@ -188,6 +188,41 @@ class Backtest(Base):
     finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
 
 
+class Analysis(Base):
+    """Informe de AI Intelligence sobre un activo y una temporalidad."""
+
+    __tablename__ = "analyses"
+    __table_args__ = (Index("ix_analyses_user_id_symbol_timeframe", "user_id", "symbol", "timeframe"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    symbol: Mapped[str] = mapped_column(String(30))
+    timeframe: Mapped[str] = mapped_column(String(4))
+    status: Mapped[str] = mapped_column(String(12), default="running")
+    error: Mapped[str | None] = mapped_column(String(500))
+    result: Mapped[dict | None] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+
+class NewsItem(Base):
+    __tablename__ = "news"
+    __table_args__ = (Index("ix_news_published_at", "published_at"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    source: Mapped[str] = mapped_column(String(20))
+    title: Mapped[str] = mapped_column(String(300))
+    url: Mapped[str] = mapped_column(String(700), unique=True)
+    summary: Mapped[str] = mapped_column(String(300), default="")
+    published_at: Mapped[datetime] = mapped_column(UTCDateTime)  # la que declara la fuente
+    fetched_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    topic: Mapped[str] = mapped_column(String(20))
+    assets: Mapped[list] = mapped_column(JSON, default=list)
+    event: Mapped[str | None] = mapped_column(String(20))
+    sentiment: Mapped[str | None] = mapped_column(String(10))  # nulo = comunicado oficial, no se valora
+    score: Mapped[float | None] = mapped_column(Float)
+    words: Mapped[list] = mapped_column(JSON, default=list)
+    story_id: Mapped[int | None] = mapped_column(ForeignKey("news.id", ondelete="SET NULL"))  # primera versión
+
+
 class EquityPoint(Base):
     __tablename__ = "equity_points"
     __table_args__ = (Index("ix_equity_points_user_id_generation_at", "user_id", "generation", "at"),)

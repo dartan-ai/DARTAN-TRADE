@@ -11,6 +11,8 @@ from app.db.session import create_engine, create_sessionmaker
 from app.market.global_stats import GlobalStats
 from app.market.history import HistoryService
 from app.market.service import MarketService
+from app.ml.service import IntelligenceService
+from app.news.service import NewsService
 from app.paper.service import PaperService
 from app.providers.base import MarketDataProvider
 from app.providers.registry import build_providers
@@ -35,14 +37,24 @@ class Container:
         self.alerts = AlertService(self.sessions, self.bus, self.telegram)
         self.paper = PaperService(self.sessions, self.market, self.analysis, self.alerts, self.bus, settings)
         self.strategies = StrategyRunner(self.sessions, self.market, self.analysis, self.paper)
-        self.backtests = BacktestService(self.sessions, HistoryService(self.market, self.sessions))
+        history = HistoryService(self.market, self.sessions)
+        self.backtests = BacktestService(self.sessions, history)
+        self.intelligence = IntelligenceService(self.sessions, history)
+        self.news = NewsService(self.sessions, self.alerts, self.bus, settings.quote_currency, self._news_off())
         self.live = LiveService(
             self.sessions, self.market, self.analysis, self.paper, self.alerts, self.bus, settings, self.strategies
         )
 
+    def _news_off(self) -> str | None:
+        if self.market.simulated:
+            return "Las noticias son reales y no se mezclan con el mercado simulado."
+        return None if self.settings.news_enabled else "Las noticias están desactivadas en la configuración."
+
     async def close(self) -> None:
         await self.live.stop()
+        await self.news.stop()
         await self.backtests.close()
+        await self.intelligence.close()
         await self.analysis.close()
         await self.alerts.drain()
         for p in self.providers:
