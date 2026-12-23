@@ -1,3 +1,4 @@
+import asyncio
 import itertools
 import time
 
@@ -6,7 +7,7 @@ import pytest
 from conftest import FakeProvider, make_rows
 
 from app.core.errors import MarketDataUnavailable
-from app.market.service import MarketService
+from app.market.service import BACKGROUND, MarketService
 from app.market.validation import clean_candles
 from app.providers.base import Quote
 from app.providers.ccxt_provider import SPECS, CcxtProvider
@@ -61,6 +62,47 @@ async def test_candles_are_cached(provider):
     assert provider.calls == calls
 
 
+async def test_closed_candles_are_not_requested_again_until_the_next_close(provider):
+    now = [time.time() // 3600 * 3600 + 60]
+    m = MarketService([provider], clock=lambda: now[0])
+    provider.candles[("BTC/USD", "1h")] = make_rows([10.0] * 100, end=now[0])
+    await m.candles("BTC/USD", "1h", closed_only=True)
+    calls = provider.calls
+    now[0] += 3000
+    await m.candles("BTC/USD", "1h", closed_only=True)
+    assert provider.calls == calls and m.cached_candles("BTC/USD", "1h")
+    now[0] += 3600
+    assert m.cached_candles("BTC/USD", "1h") is None
+    await m.candles("BTC/USD", "1h", closed_only=True)
+    assert provider.calls > calls
+
+
+async def test_background_requests_go_one_at_a_time_and_do_not_block_the_user():
+    active, peak = 0, 0
+
+    class Slow(FakeProvider):
+        async def fetch_candles(self, *a):
+            nonlocal active, peak
+            active += 1
+            peak = max(peak, active)
+            await asyncio.sleep(0.02)
+            active -= 1
+            return await super().fetch_candles(*a)
+
+    m = MarketService([Slow()])
+
+    async def background():
+        BACKGROUND.set(True)
+        await asyncio.gather(*(m.candles("BTC/USD", tf) for tf in ("5m", "15m", "30m", "1h", "4h")))
+
+    task = asyncio.create_task(background())
+    await asyncio.sleep(0.005)
+    await m.candles("ETH/USD", "1h")
+    assert not task.done()
+    await task
+    assert peak == 2
+
+
 async def test_symbol_only_in_second_provider():
     a, b = FakeProvider("a", {"BTC/USD": 1.0}), FakeProvider("b", {"BNB/USD": 2.0})
     m = MarketService([a, b])
@@ -74,6 +116,18 @@ def test_24h_change_survives_a_rest_quote_with_another_basis():
     m.put_quotes([Quote("BTC/USD", "fake", "BTC/USD", 121, change_pct=-3, change_basis="utc_day")])
     q = m.quotes[("fake", "BTC/USD")]
     assert q.change_basis == "24h" and q.change_pct == pytest.approx(21)
+
+
+async def test_24h_change_is_derived_from_candles_without_a_stream(provider):
+    m = MarketService([provider])
+    provider.candles[("BTC/USD", "15m")] = make_rows([100.0] * 150 + [130.0] * 50, "15m")
+    await m.candles("BTC/USD", "15m")
+    q = Quote("BTC/USD", "fake", "BTC/USD", 125, change_pct=-3, change_basis="utc_day")
+    m.put_quotes([q])
+    assert q.change_basis == "24h" and q.change_pct == pytest.approx(25)
+    other = Quote("BTC/USD", "otro", "BTC/USDT", 125, change_pct=-3, change_basis="utc_day")
+    m.put_quotes([other])
+    assert other.change_basis == "utc_day"  # nunca con velas de otro proveedor
 
 
 class FakeExchange:

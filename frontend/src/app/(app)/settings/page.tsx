@@ -62,7 +62,7 @@ function PaperReset({ a }: { a: Account }) {
           <Field label="Comisión por operación (%)" hint="0,80 es la tarifa taker base de Kraken Pro en diciembre de 2026">{(id) => <input id={id} className="field" inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} />}</Field>
           <Field label="Deslizamiento (puntos básicos)" hint="Se suma al spread real del libro">{(id) => <input id={id} className="field" inputMode="decimal" value={slip} onChange={(e) => setSlip(e.target.value)} />}</Field>
         </div>
-        {a.positions.length > 0 && <Notice>Cierra las {a.positions.length} posiciones abiertas antes de reiniciar.</Notice>}
+        {a.positions.length > 0 && <Notice>{a.positions.length === 1 ? "Cierra la posición abierta" : `Cierra las ${a.positions.length} posiciones abiertas`} antes de reiniciar.</Notice>}
         <Button disabled={bad || a.positions.length > 0} onClick={() => setAsk(true)}>Reiniciar cuenta con estos valores</Button>
         <Confirm open={ask} title="Reiniciar la cuenta simulada" action="Reiniciar cuenta" busy={reset.isPending} error={reset.error?.message} onConfirm={() => reset.mutate(undefined)} onClose={() => setAsk(false)}>
           <p>El capital vuelve a {num(v.initial_capital, 0)} y las estadísticas empiezan de cero. Las operaciones anteriores dejan de verse en la aplicación, pero siguen en la base de datos.</p>

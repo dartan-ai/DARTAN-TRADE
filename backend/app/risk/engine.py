@@ -162,7 +162,7 @@ def check_order(state: State, limits: Limits, o: Order) -> list[Check]:
         "positions",
         "Posiciones abiertas",
         count < limits.max_open_positions,
-        f"{count} abiertas de {limits.max_open_positions}",
+        f"{count} de {limits.max_open_positions}",
     )
     dup = any(p.symbol == o.symbol for p in state.positions)
     add(

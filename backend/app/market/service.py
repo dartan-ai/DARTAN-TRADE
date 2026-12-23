@@ -3,6 +3,7 @@
 import asyncio
 import time
 from collections import defaultdict
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 
 from sqlalchemy import select
@@ -17,6 +18,10 @@ from app.market.validation import Quality, clean_candles
 from app.providers.base import MarketDataProvider, OrderBook, ProviderError, Quote, Row
 
 log = get_logger("market")
+
+# Kraken admite alrededor de una petición pública por segundo. Las tareas marcadas como de fondo
+# piden velas de una en una, así que nunca hay más de una por delante de lo que espera el usuario.
+BACKGROUND: ContextVar[bool] = ContextVar("background", default=False)
 
 
 @dataclass
@@ -61,6 +66,7 @@ class MarketService:
         self._clock = clock
         self._candles: dict[tuple[str, str, int], CandleSet] = {}
         self._locks: dict[tuple, asyncio.Lock] = defaultdict(asyncio.Lock)
+        self._background = asyncio.Semaphore(1)
         self._all: tuple[float, dict[str, Quote]] = (0.0, {})
 
     # ---- salud -------------------------------------------------------------
@@ -116,23 +122,38 @@ class MarketService:
             raise NotFound(f"Ningún proveedor activo ofrece {symbol}")
 
     # ---- velas -----------------------------------------------------------------
-    async def candles(self, symbol: str, timeframe: str, limit: int = 720) -> CandleSet:
+    def _reusable(self, cs: CandleSet | None, closed_only: bool) -> bool:
+        if cs is None:
+            return False
+        tf, now = TF_SECONDS[cs.timeframe], self._clock()
+        if closed_only and cs.quality.usable and now < cs.quality.last_closed + 2 * tf:
+            return True  # todavía no ha cerrado otra vela: pedirlas de nuevo daría lo mismo
+        return now - cs.fetched_at < min(20, tf / 6) and now // tf == cs.fetched_at // tf
+
+    async def candles(self, symbol: str, timeframe: str, limit: int = 720, closed_only: bool = False) -> CandleSet:
+        """Con `closed_only`, quien llama solo usará velas cerradas y la caché dura hasta el siguiente cierre."""
         if timeframe not in TF_SECONDS:
             raise DartanError(f"Temporalidad no admitida: {timeframe}")
-        tf, key, now = TF_SECONDS[timeframe], (symbol, timeframe, limit), self._clock()
-        cached = self._candles.get(key)
-        ttl = min(20, tf / 6)
-        if cached and now - cached.fetched_at < ttl and now // tf == cached.fetched_at // tf:
-            return cached
+        key = (symbol, timeframe, limit)
+        if self._reusable(self._candles.get(key), closed_only):
+            return self._candles[key]
         async with self._locks[key]:
-            cached, now = self._candles.get(key), self._clock()
-            if cached and now - cached.fetched_at < ttl and now // tf == cached.fetched_at // tf:
-                return cached
-            result = await self._fetch_candles(symbol, timeframe, limit)
+            if self._reusable(self._candles.get(key), closed_only):
+                return self._candles[key]
+            if BACKGROUND.get():
+                async with self._background:
+                    result = await self._fetch_candles(symbol, timeframe, limit)
+            else:
+                result = await self._fetch_candles(symbol, timeframe, limit)
             if len(self._candles) > 400:
                 self._candles.clear()
             self._candles[key] = result
             return result
+
+    def cached_candles(self, symbol: str, timeframe: str, limit: int = 720) -> CandleSet | None:
+        """Lo que haya en memoria, sin red. None si falta o si ya ha cerrado otra vela."""
+        cs = self._candles.get((symbol, timeframe, limit))
+        return cs if self._reusable(cs, closed_only=True) else None
 
     async def _fetch_candles(self, symbol: str, timeframe: str, limit: int) -> CandleSet:
         errors, fallback = [], None
@@ -236,12 +257,20 @@ class MarketService:
                 self._rebase_change(q, self.quotes.get(key))
             self.quotes[key] = q
 
-    @staticmethod
-    def _rebase_change(q: Quote, prev: Quote | None) -> None:
-        """Conserva la variación de 24 h del flujo si es reciente, en vez de alternar entre dos bases."""
+    def _rebase_change(self, q: Quote, prev: Quote | None) -> None:
+        """Expresa en 24 h una variación diaria: con el último dato del flujo o con las velas de 15 minutos."""
         if prev and prev.change_basis == "24h" and prev.change_pct is not None and q.received_at - prev.change_at < 600:
             reference = prev.last / (1 + prev.change_pct / 100)
             q.change_pct, q.change_basis, q.change_at = (q.last / reference - 1) * 100, "24h", prev.change_at
+            return
+        cs = self._candles.get((q.symbol, "15m", 720))
+        if cs is None or cs.provider != q.provider or not cs.quality.usable:
+            return
+        # Cierre de la vela que terminó hace 24 h, con un cuarto de hora de tolerancia.
+        target = q.received_at - 86400
+        past = [r for r in cs.rows if target - 1800 < r[0] + 900 <= target]
+        if past:
+            q.change_pct, q.change_basis = (q.last / past[-1][4] - 1) * 100, "24h"
 
     def fresh(self, q: Quote | None) -> bool:
         return q is not None and self._clock() - q.received_at <= self._quote_max_age

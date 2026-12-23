@@ -208,28 +208,24 @@ async def watchlist(ctx: Ctx, user: CurrentUser, db: Db, timeframe: Timeframe = 
             .order_by(WatchlistItem.position, WatchlistItem.id)
         )
     ).all()
-    gate = asyncio.Semaphore(4)
+    names = [i.symbol for i in items]
+    pending = [s for s in names if not ctx.analysis.ready(s, timeframe)]
+    if pending:  # no se espera: la tabla muestra "Calculando" y se completa al llegar cada activo
+        ctx.analysis.warm(pending, timeframe)
 
     async def row(symbol: str) -> dict:
         out: dict = {"symbol": symbol, "quote": None, "trend": None, "signal": None, "error": None}
-        async with gate:
-            try:
-                _, state, ev = await ctx.analysis.full(symbol, timeframe)
-                if state and ev:
-                    out["trend"] = {
-                        "direction": state.direction,
-                        "label": state.label,
-                        "strength": state.strength,
-                        "phase": state.phase,
-                    }
-                    out["signal"] = {
-                        "direction": ev.direction,
-                        "side": ev.side,
-                        "score": ev.score,
-                        "summary": ev.summary,
-                    }
-            except DartanError as exc:
-                out["error"] = exc.message
+        if symbol in pending:
+            out["error"] = ctx.analysis.errors.get((symbol, timeframe))
+        else:
+            _, state, ev = await ctx.analysis.full(symbol, timeframe)
+            if state and ev:
+                out["trend"] = {
+                    "direction": state.direction, "label": state.label, "strength": state.strength, "phase": state.phase,
+                }  # fmt: skip
+                out["signal"] = {"direction": ev.direction, "side": ev.side, "score": ev.score, "summary": ev.summary}
+            else:
+                out["error"] = "No hay velas suficientes para analizar este mercado."
         q = ctx.market.cached_quote(symbol)
         out["quote"] = {**q.as_dict(), "fresh": ctx.market.fresh(q)} if q else None
         return out

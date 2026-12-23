@@ -103,7 +103,10 @@ async def test_market_endpoints(client):
     assert (await client.get("/api/market/candles", params={"symbol": "'; DROP TABLE users;--"})).status_code == 422
 
 
-async def test_watchlist(client):
+async def test_watchlist(client, ctx):
+    first = (await client.get("/api/watchlist")).json()
+    assert first[0]["trend"] is None and first[0]["error"] is None  # responde sin esperar al análisis
+    await ctx.analysis._warming["1h"]
     rows = (await client.get("/api/watchlist")).json()
     assert [r["symbol"] for r in rows] == ["BTC/USD", "ETH/USD"] and rows[0]["quote"]["fresh"] and rows[0]["trend"]
     assert (await client.post("/api/watchlist", json={"symbol": "BTC/USD"})).status_code == 409

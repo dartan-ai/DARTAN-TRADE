@@ -4,7 +4,7 @@ import asyncio
 
 from app.analysis.trend import HIGHER, MIN_CANDLES, MarketState, analyze
 from app.core.errors import DartanError
-from app.market.service import CandleSet, MarketService
+from app.market.service import BACKGROUND, CandleSet, MarketService
 from app.signals.engine import Evaluation, evaluate
 
 
@@ -12,9 +12,11 @@ class AnalysisService:
     def __init__(self, market: MarketService) -> None:
         self.market = market
         self._cache: dict[tuple, MarketState | None] = {}
+        self.errors: dict[tuple[str, str], str] = {}
+        self._warming: dict[str, asyncio.Task] = {}
 
     async def state(self, symbol: str, timeframe: str) -> tuple[CandleSet, MarketState | None]:
-        cs = await self.market.candles(symbol, timeframe)
+        cs = await self.market.candles(symbol, timeframe, closed_only=True)
         rows = cs.closed(self.market._clock())
         key = (cs.provider, symbol, timeframe, rows[-1][0] if rows else 0, len(rows))
         if key not in self._cache:
@@ -46,10 +48,35 @@ class AnalysisService:
             ev.summary = "Sin señal. " + ev.blockers[0]
         return cs, state, ev
 
+    def ready(self, symbol: str, timeframe: str) -> bool:
+        """True si el análisis completo se puede dar sin esperar a la red."""
+        return all(self.market.cached_candles(symbol, tf) for tf in (timeframe, *HIGHER[timeframe]))
+
+    def warm(self, symbols: list[str], timeframe: str) -> None:
+        """Prepara en segundo plano el análisis de una lista. Una sola tarea por temporalidad."""
+        task = self._warming.get(timeframe)
+        if task is None or task.done():
+            self._warming[timeframe] = asyncio.create_task(self._warm(symbols, timeframe))
+
+    async def _warm(self, symbols: list[str], timeframe: str) -> None:
+        BACKGROUND.set(True)
+        for s in symbols:
+            try:
+                await self.full(s, timeframe)
+            except DartanError as exc:
+                self.errors[(s, timeframe)] = exc.message
+            else:
+                self.errors.pop((s, timeframe), None)
+
+    async def close(self) -> None:
+        for t in self._warming.values():
+            t.cancel()
+        await asyncio.gather(*self._warming.values(), return_exceptions=True)
+
     async def correlation(self, a: str, b: str) -> float | None:
         """Correlación de rendimientos de 1 h en los últimos 7 días aproximadamente."""
         try:
-            x, y = await asyncio.gather(self.market.candles(a, "1h"), self.market.candles(b, "1h"))
+            x, y = await asyncio.gather(self.market.candles(a, "1h", closed_only=True), self.market.candles(b, "1h", closed_only=True))
         except DartanError:
             return None
         if not (x.quality.usable and y.quality.usable):

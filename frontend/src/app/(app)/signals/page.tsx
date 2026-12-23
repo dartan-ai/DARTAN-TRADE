@@ -5,7 +5,7 @@ import { SymbolSelect } from "@/components/market";
 import { EvidenceScale, HigherTable, PlanTable } from "@/components/reading";
 import { cx, Empty, Page, Panel, Result, SideTag } from "@/components/ui";
 import { useSignals, useStatus } from "@/lib/api";
-import { ago, fullDateTime, price } from "@/lib/format";
+import { ago, fullDateTime, price, providerName } from "@/lib/format";
 import type { Side } from "@/lib/types";
 
 export default function SignalsPage() {
@@ -72,7 +72,7 @@ export default function SignalsPage() {
                     <ul className="list-disc space-y-1 pl-4 text-xs text-soft">{s.risks.map((r) => <li key={r}>{r}</li>)}</ul>
                   </div>
                   <div className="border-t border-line pt-3"><HigherTable rows={s.higher} /></div>
-                  <p className="text-xs text-faint">Generada el {fullDateTime(s.created_at)} con {s.simulated ? "datos simulados" : `datos de ${s.provider}, ${s.market}`}.</p>
+                  <p className="text-xs text-faint">Generada el {fullDateTime(s.created_at)} con {s.simulated ? "datos simulados" : `datos de ${providerName(s.provider)}, ${s.market}`}.</p>
                 </div>
               </Panel>
             </div>

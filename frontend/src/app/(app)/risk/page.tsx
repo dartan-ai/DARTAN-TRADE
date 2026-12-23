@@ -90,7 +90,7 @@ export default function RiskPage() {
                   <Meter label="Pérdida de hoy (UTC)" value={r.usage.daily_loss_pct} limit={r.settings.daily_loss_limit_pct} />
                   <Meter label="Drawdown" value={r.usage.drawdown_pct} limit={r.settings.max_drawdown_pct} />
                   <Meter label="Exposición total" value={r.usage.exposure_pct} limit={r.settings.max_total_exposure_pct} />
-                  <p className="text-sm text-soft">{r.usage.open_positions} posiciones abiertas de {r.settings.max_open_positions}. Riesgo por operación: {money((r.usage.equity * r.settings.risk_per_trade_pct) / 100)}.</p>
+                  <p className="text-sm text-soft">Posiciones abiertas: {r.usage.open_positions} de {r.settings.max_open_positions}. Riesgo por operación: {money((r.usage.equity * r.settings.risk_per_trade_pct) / 100)}.</p>
                 </div>
               </Panel>
               <Panel title="Límites"><SettingsForm risk={r} /></Panel>

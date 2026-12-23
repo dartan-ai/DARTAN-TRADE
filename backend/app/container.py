@@ -35,6 +35,7 @@ class Container:
 
     async def close(self) -> None:
         await self.live.stop()
+        await self.analysis.close()
         await self.alerts.drain()
         for p in self.providers:
             await p.close()

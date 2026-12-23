@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { api, useAction } from "@/lib/api";
-import { dateTime, editable, money, parseDecimal, pct, price, qty, tone } from "@/lib/format";
+import { dateTime, editable, money, parseDecimal, pct, price, providerName, qty, tone } from "@/lib/format";
 import type { Account, Position } from "@/lib/types";
 import { Button, Confirm, cx, Empty, Field, Notice, Stat } from "./ui";
 
@@ -77,7 +77,7 @@ export function Positions({ positions, compact }: { positions: Position[]; compa
               <tr key={p.id}>
                 <td>
                   <span className="font-semibold">{p.symbol}</span>
-                  {!compact && <span className="ml-2 text-xs text-faint">{p.simulated_data ? "datos simulados" : `${p.provider}, ${p.market}`}</span>}
+                  {!compact && <span className="ml-2 text-xs text-faint">{p.simulated_data ? "datos simulados" : `${providerName(p.provider)}, ${p.market}`}</span>}
                 </td>
                 {!compact && <td className="num">{qty(p.qty)}</td>}
                 <td className="num">{price(p.entry_price)}</td>

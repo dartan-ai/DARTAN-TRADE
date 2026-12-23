@@ -90,7 +90,7 @@ function Ticket() {
     (p) => {
       setDone(p);
       setOrderId(newId());
-      setAmount("");
+      for (const clear of [setStop, setTarget, setTrail, setAmount]) clear("");
       setSignal(null);
     },
   );
@@ -108,7 +108,7 @@ function Ticket() {
         <Field label="Activo">{(id) => <SymbolSelect id={id} value={symbol} onChange={pick} />}</Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Stop-loss" error={bad(stop, s)} hint="Obligatorio">
-            {(id) => <input id={id} className="field" inputMode="decimal" value={stop} onChange={(e) => setStop(e.target.value)} />}
+            {(id) => <input id={id} className="field" inputMode="decimal" value={stop} onChange={(e) => { setStop(e.target.value); setDone(null); }} />}
           </Field>
           <Field label="Take-profit" error={bad(target, t)} hint="Opcional">
             {(id) => <input id={id} className="field" inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} />}

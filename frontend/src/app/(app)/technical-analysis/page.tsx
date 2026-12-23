@@ -4,7 +4,7 @@ import { SymbolSelect } from "@/components/market";
 import { EvidenceScale, HigherTable, PlanTable } from "@/components/reading";
 import { cx, Empty, Notice, Page, Panel, Result, SideTag, TimeframePicker, TrendTag } from "@/components/ui";
 import { useAnalysis } from "@/lib/api";
-import { compact, fullDateTime, num, pct, price } from "@/lib/format";
+import { compact, fullDateTime, num, pct, price, providerName } from "@/lib/format";
 import { useSelection } from "@/lib/selection";
 import type { Bias, Level } from "@/lib/types";
 
@@ -69,7 +69,7 @@ export default function AnalysisPage() {
                   ))}
                 </ul>
                 <p className="mt-4 border-t border-line pt-3 text-xs text-faint">
-                  Vela de las {fullDateTime(s.candle_time)}. {d.simulated ? "Datos simulados." : `Datos de ${d.provider}, ${d.market}.`}
+                  Vela de las {fullDateTime(s.candle_time)}. {d.simulated ? "Datos simulados." : `Datos de ${providerName(d.provider)}, ${d.market}.`}
                 </p>
               </Panel>
               <Panel title="Indicadores">

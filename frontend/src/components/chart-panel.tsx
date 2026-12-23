@@ -4,7 +4,7 @@ import { SlidersHorizontal } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useMemo } from "react";
 import { useAccount, useAnalysis, useCandles, useSignals } from "@/lib/api";
-import { fullDateTime } from "@/lib/format";
+import { fullDateTime, providerName } from "@/lib/format";
 import { usePref } from "@/lib/prefs";
 import type { Timeframe } from "@/lib/types";
 import { DEFAULT_STUDIES, OVERLAYS, PANES, type StudyId } from "./chart";
@@ -78,7 +78,7 @@ export function ChartPanel({
               ) : null}
               <PriceChart data={d} studies={studies} state={analysis.data?.state} signals={signals.data} position={position} className={height} />
               <p className={cx("border-t border-line px-3 py-1.5 text-xs", d.simulated ? "text-caution" : "text-faint")}>
-                {d.simulated ? "Datos simulados" : `Datos reales de ${d.provider}, mercado ${d.market}`}. La última vela puede seguir abierta. Hora local.
+                {d.simulated ? "Datos simulados" : `Datos reales de ${providerName(d.provider)}, mercado ${d.market}`}. La última vela puede seguir abierta. Hora local.
               </p>
             </>
           )}

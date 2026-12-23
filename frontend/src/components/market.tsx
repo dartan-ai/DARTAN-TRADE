@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { api, query, useAction, useSymbols, useWatchlist } from "@/lib/api";
-import { BASIS, base, compact, num, pct, price, tone } from "@/lib/format";
+import { BASIS, base, compact, num, pct, price, providerName, tone } from "@/lib/format";
 import { useQuote } from "@/lib/live";
 import type { Quote, Timeframe, WatchRow } from "@/lib/types";
 import { Button, cx, Empty, Result, TrendTag } from "./ui";
@@ -30,9 +30,9 @@ export function LivePrice({ symbol, fallback, className }: { symbol: string; fal
 export function LiveChange({ symbol, fallback, showBasis }: { symbol: string; fallback?: Quote | null; showBasis?: boolean }) {
   const q = useQuote(symbol) ?? fallback;
   return (
-    <span className={tone(q?.change_pct)}>
+    <span className={tone(q?.change_pct)} title={q ? `Variación ${BASIS[q.change_basis]}` : undefined}>
       {pct(q?.change_pct, true)}
-      {showBasis && q && <span className="ml-1 text-xs text-faint">{BASIS[q.change_basis]}</span>}
+      {q && (showBasis || q.change_basis !== "24h") && <span className="ml-1 text-xs text-faint">{showBasis ? BASIS[q.change_basis] : "hoy"}</span>}
     </span>
   );
 }
@@ -102,7 +102,7 @@ export function Watchlist({ timeframe, selected, onSelect, dense }: { timeframe:
                       <button type="button" onClick={() => onSelect(r.symbol)} className="font-semibold hover:text-info" title={`Ver ${r.symbol}`}>
                         {base(r.symbol)}
                       </button>
-                      {!dense && r.quote && <span className="ml-2 text-xs text-faint">{r.quote.provider}, {r.quote.market}</span>}
+                      {!dense && r.quote && <span className="ml-2 text-xs text-faint">{providerName(r.quote.provider)}, {r.quote.market}</span>}
                     </td>
                     <td className="num">
                       <LivePrice symbol={r.symbol} fallback={r.quote?.last} />

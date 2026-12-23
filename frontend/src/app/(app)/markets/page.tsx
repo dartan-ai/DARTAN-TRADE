@@ -6,7 +6,7 @@ import { useDeferredValue, useState } from "react";
 import { Watchlist } from "@/components/market";
 import { Button, Empty, Notice, Page, Panel, Result, TimeframePicker } from "@/components/ui";
 import { api, useAction, useMarkets, useWatchlist } from "@/lib/api";
-import { BASIS, compact, num, pct, price, tone } from "@/lib/format";
+import { BASIS, compact, num, pct, price, providerName, tone } from "@/lib/format";
 import { useSelection } from "@/lib/selection";
 
 export default function MarketsPage() {
@@ -63,7 +63,7 @@ export default function MarketsPage() {
                         <td className="num text-soft">{compact(q.quote_volume)}</td>
                         <td className="num text-soft">{price(q.bid)} / {price(q.ask)}</td>
                         <td className="num text-soft">{q.spread_pct === null ? "–" : `${num(q.spread_pct, 3)} %`}</td>
-                        <td className="text-xs text-faint">{q.simulated ? "simulado" : `${q.provider}, ${q.market}`}</td>
+                        <td className="text-xs text-faint">{q.simulated ? "simulado" : `${providerName(q.provider)}, ${q.market}`}</td>
                         <td className="num">
                           {watched.has(q.symbol) ? (
                             <span className="text-xs text-faint">En la lista</span>

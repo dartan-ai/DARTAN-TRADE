@@ -15,7 +15,7 @@ from app.core.events import EventBus
 from app.core.logging import get_logger
 from app.db.models import AlertRule, Signal, WatchlistItem
 from app.db.session import upsert_ignore
-from app.market.service import MarketService
+from app.market.service import BACKGROUND, MarketService
 from app.paper.service import PaperService
 from app.providers.base import MarketDataProvider, ProviderError, Quote
 from app.services.analysis import AnalysisService
@@ -186,6 +186,7 @@ class LiveService:
 
     # ---- velas -------------------------------------------------------------------
     async def _scan_loop(self) -> None:
+        BACKGROUND.set(True)
         async with self._sessions() as db:
             extra = (
                 await db.scalars(
@@ -195,13 +196,13 @@ class LiveService:
         now = time.time()
         for tf in sorted({*self._settings.scan_tfs, *extra}, key=TF_SECONDS.get):
             size = TF_SECONDS[tf]
-            expected = (now - 5) // size * size - size  # última vela que ya debería estar cerrada y publicada
             for symbol in await self.watched():
                 key = (symbol, tf)
-                if self._scanned.get(key, 0) >= expected or self._retry.get(key, 0) > now:
+                # Con 5 segundos de margen para que el exchange publique la vela recién cerrada.
+                if now < self._scanned.get(key, 0) + 2 * size + 5 or self._retry.get(key, 0) > now:
                     continue
                 try:
-                    done = await self.scan(symbol, tf, expected)
+                    done = await self.scan(symbol, tf)
                 except DartanError as exc:
                     log.warning("scan_failed", symbol=symbol, timeframe=tf, error=exc.message)
                     done = False
@@ -209,12 +210,14 @@ class LiveService:
                     self._retry[key] = time.time() + 30
         self.last_scan = time.time()
 
-    async def scan(self, symbol: str, tf: str, expected: float = 0) -> bool:
+    async def scan(self, symbol: str, tf: str) -> bool:
+        """False si la última vela cerrada aún no está disponible y hay que reintentar."""
         cs, state, ev = await self._analysis.full(symbol, tf)
-        if state is None or ev is None:
-            return cs.quality.last_closed is not None and cs.quality.last_closed >= expected
-        if not cs.quality.usable or state.candle_time < expected:
+        if not cs.quality.usable or cs.quality.last_closed + 2 * TF_SECONDS[tf] <= time.time():
             return False
+        if state is None or ev is None:  # mercado reciente, sin historia suficiente: se revisa en la próxima vela
+            self._scanned[(symbol, tf)] = cs.quality.last_closed
+            return True
         signal = None
         if ev.direction:
             signal = {

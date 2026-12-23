@@ -5,7 +5,7 @@ import { useState } from "react";
 import { SymbolSelect } from "@/components/market";
 import { cx, Empty, Page, Panel, Result, Stat } from "@/components/ui";
 import { query, useTrades } from "@/lib/api";
-import { fullDateTime, money, num, pct, price, qty, tone } from "@/lib/format";
+import { fullDateTime, money, num, pct, price, providerName, qty, tone } from "@/lib/format";
 import type { Group } from "@/lib/types";
 
 const PERIODS = { by_day: "Día", by_week: "Semana", by_month: "Mes" } as const;
@@ -73,7 +73,7 @@ export default function HistoryPage() {
                         <tr key={t.id}>
                           <td className="text-soft">{t.closed_at && fullDateTime(t.closed_at)}</td><td className="font-semibold">{t.symbol}</td><td className="num">{qty(t.qty)}</td>
                           <td className="num">{price(t.entry_price)}</td><td className="num">{price(t.exit_price)}</td><td className="num text-soft">{money(t.entry_fee + (t.exit_fee ?? 0))}</td>
-                          <td className={cx("num", tone(t.pnl))}>{money(t.pnl, true)}</td><td className="num">{num(t.r_multiple)}</td><td>{t.exit_label}</td><td className="text-xs text-faint">{t.simulated_data ? "simulados" : t.provider}</td>
+                          <td className={cx("num", tone(t.pnl))}>{money(t.pnl, true)}</td><td className="num">{num(t.r_multiple)}</td><td>{t.exit_label}</td><td className="text-xs text-faint">{t.simulated_data ? "simulados" : providerName(t.provider)}</td>
                         </tr>
                       ))}
                     </tbody>

@@ -54,7 +54,8 @@ export const useWatchlist = (tf: Timeframe) =>
   useQuery({
     queryKey: ["watchlist", tf],
     queryFn: () => api<WatchRow[]>(`/watchlist${query({ timeframe: tf })}`),
-    refetchInterval: 30 * s,
+    // Al arrancar, cada activo aparece en cuanto se calcula.
+    refetchInterval: (q) => (q.state.data?.some((r) => !r.trend && !r.error) ? 3 * s : 30 * s),
     placeholderData: (p) => p,
   });
 export const useMarkets = (search: string) =>
