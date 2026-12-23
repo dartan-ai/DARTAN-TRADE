@@ -134,6 +134,15 @@ jobs:
           powershell -File scripts/windows.ps1 autoarranque
           if (Test-Path $lnk) { throw "No quita el acceso directo" }
           powershell -File scripts/windows.ps1 parar
+      - name: Actualizar termina y deja la aplicación en marcha
+        run: |
+          git checkout -q -B prueba
+          git branch publicada
+          git branch -q --set-upstream-to=publicada
+          $p = Start-Process cmd.exe -ArgumentList '/c "actualizar.cmd -SinNavegador < nul"' -NoNewWindow -PassThru
+          if (-not $p.WaitForExit(150000)) { throw "actualizar.cmd no termina" }
+          Invoke-RestMethod http://localhost:55055/api/health
+          powershell -File scripts/windows.ps1 parar
   android:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: android } }
