@@ -8,6 +8,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.alerts.service import AlertService
+from app.bot.service import BotService
 from app.core.clock import TF_SECONDS
 from app.core.config import Settings
 from app.core.errors import DartanError
@@ -37,10 +38,11 @@ class LiveService:
         bus: EventBus,
         settings: Settings,
         strategies: StrategyRunner,
+        bot: BotService,
     ) -> None:
         self._sessions, self._market, self._analysis = sessions, market, analysis
         self._paper, self._alerts, self._bus, self._settings = paper, alerts, bus, settings
-        self._strategies = strategies
+        self._strategies, self._bot = strategies, bot
         self._tasks: list[asyncio.Task] = []
         self._streams: dict[str, tuple[frozenset[str], asyncio.Task]] = {}
         self.streaming: dict[str, bool] = {}
@@ -60,6 +62,7 @@ class LiveService:
             (self._paper_loop, 2.0),
             (self._scan_loop, 10.0),
             (self._strategy_loop, 10.0),
+            (self._bot_loop, 10.0),
         )
         self._tasks = [asyncio.create_task(self._forever(fn, every), name=fn.__name__) for fn, every in loops]
 
@@ -203,6 +206,10 @@ class LiveService:
     async def _strategy_loop(self) -> None:
         BACKGROUND.set(True)
         await self._strategies.step()
+
+    async def _bot_loop(self) -> None:
+        BACKGROUND.set(True)
+        await self._bot.step()
 
     # ---- velas -------------------------------------------------------------------
     async def _scan_loop(self) -> None:

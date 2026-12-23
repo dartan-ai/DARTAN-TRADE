@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
-  Account, AlertEvent, AlertKind, AlertRule, Analysis, BacktestDetail, InsightDetail, InsightRow, NewsRow, NewsSummary, BacktestRow, CandleData, Overview, Quote, Risk, Side, Signal, Status, StrategyInfo, Timeframe, Trades, WatchRow,
+  Account, AlertEvent, AlertKind, AlertRule, Analysis, BacktestDetail, BotView, InsightDetail, InsightRow, NewsRow, NewsSummary, BacktestRow, CandleData, Overview, Quote, Risk, Side, Signal, Status, StrategyInfo, Timeframe, Trades, WatchRow,
 } from "./types";
 
 export class ApiError extends Error {
@@ -118,6 +118,7 @@ export const useEvents = () =>
     refetchInterval: 60 * s,
   });
 
+export const useBot = () => useQuery({ queryKey: ["bot"], queryFn: () => api<BotView>("/bot"), refetchInterval: 5 * s });
 export const useStrategies = () =>
   useQuery({ queryKey: ["strategies"], queryFn: () => api<StrategyInfo[]>("/strategies"), refetchInterval: 30 * s });
 export const useStrategyPositions = () =>

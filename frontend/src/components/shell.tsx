@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Activity, Bell, Bot, BrainCircuit, CandlestickChart, ChartNoAxesCombined, FlaskConical, Gauge, History, House, LogOut, Menu, Newspaper, PieChart,
+  Activity, Bell, Bot, BotMessageSquare, BrainCircuit, CandlestickChart, ChartNoAxesCombined, FlaskConical, Gauge, History, House, LogOut, Menu, Newspaper, PieChart,
   Radio, Settings, ShieldCheck, Waypoints, X,
 } from "lucide-react";
 import Link from "next/link";
@@ -27,6 +27,7 @@ const NAV = [
   {
     title: "Operar con dinero ficticio",
     items: [
+      { href: "/bot", label: "Bot automático", icon: BotMessageSquare },
       PRACTICE,
       { href: "/portfolio", label: "Mi cartera", icon: PieChart },
       { href: "/history", label: "Historial", icon: History },

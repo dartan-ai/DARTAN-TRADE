@@ -4,6 +4,7 @@ import asyncio
 
 from app.alerts.service import AlertService, TelegramNotifier
 from app.backtest.service import BacktestService
+from app.bot.service import BotService
 from app.core.config import Settings
 from app.core.events import EventBus
 from app.core.store import create_store
@@ -41,12 +42,13 @@ class Container:
         self.alerts = AlertService(self.sessions, self.bus, self.telegram)
         self.paper = PaperService(self.sessions, self.market, self.analysis, self.alerts, self.bus, settings)
         self.strategies = StrategyRunner(self.sessions, self.market, self.analysis, self.paper)
+        self.bot = BotService(self.sessions, self.market, self.paper, self.alerts, settings.quote_currency.upper())
         history = HistoryService(self.market, self.sessions)
         self.backtests = BacktestService(self.sessions, history)
         self.intelligence = IntelligenceService(self.sessions, history)
         self.news = NewsService(self.sessions, self.alerts, self.bus, settings.quote_currency, self._news_off())
         self.live = LiveService(
-            self.sessions, self.market, self.analysis, self.paper, self.alerts, self.bus, settings, self.strategies
+            self.sessions, self.market, self.analysis, self.paper, self.alerts, self.bus, settings, self.strategies, self.bot
         )
 
     def _news_off(self) -> str | None:

@@ -45,7 +45,7 @@ async def _activity(client, key="ema_crossover"):
 
 async def test_catalog_and_configuration(client):
     found = (await client.get("/api/strategies")).json()
-    assert len(found) == 7 and all(s["config"] is None for s in found)
+    assert len(found) == 13 and all(s["config"] is None for s in found)
     for bad in ({"symbols": []}, {"symbols": ["NADA/USD"]}, {"params": {"fast": 999}}, {"timeframe": "1m"}):
         assert (await client.put("/api/strategies/ema_crossover", json={**CONFIG, **bad})).status_code in (
             400,
@@ -130,5 +130,6 @@ async def test_manual_position_is_never_touched(client, ctx, market):
 
 def test_every_requested_strategy_exists():
     assert set(STRATEGIES) == {
-        "trend_following", "ema_crossover", "rsi_reversal", "breakout", "momentum", "bollinger_reversion", "confluence",
+        "trend_following", "ema_crossover", "rsi_reversal", "breakout", "momentum", "bollinger_reversion",
+        "supertrend", "pullback", "squeeze", "long_trend", "macd_trend", "vwap_reversion", "confluence",
     }  # fmt: skip

@@ -72,8 +72,25 @@ class Table:
     def band(self, k: float, n: int = 20) -> pd.Series:
         return self._get(("bb", k, n), lambda: ta.bollinger(self.close, n, k)["lower"])
 
-    def sma(self, n: int) -> pd.Series:
-        return self._get(("sma", n), lambda: ta.sma(self.close, n))
+    def sma(self, n: float) -> pd.Series:
+        return self._get(("sma", n), lambda: ta.sma(self.close, int(n)))
+
+    def fast_rsi(self, n: float) -> pd.Series:
+        return self._get(("rsi", n), lambda: ta.rsi(self.close, int(n)))
+
+    def supertrend(self, k: float) -> pd.Series:
+        return self._get(("super", k), lambda: ta.supertrend(self.df, 10, k))
+
+    def band_width(self, n: int = 20) -> pd.Series:
+        return self._get(("width", n), lambda: ta.bollinger(self.close, n)["width"])
+
+    def quietest(self, n: float) -> pd.Series:
+        """Anchura mínima de las bandas en las n velas anteriores, sin la actual."""
+        return self._get(("quiet", n), lambda: self.band_width().rolling(int(n)).min().shift())
+
+    def vwap(self) -> pd.Series:
+        tf = int(self.df["time"].diff().min())
+        return self._get(("vwap",), lambda: ta.vwap(self.df, tf))
 
 
 Rules = Callable[[Table, Params], tuple[pd.Series, pd.Series]]

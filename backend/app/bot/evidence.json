@@ -1,0 +1,54 @@
+{
+ "fee_pct": 0.8,
+ "daily_loss_pct": 2.0,
+ "bases": [
+  "BTC",
+  "ETH",
+  "SOL",
+  "XRP",
+  "BNB",
+  "ADA",
+  "DOGE",
+  "LINK",
+  "LTC",
+  "DOT",
+  "AVAX",
+  "TRX"
+ ],
+ "periods": [
+  {
+   "name": "Último año",
+   "from": 1766448000,
+   "to": 1797984000,
+   "budget": 200.0,
+   "final": 195.22,
+   "return_pct": -2.4,
+   "annual_pct": -2.4,
+   "drawdown_pct": 9.3,
+   "worst_day_pct": -2.7,
+   "per_day": -0.013,
+   "trades": 9,
+   "trades_month": 0.8,
+   "win_rate": 33,
+   "coins_pct": -49,
+   "coins": 12
+  },
+  {
+   "name": "De 2022 a 2025",
+   "from": 1640995200,
+   "to": 1766448000,
+   "budget": 200.0,
+   "final": 307.57,
+   "return_pct": 53.8,
+   "annual_pct": 11.4,
+   "drawdown_pct": 28.2,
+   "worst_day_pct": -7.9,
+   "per_day": 0.074,
+   "trades": 78,
+   "trades_month": 1.6,
+   "win_rate": 27,
+   "coins_pct": 14,
+   "coins": 12
+  }
+ ]
+}
