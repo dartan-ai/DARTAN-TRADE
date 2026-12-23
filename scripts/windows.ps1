@@ -148,10 +148,13 @@ try {
         # Antes de parar nada: si la descarga falla, la aplicación sigue en marcha como estaba.
         Invoke-Paso "Descargando la última versión..." { git pull --ff-only }
         # El script descargado puede ser distinto del que está en marcha: arranca el nuevo.
-        $orden = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "$Raiz\scripts\windows.ps1", "iniciar", "-ComoAntes")
+        $orden = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "`"$Raiz\scripts\windows.ps1`"", "iniciar", "-ComoAntes")
         if ($SinNavegador) { $orden += "-SinNavegador" }
-        & powershell.exe @orden | Out-Host
-        exit $LASTEXITCODE
+        # Se espera solo a ese proceso: la API y la web heredan su salida y no la cierran nunca.
+        $nuevo = Start-Process powershell.exe -ArgumentList $orden -NoNewWindow -PassThru
+        $null = $nuevo.Handle  # sin esto, Windows PowerShell no guarda el código de salida
+        $nuevo.WaitForExit()
+        exit $nuevo.ExitCode
     }
     if ($Accion -eq "restaurar") {
         if (-not (Restore-Copia)) { exit 0 }
