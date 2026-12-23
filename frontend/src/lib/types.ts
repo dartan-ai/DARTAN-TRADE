@@ -375,6 +375,7 @@ export interface Status {
   telegram_configured: boolean;
   telegram: { bot: string; chat: string } | null;
   mobile_url: string | null;
+  remote_url: string | null;
 }
 
 export type Params = Record<string, number>;

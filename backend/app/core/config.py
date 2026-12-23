@@ -41,6 +41,8 @@ class Settings(BaseSettings):
     allowed_origins: str = "http://localhost:55055,http://127.0.0.1:55055"
     # Dirección para abrir la aplicación desde el móvil. La rellena movil.cmd y se muestra en Ajustes.
     mobile_url: str = ""
+    # Dirección en la red privada de Tailscale. La rellena remoto.cmd y se muestra en Ajustes.
+    remote_url: str = ""
     cookie_secure: bool = False
     session_hours: int = 12
     setup_token: SecretStr = SecretStr("")
