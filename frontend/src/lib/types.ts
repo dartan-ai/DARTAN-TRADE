@@ -290,7 +290,15 @@ export interface RiskSettings {
   max_drawdown_pct: number;
 }
 
+export interface Backups {
+  supported: boolean;
+  folder: string;
+  error: string | null;
+  items: { name: string; created_at: string; size: number }[];
+}
+
 export interface Risk {
+  mode: "analysis" | "paper";
   settings: RiskSettings;
   kill_switch: boolean;
   breaker_reason: string | null;
@@ -323,6 +331,7 @@ export interface AlertRule {
   threshold: number | null;
   telegram: boolean;
   enabled: boolean;
+  cooldown_minutes: number;
   last_fired_at: string | null;
 }
 
@@ -362,6 +371,7 @@ export interface Status {
   database: string;
   store: string;
   telegram_configured: boolean;
+  telegram: { bot: string; chat: string } | null;
   mobile_url: string | null;
 }
 
@@ -543,6 +553,7 @@ export interface NewsSummary {
   mood: { overall: Mood; assets: (Mood & { asset: string })[]; stored: number; min_stories: number; hours: number };
   sources: { key: string; name: string; official: boolean; ok: boolean | null; error: string | null; last_success: number | null; items: number; dropped: number }[];
   topics: Record<string, string>;
+  calendar: { checked: string; events: { date: string; days: number; bank: string; url: string }[] };
   model: {
     labels_by: string;
     train_headlines: number;

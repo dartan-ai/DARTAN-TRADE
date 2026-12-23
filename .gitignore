@@ -3,6 +3,7 @@
 *.db
 *.db-shm
 *.db-wal
+*.db.antes-*
 __pycache__/
 *.egg-info/
 .venv/
@@ -17,3 +18,5 @@ backups/
 .DS_Store
 .local/
 .cache/
+dartan.key
+*.db.parcial

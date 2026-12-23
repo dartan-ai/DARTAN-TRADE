@@ -49,7 +49,7 @@ const NAV = [
     title: "Aplicación",
     items: [
       { href: "/settings", label: "Ajustes", icon: Settings },
-      { href: "/live-trading", label: "Trading real", icon: Bot, pending: true },
+      { href: "/live-trading", label: "Trading real", icon: Bot },
     ],
   },
 ];
@@ -129,7 +129,6 @@ function Frame({ children, username }: { children: ReactNode; username: string }
               {g.title && <p className="px-3 pb-1 text-2xs font-medium text-faint">{g.title}</p>}
               {g.items.map((n) => {
                 const active = isActive(n.href, path);
-                const pending = "pending" in n;
                 return (
                   <Link
                     key={n.href}
@@ -142,7 +141,6 @@ function Frame({ children, username }: { children: ReactNode; username: string }
                   >
                     <n.icon className={cx("size-4.5 shrink-0", active && "text-brand")} aria-hidden />
                     <span className="flex-1 truncate">{n.label}</span>
-                    {pending && <span className="text-2xs text-faint">pronto</span>}
                     {n.href === "/alerts" && <Unread n={unread} />}
                   </Link>
                 );
@@ -170,6 +168,7 @@ function Frame({ children, username }: { children: ReactNode; username: string }
                   Compras bloqueadas
                 </Link>
               )}
+              {risk.data?.mode === "analysis" && <Link href="/live-trading" className="flex min-h-9 items-center rounded-full bg-info/15 px-3 font-medium text-info" title="No se compra nada hasta que vuelvas al modo Práctica">Solo análisis</Link>}
               <span className="hidden items-center rounded-full border border-line px-3 py-1 text-soft sm:flex" title="Todas las compras son simuladas. Esta versión no puede mover dinero real.">
                 Dinero ficticio
               </span>

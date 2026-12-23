@@ -1,6 +1,11 @@
 ﻿# Arranca o para DARTAN TRADE en Windows sin Docker, con SQLite y caché en memoria.
 # Con -Movil también se puede abrir desde los dispositivos de la misma red wifi.
-param([ValidateSet("iniciar", "parar")][string]$Accion = "iniciar", [switch]$SinNavegador, [switch]$Movil)
+# restaurar: vuelve a una copia de seguridad. actualizar: descarga la última versión y arranca como la vez anterior.
+# autoarranque: enciende o apaga el arranque al entrar en Windows.
+param(
+    [ValidateSet("iniciar", "parar", "restaurar", "actualizar", "autoarranque")][string]$Accion = "iniciar",
+    [switch]$SinNavegador, [switch]$Movil, [switch]$ComoAntes, [string]$Copia
+)
 
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
@@ -13,6 +18,9 @@ $PuertoWeb = 55055
 $PuertoApi = 55056
 $Url = "http://localhost:$PuertoWeb"
 $Regla = "DARTAN TRADE movil"
+$Modo = Join-Path $Estado "modo.txt"
+$Copias = Join-Path $Backend "backups"
+$Acceso = Join-Path ([Environment]::GetFolderPath("Startup")) "DARTAN TRADE.lnk"
 
 function Invoke-Paso([string]$Texto, [scriptblock]$Orden) {
     Write-Host $Texto
@@ -87,8 +95,69 @@ function Enable-AccesoMovil {
     if (-not (Get-NetFirewallRule -DisplayName $Regla -ErrorAction SilentlyContinue)) { throw "Sin ese permiso el móvil no puede conectarse. Vuelve a abrir movil.cmd y pulsa Sí." }
 }
 
+# Sustituye la base de datos por una copia. La actual no se borra: queda al lado con otro nombre.
+function Restore-Copia {
+    $lista = @(Get-ChildItem $Copias -Filter "dartan-*.db" -ErrorAction SilentlyContinue | Sort-Object Name -Descending)
+    if (-not $lista) { throw "No hay copias de seguridad en $Copias" }
+    $elegida = $null
+    if ($Copia) {
+        $elegida = $lista | Where-Object { $_.Name -eq $Copia }
+    } else {
+        Write-Host "Copias guardadas, de la más nueva a la más antigua:"
+        for ($i = 0; $i -lt $lista.Count; $i++) {
+            $fecha = [datetime]::ParseExact($lista[$i].BaseName.Substring(7), "yyyyMMdd-HHmmss", [cultureinfo]::InvariantCulture, "AssumeUniversal")
+            Write-Host ("  {0}. {1:dd/MM/yyyy HH:mm}" -f ($i + 1), $fecha)
+        }
+        Write-Host "Lo que hayas hecho después de esa copia dejará de verse en la aplicación."
+        $n = 0
+        if ([int]::TryParse((Read-Host "Escribe el número de la copia, o pulsa Intro para salir"), [ref]$n) -and $n -ge 1 -and $n -le $lista.Count) { $elegida = $lista[$n - 1] }
+    }
+    if (-not $elegida) { Write-Host "No se ha cambiado nada."; return $false }
+    Stop-Dartan
+    $base = Join-Path $Backend "dartan.db"
+    $antes = "dartan.db.antes-" + (Get-Date -Format "yyyyMMdd-HHmmss")
+    foreach ($fin in "", "-wal", "-shm") {
+        if (Test-Path "$base$fin") { Rename-Item "$base$fin" "$antes$fin" }
+    }
+    Copy-Item $elegida.FullName $base
+    Write-Host "Copia restaurada. La base de datos anterior queda en backend\$antes"
+    return $true
+}
+
+function Switch-Autoarranque {
+    if (Test-Path $Acceso) {
+        Remove-Item $Acceso
+        Write-Host "DARTAN TRADE ya no arranca solo con Windows."
+        return
+    }
+    $enlace = (New-Object -ComObject WScript.Shell).CreateShortcut($Acceso)
+    $enlace.TargetPath = "powershell.exe"
+    $enlace.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$Raiz\scripts\windows.ps1`" iniciar -SinNavegador -ComoAntes"
+    $enlace.WorkingDirectory = $Raiz
+    $enlace.WindowStyle = 7
+    $enlace.Save()
+    Write-Host "DARTAN TRADE arrancará solo cada vez que entres en Windows, igual que la última vez (con móvil o sin él)."
+    Write-Host "Si el PC se suspende o se apaga, el bot y los avisos se paran. Para quitarlo, vuelve a abrir este archivo."
+}
+
 try {
     New-Item -ItemType Directory -Force $Estado | Out-Null
+    if ($Accion -eq "autoarranque") { Switch-Autoarranque; exit 0 }
+    if ($Accion -eq "actualizar") {
+        Set-Location $Raiz
+        # Antes de parar nada: si la descarga falla, la aplicación sigue en marcha como estaba.
+        Invoke-Paso "Descargando la última versión..." { git pull --ff-only }
+        # El script descargado puede ser distinto del que está en marcha: arranca el nuevo.
+        $orden = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "$Raiz\scripts\windows.ps1", "iniciar", "-ComoAntes")
+        if ($SinNavegador) { $orden += "-SinNavegador" }
+        & powershell.exe @orden | Out-Host
+        exit $LASTEXITCODE
+    }
+    if ($Accion -eq "restaurar") {
+        if (-not (Restore-Copia)) { exit 0 }
+        $ComoAntes = $true
+    }
+    if ($ComoAntes) { $Movil = (Test-Path $Modo) -and ((Get-Content $Modo -Raw).Trim() -eq "movil") }
     Stop-Dartan
     if ($Accion -eq "parar") { Write-Host "DARTAN TRADE está parado."; exit 0 }
 
@@ -101,6 +170,10 @@ try {
 
     $escucha = "127.0.0.1"
     if ($Movil) {
+        # Al entrar en Windows, la wifi tarda unos segundos en conectarse.
+        for ($i = 0; $ComoAntes -and $i -lt 20; $i++) {
+            try { Get-RedLocal | Out-Null; break } catch { Start-Sleep -Seconds 3 }
+        }
         $urlMovil = "http://$(Get-RedLocal):$PuertoWeb"
         Enable-AccesoMovil
         $escucha = "0.0.0.0"
@@ -121,6 +194,7 @@ try {
     Invoke-SiCambia "python" (Get-FileHash requirements.lock).Hash {
         Invoke-Paso "Instalando las dependencias del servidor..." { & $python -m pip install --disable-pip-version-check -q -r requirements.lock }
     }
+    Invoke-Paso "Comprobando la copia de seguridad..." { & $python -m app.core.backup }
     Invoke-Paso "Preparando la base de datos..." { & $python -m alembic upgrade head }
 
     Set-Location $Frontend
@@ -147,6 +221,7 @@ try {
     ConvertTo-Json $lista | Set-Content $Procesos
 
     Wait-Respuesta "http://127.0.0.1:$PuertoWeb/api/health"
+    Set-Content $Modo $(if ($Movil) { "movil" } else { "pc" })
     Write-Host "DARTAN TRADE está en marcha en $Url"
     if ($Movil) {
         Write-Host ""

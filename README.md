@@ -4,7 +4,7 @@ Plataforma de análisis de mercado, señales explicables y simulación de operac
 
 > Herramienta de análisis y simulación. No es asesoramiento financiero, no promete rentabilidad y esta versión **no puede enviar órdenes reales**: no contiene ese código ni pide claves API.
 
-## Qué funciona en esta versión (fase 3)
+## Qué funciona en esta versión
 
 | Sección | Estado |
 |---|---|
@@ -15,7 +15,9 @@ Plataforma de análisis de mercado, señales explicables y simulación de operac
 | Estrategias (13), Probar con el pasado | Funciona |
 | Análisis con IA, Noticias | Funciona |
 | App Android para usarla desde el móvil | Funciona en la misma wifi que el PC |
-| Trading real | Pendiente, fase 4. Deshabilitado |
+| Avisos por Telegram, conectados desde Ajustes | Funciona contra un servidor de prueba. Falta comprobarlo con una cuenta real |
+| Copias de seguridad diarias, verificación en dos pasos | Funciona |
+| Trading real | Solo el modo de trabajo y la lista de requisitos. No puede enviar órdenes |
 
 Los datos vienen de **Kraken**, con los datos públicos de **Binance** como respaldo. Ninguno necesita cuenta. El histórico largo del backtesting sale de Binance (BTC/USDT, por ejemplo), porque Kraken solo publica las últimas 720 velas. La capitalización y la dominancia vienen de CoinGecko.
 
@@ -52,8 +54,12 @@ Entra en <http://localhost:55055> y crea la cuenta de propietario. La primera re
 Necesitas Git, Python 3.12 o posterior y Node.js 22 o posterior. Clona el repositorio y haz doble clic en `iniciar.cmd`. La primera vez instala las dependencias y compila la interfaz. Después abre <http://localhost:55055>.
 
 - `parar.cmd` detiene la aplicación. Tras reiniciar el PC, vuelve a abrir `iniciar.cmd`.
-- Los datos se guardan en `backend/dartan.db` y los registros en `.local`.
-- Para actualizar, ejecuta `git pull` y vuelve a abrir `iniciar.cmd`.
+- `actualizar.cmd` descarga la última versión y vuelve a arrancar como estaba. Si la base de datos cambia, antes guarda una copia.
+- `arrancar-con-windows.cmd` hace que arranque solo al entrar en Windows. Vuelve a abrirlo para quitarlo.
+- `restaurar.cmd` vuelve a una copia de seguridad. La base de datos que tenías no se borra: queda al lado con otro nombre.
+- Los datos se guardan en `backend/dartan.db`, las 14 últimas copias diarias en `backend/backups` y los registros en `.local`.
+- `backend/dartan.key` cifra el token de Telegram y la verificación en dos pasos. Si la pierdes, entra con un código de recuperación y configúralos otra vez.
+- El bot, los avisos y los límites de pérdida se paran si el PC se apaga o se suspende.
 
 ## Usarla en el móvil Android
 
@@ -90,9 +96,11 @@ En macOS o Linux, activa el entorno con `source .venv/bin/activate`. La API qued
 
 ## Telegram
 
-1. Crea un bot con [@BotFather](https://t.me/BotFather) y escríbele un mensaje desde tu cuenta.
-2. Pon el token en `DARTAN_TELEGRAM_BOT_TOKEN` y tu identificador de chat en `DARTAN_TELEGRAM_CHAT_ID`.
-3. Reinicia la API y pulsa **Enviar prueba** en Ajustes.
+1. Crea un bot con [@BotFather](https://t.me/BotFather) y copia su token.
+2. En Ajustes, pégalo en **Avisos en tu móvil con Telegram**. Con Docker hace falta `DARTAN_SECRET_KEY` en `.env`.
+3. Abre el enlace que aparece y pulsa **Iniciar**. La aplicación reconoce tu chat por un código, no por ser el primero que escribe.
+
+También se puede configurar con `DARTAN_TELEGRAM_BOT_TOKEN` y `DARTAN_TELEGRAM_CHAT_ID`. Lo conectado desde Ajustes tiene prioridad.
 
 ## Pruebas
 

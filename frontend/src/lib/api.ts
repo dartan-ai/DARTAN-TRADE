@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
-  Account, AlertEvent, AlertKind, AlertRule, Analysis, BacktestDetail, BotView, InsightDetail, InsightRow, NewsRow, NewsSummary, BacktestRow, CandleData, Overview, Quote, Risk, Side, Signal, Status, StrategyInfo, Timeframe, Trades, WatchRow,
+  Account, AlertEvent, AlertKind, AlertRule, Analysis, BacktestDetail, Backups, BotView, InsightDetail, InsightRow, NewsRow, NewsSummary, BacktestRow, CandleData, Overview, Quote, Risk, Side, Signal, Status, StrategyInfo, Timeframe, Trades, WatchRow,
 } from "./types";
 
 export class ApiError extends Error {
@@ -47,7 +47,7 @@ export const query = (params: Record<string, string | number | null | undefined>
 const s = 1000;
 const toSet = (names: string[]): ReadonlySet<string> => new Set(names);
 export const useMe = () =>
-  useQuery({ queryKey: ["me"], queryFn: () => api<{ username: string }>("/auth/me"), staleTime: 60 * s, retry: false });
+  useQuery({ queryKey: ["me"], queryFn: () => api<{ username: string; two_steps: boolean; recovery_left: number }>("/auth/me"), staleTime: 60 * s, retry: false });
 export const useStatus = () => useQuery({ queryKey: ["status"], queryFn: () => api<Status>("/status"), refetchInterval: 10 * s });
 export const useOverview = () =>
   useQuery({ queryKey: ["overview"], queryFn: () => api<Overview>("/market/overview"), refetchInterval: 5 * s });
@@ -105,7 +105,8 @@ export const useEquity = () =>
     queryFn: () => api<{ time: number; equity: number; cash: number }[]>("/paper/equity"),
     refetchInterval: 60 * s,
   });
-export const useTrades = (f: { symbol?: string; start?: string; end?: string } = {}) =>
+export const useBackups = () => useQuery({ queryKey: ["backups"], queryFn: () => api<Backups>("/backups"), staleTime: 30 * s });
+export const useTrades = (f: { symbol?: string; strategy?: string; start?: string; end?: string } = {}) =>
   useQuery({ queryKey: ["trades", f], queryFn: () => api<Trades>(`/paper/trades${query(f)}`), placeholderData: (p) => p });
 export const useRisk = () => useQuery({ queryKey: ["risk"], queryFn: () => api<Risk>("/risk"), refetchInterval: 10 * s });
 export const useKinds = () =>

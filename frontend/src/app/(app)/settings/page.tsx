@@ -2,16 +2,16 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Button, Confirm, cx, Field, Notice, Page, Panel, Result } from "@/components/ui";
+import { Backups } from "@/components/settings/backups";
+import { Telegram } from "@/components/settings/telegram";
+import { TwoSteps } from "@/components/settings/two-steps";
+import { Button, Confirm, Field, Notice, Page, Panel, Result } from "@/components/ui";
 import { api, useAccount, useAction, useStatus } from "@/lib/api";
 import { ago, fullDateTime, num, parseDecimal } from "@/lib/format";
 import type { Account } from "@/lib/types";
 
-const TEST = { sent: "Mensaje enviado. Compruébalo en Telegram.", failed: "Telegram ha rechazado el envío. Revisa el token, el chat y que hayas escrito antes al bot.", not_configured: "Faltan el token o el identificador de chat en el servidor." };
-
 function Connections() {
   const status = useStatus();
-  const test = useAction(() => api<{ status: keyof typeof TEST }>("/alerts/telegram/test", { method: "POST" }), []);
   return (
     <Panel title="Conexiones">
       <Result of={status}>
@@ -26,15 +26,6 @@ function Connections() {
                 <p className="break-words text-xs text-faint">{p.error ?? (p.last_success ? `Última respuesta ${ago(p.last_success)}` : "Se consultará cuando haga falta")}</p>
               </li>
             ))}
-            <li className="border-t border-line pt-4">
-              <div className="flex items-center justify-between gap-3">
-                <span className="font-medium">Telegram</span>
-                {s.telegram_configured ? <Button small busy={test.isPending} onClick={() => test.mutate(undefined)}>Enviar prueba</Button> : <span className="text-caution">Pendiente de configurar</span>}
-              </div>
-              {!s.telegram_configured && <p className="mt-1 text-xs text-soft">Crea un bot con @BotFather, escribe <code>DARTAN_TELEGRAM_BOT_TOKEN</code> y <code>DARTAN_TELEGRAM_CHAT_ID</code> en el archivo .env del servidor y reinícialo. El token nunca pasa por el navegador.</p>}
-              {test.data && <p className={cx("mt-1 text-xs", test.data.status === "sent" ? "text-up" : "text-down")}>{TEST[test.data.status]}</p>}
-              {test.error && <p className="mt-1 text-xs text-down">{test.error.message}</p>}
-            </li>
             <li className="border-t border-line pt-4 text-xs text-faint">
               Versión {s.version}, base de datos {s.database === "sqlite" ? "SQLite (desarrollo)" : "PostgreSQL"}, caché {s.store === "redis" ? "Redis" : "en memoria"}. {s.last_scan ? `Última revisión de velas ${ago(s.last_scan)}.` : "Primera revisión de velas en curso."}
             </li>
@@ -112,6 +103,8 @@ function Password() {
 
 const ACTIONS: Record<string, string> = {
   "auth.setup": "Cuenta creada", "auth.login": "Inicio de sesión", "auth.login_failed": "Inicio de sesión fallido", "auth.password_changed": "Contraseña cambiada",
+  "auth.code_failed": "Código de verificación incorrecto", "auth.two_steps_on": "Dos pasos activados", "auth.two_steps_off": "Dos pasos desactivados",
+  "telegram.connected": "Telegram conectado", "telegram.disconnected": "Telegram desconectado", "backup.created": "Copia de seguridad guardada", "backup.downloaded": "Copia de seguridad descargada", "risk.mode_changed": "Modo de trabajo cambiado", "bot.saved": "Ajustes del bot guardados",
   "paper.order_filled": "Compra simulada ejecutada", "paper.order_rejected": "Orden rechazada", "paper.position_closed": "Posición cerrada", "paper.position_modified": "Salidas modificadas",
   "paper.account_reset": "Cuenta reiniciada", "risk.settings_changed": "Límites de riesgo cambiados", "risk.emergency_stop": "Parada de emergencia", "risk.emergency_released": "Operativa reanudada",
   "risk.breaker_tripped": "Circuit breaker activado", "risk.breaker_expired": "Circuit breaker levantado", "risk.breaker_rearmed": "Circuit breaker rearmado",
@@ -129,7 +122,7 @@ function Audit() {
                 <span className="font-medium">{ACTIONS[r.action] ?? r.action}</span>
                 {typeof r.detail.symbol === "string" && <span className="ml-2">{r.detail.symbol}</span>}
                 <span className="ml-2 text-xs text-faint">{fullDateTime(r.created_at)}</span>
-                {typeof r.detail.reason === "string" && <p className="text-xs text-soft">{ { manual: "Cierre manual", stop_loss: "Stop-loss", trailing_stop: "Trailing stop", take_profit: "Take-profit", emergency: "Parada de emergencia" }[r.detail.reason] ?? r.detail.reason}</p>}
+                {typeof r.detail.reason === "string" && <p className="text-xs text-soft">{ { manual: "Cierre manual", stop_loss: "Stop-loss", trailing_stop: "Trailing stop", take_profit: "Take-profit", emergency: "Parada de emergencia", strategy: "Regla de la estrategia", bot: "Decisión del bot", bot_stop: "Bot detenido a mano", bot_trim: "Pesaba demasiado" }[r.detail.reason] ?? r.detail.reason}</p>}
               </li>
             ))}
           </ul>
@@ -143,8 +136,11 @@ export default function SettingsPage() {
   const account = useAccount();
   return (
     <Page title="Ajustes">
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="gap-4 *:mb-4 *:break-inside-avoid lg:columns-2">
+        <Telegram />
         <Mobile />
+        <Backups />
+        <TwoSteps />
         <Connections />
         <Result of={account}>{(a) => <PaperReset key={a.started_at} a={a} />}</Result>
         <Audit />

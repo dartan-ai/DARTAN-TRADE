@@ -22,6 +22,10 @@ class Unauthorized(DartanError):
     status, code = 401, "unauthorized"
 
 
+class CodeRequired(Unauthorized):
+    code = "code_required"
+
+
 class Forbidden(DartanError):
     status, code = 403, "forbidden"
 

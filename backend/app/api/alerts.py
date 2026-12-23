@@ -1,13 +1,17 @@
+import re
+import secrets
 from typing import Literal
 
 from fastapi import APIRouter, Query
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, SecretStr, model_validator
 from sqlalchemy import func, select, update
 
 from app.alerts.service import KINDS, event_dict
 from app.api.deps import Ctx, CurrentUser, Db
-from app.core.errors import DartanError, NotFound, TooManyRequests
-from app.db.models import AlertEvent, AlertRule
+from app.core.clock import utcnow
+from app.core.errors import Conflict, DartanError, NotFound, TooManyRequests
+from app.db.audit import audit
+from app.db.models import AlertEvent, AlertRule, TelegramLink
 
 router = APIRouter(prefix="/alerts", tags=["alerts"])
 
@@ -41,6 +45,12 @@ class RuleBody(BaseModel):
 class RulePatch(BaseModel):
     enabled: bool | None = None
     telegram: bool | None = None
+    threshold: float | None = Field(default=None, gt=0, le=1e12, allow_inf_nan=False)
+    cooldown_minutes: int | None = Field(default=None, ge=0, le=10080)
+
+
+class TokenBody(BaseModel):
+    token: SecretStr = Field(max_length=100)
 
 
 def _rule(r: AlertRule) -> dict:
@@ -94,6 +104,13 @@ async def create(body: RuleBody, ctx: Ctx, user: CurrentUser, db: Db) -> dict:
 @router.patch("/rules/{rule_id}")
 async def patch(rule_id: int, body: RulePatch, user: CurrentUser, db: Db) -> dict:
     r = await _own(db, user.id, rule_id)
+    if body.threshold is not None:
+        if not KINDS[r.kind].threshold:
+            raise DartanError("Esta alerta no usa ningún valor")
+        if r.kind.startswith("rsi_") and body.threshold >= 100:
+            raise DartanError("El RSI va de 0 a 100")
+        if body.threshold != r.threshold:
+            r.triggered, r.last_fired_at = False, None  # con otro valor es una alerta nueva
     for k, v in body.model_dump(exclude_none=True).items():
         setattr(r, k, v)
     await db.commit()
@@ -124,6 +141,70 @@ async def mark_read(user: CurrentUser, db: Db) -> None:
         update(AlertEvent).where(AlertEvent.user_id == user.id, AlertEvent.read.is_(False)).values(read=True)
     )
     await db.commit()
+
+
+# Al conectar se envían a Telegram los avisos de la cuenta y del bot. Los del mercado son muchos: los elige la persona.
+ON_CONNECT = ("bot", "stop_loss", "take_profit", "loss_limit", "disconnect")
+
+
+@router.post("/telegram/connect")
+async def telegram_connect(body: TokenBody, ctx: Ctx, user: CurrentUser, db: Db) -> dict:
+    """Guarda el token cifrado y devuelve el enlace que la persona abre para enlazar su chat."""
+    if await ctx.store.incr(f"telegram-connect:{user.id}", 60) > 10:
+        raise TooManyRequests("Espera un minuto antes de volver a probar")
+    token = body.token.get_secret_value().strip()
+    if not re.fullmatch(r"\d{5,15}:[A-Za-z0-9_-]{30,60}", token):
+        raise DartanError("Eso no parece un token de BotFather. Es un número, dos puntos y unas 35 letras y cifras.")
+    me = await ctx.telegram.call(token, "getMe")
+    if not me:
+        raise DartanError("Telegram no reconoce ese token. Cópialo entero desde BotFather.")
+    link = await db.get(TelegramLink, user.id)
+    if link is None:
+        link = TelegramLink(user_id=user.id)
+        db.add(link)
+    link.token, link.bot_username = ctx.vault.seal(token), me["username"][:64]
+    link.chat_id = link.chat_name = None
+    link.updated_at = utcnow()
+    await db.commit()
+    code = secrets.token_hex(8)
+    await ctx.store.set(f"telegram-code:{user.id}", code, 30 * 60)
+    return {"bot": link.bot_username, "url": f"https://t.me/{link.bot_username}?start={code}", "code": code}
+
+
+@router.post("/telegram/detect")
+async def telegram_detect(ctx: Ctx, user: CurrentUser, db: Db) -> dict:
+    """Busca el mensaje con el código. Sin él no se enlaza ningún chat: a un bot puede escribirle cualquiera."""
+    if await ctx.store.incr(f"telegram-detect:{user.id}", 60) > 40:
+        raise TooManyRequests("Espera un minuto antes de volver a probar")
+    link = await db.get(TelegramLink, user.id)
+    code = await ctx.store.get(f"telegram-code:{user.id}")
+    token = ctx.vault.open(link.token) if link else None
+    if not code or not token:
+        raise Conflict("El enlace ha caducado. Pega el token otra vez.")
+    for u in await ctx.telegram.call(token, "getUpdates", allowed_updates=["message"]) or []:
+        m = u.get("message") or {}
+        chat = m.get("chat") or {}
+        if chat.get("type") != "private" or code not in (m.get("text") or ""):
+            continue
+        link.chat_id = str(chat["id"])
+        link.chat_name = (chat.get("first_name") or chat.get("username") or "tu chat")[:120]
+        await db.execute(update(AlertRule).where(AlertRule.user_id == user.id, AlertRule.kind.in_(ON_CONNECT)).values(telegram=True))
+        audit(db, user.id, "telegram.connected")
+        await db.commit()
+        await ctx.store.delete(f"telegram-code:{user.id}")
+        ctx.telegram.use(token, link.chat_id)
+        await ctx.telegram.send("DARTAN TRADE\nConectado. Aquí llegarán tus avisos.")
+        return {"connected": True, "chat": link.chat_name}
+    return {"connected": False, "chat": None}
+
+
+@router.delete("/telegram", status_code=204)
+async def telegram_forget(ctx: Ctx, user: CurrentUser, db: Db) -> None:
+    if link := await db.get(TelegramLink, user.id):
+        await db.delete(link)
+        audit(db, user.id, "telegram.disconnected")
+        await db.commit()
+    ctx.telegram.forget()
 
 
 @router.post("/telegram/test")

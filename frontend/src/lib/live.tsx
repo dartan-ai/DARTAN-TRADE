@@ -2,6 +2,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, type ReactNode, useContext, useEffect, useState, useSyncExternalStore } from "react";
+import { notify } from "./notify";
 import type { Quote } from "./types";
 
 /** Precios en memoria fuera de React: solo se vuelve a pintar lo que muestra el activo que cambia. */
@@ -60,6 +61,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
         } else if (topic === "alert") {
           qc.invalidateQueries({ queryKey: ["events"] });
           qc.invalidateQueries({ queryKey: ["rules"] });
+          notify(data.id, data.message, data.detail);
         } else if (topic === "account") for (const k of ["account", "trades", "equity", "risk"]) qc.invalidateQueries({ queryKey: [k] });
       };
       ws.onclose = () => {

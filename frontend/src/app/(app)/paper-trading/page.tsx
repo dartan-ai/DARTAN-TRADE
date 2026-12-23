@@ -73,7 +73,7 @@ function Ticket() {
   const s = parseDecimal(stop), t = parseDecimal(target), tr = parseDecimal(trail), q = parseDecimal(amount);
   const bad = (raw: string, v: number | null) => (raw !== "" && v === null ? "Usa un número positivo sin separador de miles" : null);
   const valid = symbol !== "" && s !== null && !bad(target, t) && !bad(trail, tr) && !bad(amount, q);
-  const body = { symbol, stop_loss: s, take_profit: t, trailing_pct: tr, qty: q, signal_id: signal };
+  const body = { symbol, stop_loss: s, take_profit: t, trailing_pct: tr, amount: q, signal_id: signal };
   // La consulta usa siempre un cuerpo completo: mientras se escribe, la clave queda en null.
   const key = useDeferredValue(valid ? JSON.stringify(body) : null);
   const preview = useQuery({
@@ -126,8 +126,8 @@ function Ticket() {
           Rellenar los dos precios por mí
         </Button>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Cantidad" error={bad(amount, q)} hint="Vacía, se calcula según tus límites de riesgo.">
-            {(id) => <input id={id} className="field" inputMode="decimal" placeholder="Automática" value={amount} onChange={(e) => setAmount(e.target.value)} />}
+          <Field label="Dinero que quieres gastar" error={bad(amount, q)} hint="Con la comisión incluida. Vacío, se calcula según tus límites de riesgo.">
+            {(id) => <input id={id} className="field" inputMode="decimal" placeholder="Automático" value={amount} onChange={(e) => setAmount(e.target.value)} />}
           </Field>
           <Field label="Límite que sube (%)" error={bad(trail, tr)} hint="Trailing stop. Sigue al precio cuando sube. Opcional.">
             {(id) => <input id={id} className="field" inputMode="decimal" value={trail} onChange={(e) => setTrail(e.target.value)} />}
@@ -142,7 +142,7 @@ function Ticket() {
             {p.fill && (
               <dl className="figures grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm">
                 {[
-                  ["Cantidad", `${qty(p.qty)}${p.sized_by ? "" : " (manual)"}`],
+                  ["Cantidad", qty(p.qty)],
                   ["Precio estimado", price(p.fill.price)],
                   ["Importe", money(p.fill.notional)],
                   ["Comisión de entrada", money(p.fill.fee)],

@@ -29,10 +29,12 @@ def create_app(settings: Settings | None = None, providers: list[MarketDataProvi
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         ctx = Container(settings, providers)
         app.state.container = ctx
+        await ctx.load_telegram()
         if settings.enable_background_tasks:
             ctx.live.start()
             ctx.news.start()
             ctx.logos.start()
+            ctx.backups.start()
         log.info(
             "started", providers=[p.name for p in ctx.providers], database=ctx.engine.dialect.name, store=ctx.store.kind
         )

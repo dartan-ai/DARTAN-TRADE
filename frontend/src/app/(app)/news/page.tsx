@@ -53,6 +53,25 @@ function MoodPanel({ d, asset, onAsset }: { d: NewsSummary; asset: string; onAss
   );
 }
 
+function Calendar({ d }: { d: NewsSummary }) {
+  const { events, checked } = d.calendar;
+  return (
+    <Panel title="Próximas decisiones de tipos">
+      {events.length ? (
+        <ul className="space-y-3 text-sm">
+          {events.map((e) => (
+            <li key={`${e.date}${e.bank}`} className="flex items-baseline justify-between gap-3">
+              <span><a href={e.url} target="_blank" rel="noopener noreferrer" className="font-medium hover:text-info">{new Date(`${e.date}T12:00:00Z`).toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" })}</a><span className="block text-xs text-faint">{e.bank}</span></span>
+              <span className={cx("shrink-0 text-xs", e.days <= 2 ? "text-caution" : "text-soft")}>{e.days === 0 ? "Hoy" : e.days === 1 ? "Mañana" : `En ${e.days} días`}</span>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="text-sm text-soft">Aún no están las fechas del próximo año.</p>}
+      <p className="mt-3 text-xs text-faint">Esos días el precio suele moverse más de lo normal, hacia cualquier lado. Fechas oficiales consultadas el {new Date(`${checked}T12:00:00Z`).toLocaleDateString("es-ES")}; pueden cambiar.</p>
+    </Panel>
+  );
+}
+
 function Sources({ d }: { d: NewsSummary }) {
   return (
     <Panel title="Fuentes">
@@ -141,6 +160,7 @@ export default function NewsPage() {
               </Panel>
               <div className="space-y-4">
                 <MoodPanel d={d} asset={asset} onAsset={setAsset} />
+                <Calendar d={d} />
                 <Sources d={d} />
                 <Method d={d} />
               </div>

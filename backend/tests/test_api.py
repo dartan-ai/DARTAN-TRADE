@@ -26,7 +26,7 @@ async def test_every_private_route_needs_a_session(anon, app):
         if path in public:
             continue
         for method in ops:
-            r = await anon.request(method, path.replace("{position_id}", "1").replace("{rule_id}", "1").replace("{run_id}", "1"), json={})
+            r = await anon.request(method, path.replace("{position_id}", "1").replace("{rule_id}", "1").replace("{run_id}", "1").replace("{name}", "x"), json={})
             assert r.status_code == 401, (method, path, r.status_code)
             checked += 1
     assert checked >= 25

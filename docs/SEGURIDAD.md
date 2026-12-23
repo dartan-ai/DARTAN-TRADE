@@ -8,7 +8,10 @@
 - **Todas las rutas privadas** exigen sesión. Una prueba recorre la API entera para comprobarlo.
 - **Origen comprobado** en escrituras y en el WebSocket.
 - **Entradas validadas** con Pydantic y consultas parametrizadas con SQLAlchemy.
-- **Secretos solo en variables de entorno.** El token de Telegram no llega al navegador ni a los registros.
+- **Verificación en dos pasos** opcional (TOTP, RFC 6238) con ocho códigos de recuperación. Cada código vale una vez y los intentos cuentan para el mismo límite que la contraseña.
+- **Sesión de 12 horas**, o de 30 días si se pide en ese dispositivo.
+- **Secretos cifrados** (Fernet) en la base de datos: token de Telegram y secreto del segundo paso. La clave está fuera de ella, en `DARTAN_SECRET_KEY` o `backend/dartan.key`. El token no vuelve a mostrarse ni aparece en los registros.
+- **Copias diarias** de la base de datos SQLite, comprobadas al guardarlas. No llevan la clave de cifrado, pero sí el resto de los datos: guárdalas en un sitio de confianza.
 - **Auditoría** de órdenes, rechazos, cierres y cambios de límites.
 - **Noticias como datos no fiables:** solo canales HTTPS, tamaño limitado, XML sin entidades externas, texto sin HTML y enlaces web sin credenciales.
 - **Contenedores** sin privilegios de administrador. Solo se publica el puerto de la web, y solo en `127.0.0.1`.
@@ -26,11 +29,10 @@
 
 1. Pon delante un proxy con HTTPS (Caddy, Nginx o Traefik).
 2. Define `DARTAN_ENVIRONMENT=production`, `DARTAN_COOKIE_SECURE=true`, `DARTAN_SETUP_TOKEN` y `DARTAN_ALLOWED_ORIGINS` con tu dominio.
-3. Programa copias de seguridad y prueba a restaurar una.
+3. Con PostgreSQL, programa copias con `pg_dump`. En cualquier caso, prueba a restaurar una.
 
 ## Pendiente
 
-- Segundo factor de autenticación: imprescindible antes de Live Trading.
 - Detrás del proxy de la web, la API ve una sola dirección, así que los límites por dirección son comunes a todos los clientes.
 - La política de contenido permite scripts en línea, que Next.js necesita sin una configuración con nonces.
 - Cifrado de claves de exchange: se hará con el módulo que las use. Hoy no se guarda ninguna.
