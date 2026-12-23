@@ -70,7 +70,17 @@ El móvil muestra la aplicación que está en marcha en el PC. Los datos y los c
 2. Instala `dartan-trade.apk` en el móvil y conéctalo a la misma wifi.
 3. Abre la app y pulsa **Buscar mi PC**. Entra con tu usuario y tu contraseña de siempre.
 
-`iniciar.cmd` vuelve a dejarla solo para el PC. El APK se compila con `gradle assembleRelease` en `android/`.
+### Desde fuera de casa
+
+[Tailscale](https://tailscale.com/download) une el PC y el móvil en una red privada cifrada, sin abrir puertos en el router.
+
+1. En el PC, haz doble clic en `remoto.cmd`. Si falta Tailscale, lo instala: pulsa **Sí** cuando Windows lo pida e inicia sesión en la página que se abre.
+2. En el móvil, instala Tailscale, inicia sesión con la misma cuenta y enciéndelo.
+3. En la app, escribe la dirección que muestra `remoto.cmd` (empieza por `100.`) y pulsa **Conectar**. Sirve en casa y fuera.
+
+Para apagarlo: `remoto.cmd -Quitar`.
+
+`iniciar.cmd` deja de aceptar conexiones de la wifi, pero no apaga el acceso con Tailscale. El APK se compila con `gradle assembleRelease` en `android/`.
 
 ## Instalación sin Docker (desarrollo)
 

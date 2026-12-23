@@ -54,6 +54,7 @@ async def status(ctx: Ctx, user: CurrentUser, db: Db) -> dict:
         "telegram_configured": ctx.telegram.configured,
         "telegram": {"bot": link.bot_username, "chat": link.chat_name} if link and link.chat_id else None,
         "mobile_url": s.mobile_url or None,
+        "remote_url": s.remote_url or None,
     }
 
 
