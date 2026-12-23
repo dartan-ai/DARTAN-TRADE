@@ -260,7 +260,7 @@ class BotService:
             if r is None:
                 continue
             if r.score > rules.LEAVE:
-                said[symbol] = ("hold", f"La tiene comprada y la mantiene: cumple {_many(r.score)}.")
+                said[symbol] = await self._trim(user_id, p, r, state, news)
                 continue
             try:
                 done = await self._paper.close(user_id, p.id, KEY)
@@ -302,6 +302,27 @@ class BotService:
             state["seen"] = candle  # si faltó algún activo se vuelve a mirar, sin repetir compras: el identificador es único por vela
         if not bought and not failed and not any(n[0] in ("buy", "sell") for n in news):
             self._note(state, "wait", None, state["headline"])
+
+    async def _trim(self, user_id: int, p: PaperPosition, r: rules.Reading, state: dict, news: list) -> tuple[str, str]:
+        """Mantiene la operación y, si ha crecido tanto que pesa demasiado, vende lo que sobra."""
+        keep = f"La tiene comprada y la mantiene: cumple {_many(r.score)}."
+        c, _, positions = await self._load(user_id)
+        m = self._money(c, positions)
+        value = next((i["value"] for i in m["open"] if i["id"] == p.id), 0.0)
+        part = rules.excess(value, m["equity"]) if m["fresh"] else 0.0
+        if not part:
+            return "hold", keep
+        try:
+            done = await self._paper.close(user_id, p.id, "bot_trim", qty=D(str(round(float(p.qty) * part, 8))))
+        except DartanError:
+            return "hold", keep  # la cerró su límite de pérdida o no hay precio: se vuelve a mirar mañana
+        text = (
+            f"Vende una parte de {p.symbol} porque ha subido tanto que ya era el {_pct(value / m['equity'] * 100, 0)} de su dinero. "
+            f"La deja en el {_pct(rules.ASSET_PCT, 0)} para no depender de una sola. {self._result(done)}"
+        )
+        news.append(("sell", p.symbol, text))
+        state["why"] = dict(list({**state.get("why", {}), str(done.id): text}.items())[-DIARY:])
+        return "sell", text
 
     @staticmethod
     def _explained(r: rules.Reading | None) -> list[dict]:

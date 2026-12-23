@@ -5,6 +5,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
+from uuid import uuid4
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -47,6 +48,7 @@ REASONS = {
     "strategy": "Regla de la estrategia",
     "bot": "Decisión del bot",
     "bot_stop": "Bot detenido a mano",
+    "bot_trim": "Pesaba demasiado",
 }
 CLOSED_BY = {  # motivos que generan un aviso
     "stop_loss": "al llegar a su límite de pérdida (stop-loss)",
@@ -395,7 +397,21 @@ class PaperService:
         self._changed(user_id)
         return p
 
-    async def close(self, user_id: int, position_id: int, reason: str = "manual") -> PaperPosition:
+    @staticmethod
+    def _split(p: PaperPosition, qty: Decimal) -> PaperPosition:
+        """Separa una parte de la posición, con su comisión y su riesgo, para venderla sin cerrar el resto."""
+        k = qty / p.qty
+        part = PaperPosition(
+            **{c.key: getattr(p, c.key) for c in PaperPosition.__table__.columns if c.key != "id"}
+            | {"client_order_id": f"parte-{uuid4().hex}", "qty": qty, "entry_fee": p.entry_fee * k, "initial_risk": p.initial_risk * k}
+        )
+        p.qty, p.entry_fee, p.initial_risk = p.qty - qty, p.entry_fee - part.entry_fee, p.initial_risk - part.initial_risk
+        return part
+
+    async def close(
+        self, user_id: int, position_id: int, reason: str = "manual", qty: Decimal | None = None
+    ) -> PaperPosition:
+        """Cierra la posición o, con `qty`, solo esa cantidad. Devuelve la operación cerrada."""
         async with self._locks[user_id]:
             async with self._sessions() as db:
                 p = await db.get(PaperPosition, position_id)
@@ -407,6 +423,12 @@ class PaperService:
                 a = await self._account(db, user_id, lock=True)
                 if p.generation != a.generation:
                     raise Conflict("La posición pertenece a una cuenta reiniciada")
+                if qty is not None and not 0 < qty <= p.qty:
+                    raise DartanError("La cantidad debe ser positiva y no superar la que tienes")
+                if qty is not None and qty < p.qty:
+                    p = self._split(p, qty)
+                    db.add(p)
+                    await db.flush()
                 f = simulate_fill(book, "sell", p.qty, a.fee_pct, a.slippage_bps)
                 p.status, p.exit_price, p.exit_reference, p.exit_fee = "closed", f.price, f.reference, f.fee
                 p.exit_reason, p.closed_at = reason, utcnow()

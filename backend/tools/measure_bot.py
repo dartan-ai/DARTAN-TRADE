@@ -67,6 +67,12 @@ def simulate(data: dict[str, dict], start: int, end: int, budget: float = BUDGET
         seen = {a: d[prev] for a, d in data.items() if prev in d and a in now} if prev else {}
         for a in [a for a in held if a in seen and seen[a][3] <= rules.LEAVE]:
             sell(a, now[a][0])
+        for a in [a for a in held if a in seen]:
+            q, entry, stop = held[a]
+            if part := rules.excess(q * seen[a][2], curve[prev]):
+                held[a] = (q * part, entry, stop)
+                sell(a, now[a][0])
+                held[a] = (q * (1 - part), entry, stop)
         if not paused and rules.LEADER in seen and seen[rules.LEADER][3] >= rules.LEADER_MIN:
             for a in sorted((a for a in seen if a not in held and seen[a][3] >= rules.ENTER), key=lambda a: (-seen[a][3], -seen[a][5])):
                 far = rules.stop_distance(seen[a][4])

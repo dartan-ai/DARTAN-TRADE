@@ -145,6 +145,8 @@ function Past({ b }: { b: BotView }) {
       </div>
       <div className="max-w-[80ch] space-y-2 border-t border-line p-4 text-sm text-soft lg:px-5">
         <p>Su punto fuerte ha sido perder poco cuando todo cae. No está demostrado que gane: son pocas operaciones y el resultado puede deberse a la suerte. Pierde más veces de las que gana y depende de unas pocas subidas grandes.</p>
+        <p>También se probó con criptomonedas que nunca había usado, de 2020 a 2025: ganó en 53 de cada 100 periodos de un año, casi como lanzar una moneda.</p>
+        <p>Un mal día puede doler: en esa prueba llegó a perder un 22 % en 24 horas. Para no depender de una sola, si una criptomoneda pasa del 35 % de su dinero, vende lo que sobra.</p>
         <p>Opera poco a propósito. Las reglas que compran y venden varias veces al día perdieron dinero en todas las pruebas, porque cada compra y su venta cuestan alrededor de un {pct(2 * b.evidence.fee_pct, false, 1)} en comisiones.</p>
       </div>
     </Panel>

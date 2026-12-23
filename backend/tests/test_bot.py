@@ -52,6 +52,11 @@ def test_risk_falls_as_it_wins_and_never_rises():
     assert rules.order_value(400, 200, 0, 0.2, 0.8)[0] == pytest.approx(rules.order_value(200, 200, 0, 0.2, 0.8)[0])
 
 
+def test_excess_only_when_it_weighs_too_much():
+    assert rules.excess(70, 200) == 0 and rules.excess(100, 200) == pytest.approx(0.5)  # de 100 a 50: el 25 %
+    assert rules.excess(20, 50) == 0  # sobran 7,5: no llega al mínimo de venta
+
+
 # ---- servicio ---------------------------------------------------------------------------
 @pytest.fixture
 def market(ctx, provider, monkeypatch):
@@ -143,6 +148,26 @@ async def test_stop_loss_is_told_in_the_diary(client, ctx, provider, market):
     b = await bot(client)
     assert b["open"] == [] and any("límite de pérdida" in d["text"] and d["kind"] == "sell" for d in b["diary"])
     assert -6 < b["pnl"] < -3
+
+
+async def test_sells_the_excess_when_one_coin_weighs_too_much(client, ctx, provider, market):
+    await client.put("/api/bot", json=ON)
+    await market(ETH=0)
+    before = (await bot(client))["open"][0]
+    cash = (await client.get("/api/paper/account")).json()["cash"]
+    await set_price(ctx, provider, "BTC/USD", 8000)
+    await market()
+    b = await bot(client)
+    (left,), (part,) = b["open"], b["closed"]
+    assert left["id"] == before["id"] and left["stop_loss"] == before["stop_loss"]
+    assert left["value"] / b["equity"] == pytest.approx(0.25, abs=0.01)
+    assert left["qty"] + part["qty"] == pytest.approx(before["qty"]) and left["entry_fee"] + part["entry_fee"] == pytest.approx(before["entry_fee"])
+    assert part["exit_reason"] == "bot_trim" and "una parte" in part["why"] and part["pnl"] > 0
+    gained = (await client.get("/api/paper/account")).json()["cash"] - cash
+    assert gained == pytest.approx(part["qty"] * part["exit_price"] - part["exit_fee"], abs=0.01)
+    await ctx.bot.step()
+    await market()
+    assert len((await bot(client))["closed"]) == 1  # ya no sobra nada
 
 
 async def test_price_that_already_moved_is_not_chased(client, ctx, provider, market, monkeypatch):
