@@ -89,7 +89,6 @@ jobs:
       # Un Tailscale de mentira: comprueba el recorrido del script, no la red privada.
       - name: Fuera de casa, con Tailscale
         run: |
-          $env:ProgramFiles = Join-Path $env:RUNNER_TEMP "Archivos de programa"
           $env:FALSO = Join-Path $env:RUNNER_TEMP "falso"
           New-Item -ItemType Directory -Force "$env:ProgramFiles\Tailscale", $env:FALSO | Out-Null
           Add-Type -OutputAssembly "$env:ProgramFiles\Tailscale\tailscale.exe" -OutputType ConsoleApplication -TypeDefinition @'
