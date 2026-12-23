@@ -8,11 +8,12 @@ Plataforma de análisis de mercado, señales explicables y simulación de operac
 
 | Sección | Estado |
 |---|---|
-| Dashboard, Markets, Charts, Technical Analysis, Trading Signals | Funciona |
-| Paper Trading, Portfolio, Risk Management, Alerts, Trade History, Settings | Funciona |
-| Strategies, Backtesting | Funciona |
-| AI Intelligence, News & Sentiment | Funciona |
-| Live Trading | Pendiente, fase 4. Deshabilitado |
+| Inicio, Precios, Gráfico, Análisis técnico, Señales | Funciona |
+| Practicar, Mi cartera, Límites de riesgo, Avisos, Historial, Ajustes | Funciona |
+| Estrategias, Probar con el pasado | Funciona |
+| Análisis con IA, Noticias | Funciona |
+| App Android para usarla desde el móvil | Funciona en la misma wifi que el PC |
+| Trading real | Pendiente, fase 4. Deshabilitado |
 
 Los datos vienen de **Kraken**, con los datos públicos de **Binance** como respaldo. Ninguno necesita cuenta. El histórico largo del backtesting sale de Binance (BTC/USDT, por ejemplo), porque Kraken solo publica las últimas 720 velas. La capitalización y la dominancia vienen de CoinGecko.
 
@@ -52,6 +53,16 @@ Necesitas Git, Python 3.12 o posterior y Node.js 22 o posterior. Clona el reposi
 - Los datos se guardan en `backend/dartan.db` y los registros en `.local`.
 - Para actualizar, ejecuta `git pull` y vuelve a abrir `iniciar.cmd`.
 
+## Usarla en el móvil Android
+
+El móvil muestra la aplicación que está en marcha en el PC. Los datos y los cálculos siguen en el PC, que tiene que estar encendido.
+
+1. En el PC, haz doble clic en `movil.cmd` en lugar de `iniciar.cmd`. La primera vez Windows pide permiso: pulsa **Sí**.
+2. Instala `dartan-trade.apk` en el móvil y conéctalo a la misma wifi.
+3. Abre la app y pulsa **Buscar mi PC**. Entra con tu usuario y tu contraseña de siempre.
+
+`iniciar.cmd` vuelve a dejarla solo para el PC. El APK se compila con `gradle assembleRelease` en `android/`.
+
 ## Instalación sin Docker (desarrollo)
 
 Necesitas Python 3.12 o posterior y Node.js 22. Usa SQLite y caché en memoria. Los comandos son para PowerShell.
@@ -79,7 +90,7 @@ En macOS o Linux, activa el entorno con `source .venv/bin/activate`. La API qued
 
 1. Crea un bot con [@BotFather](https://t.me/BotFather) y escríbele un mensaje desde tu cuenta.
 2. Pon el token en `DARTAN_TELEGRAM_BOT_TOKEN` y tu identificador de chat en `DARTAN_TELEGRAM_CHAT_ID`.
-3. Reinicia la API y pulsa **Enviar prueba** en Settings.
+3. Reinicia la API y pulsa **Enviar prueba** en Ajustes.
 
 ## Pruebas
 

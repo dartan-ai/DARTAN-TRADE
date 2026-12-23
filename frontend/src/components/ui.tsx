@@ -2,18 +2,18 @@
 
 import { AlertTriangle, ArrowDownRight, ArrowRight, ArrowUpRight, LoaderCircle } from "lucide-react";
 import { type ButtonHTMLAttributes, type ReactNode, useEffect, useId, useRef } from "react";
-import type { Side, Timeframe, Trend } from "@/lib/types";
+import type { Timeframe, Trend } from "@/lib/types";
 import { TIMEFRAMES } from "@/lib/types";
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
 export function Page({ title, intro, actions, children }: { title: string; intro?: ReactNode; actions?: ReactNode; children: ReactNode }) {
   return (
-    <div className="mx-auto w-full max-w-[1760px] space-y-4 p-4 lg:p-5">
+    <div className="mx-auto w-full max-w-[1600px] space-y-5 p-4 lg:p-8">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold">{title}</h1>
-          {intro && <p className="mt-1 max-w-[75ch] text-sm text-soft">{intro}</p>}
+          <h1 className="text-2xl font-bold tracking-tight lg:text-3xl">{title}</h1>
+          {intro && <p className="mt-1.5 max-w-[70ch] text-sm text-soft lg:text-base">{intro}</p>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </header>
@@ -26,20 +26,20 @@ export function Panel({
   title, aside, children, className, flush,
 }: { title?: ReactNode; aside?: ReactNode; children: ReactNode; className?: string; flush?: boolean }) {
   return (
-    <section className={cx("min-w-0 rounded border border-line bg-panel", className)}>
+    <section className={cx("min-w-0 overflow-clip rounded-2xl border border-line bg-panel", className)}>
       {title && (
-        <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line px-4 py-2">
-          <h2 className="text-sm font-semibold">{title}</h2>
+        <div className="flex min-h-13 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line px-4 py-2.5 lg:px-5">
+          <h2 className="text-base font-semibold">{title}</h2>
           {aside && <div className="flex items-center gap-2 text-xs text-faint">{aside}</div>}
         </div>
       )}
-      <div className={flush ? "" : "p-4"}>{children}</div>
+      <div className={flush ? "" : "p-4 lg:p-5"}>{children}</div>
     </section>
   );
 }
 
 const VARIANTS = {
-  primary: "bg-info-deep text-white hover:bg-[#2a6fca]",
+  primary: "bg-brand font-semibold text-on-brand hover:bg-brand-hover",
   buy: "bg-[#12805e] text-white hover:bg-[#169670]",
   danger: "bg-[#b8343c] text-white hover:bg-[#cc4048]",
   outline: "border border-line text-ink hover:bg-raised",
@@ -55,8 +55,8 @@ export function Button({
       {...rest}
       disabled={rest.disabled || busy}
       className={cx(
-        "inline-flex items-center justify-center gap-1.5 rounded-sm font-medium transition-colors disabled:opacity-45",
-        small ? "h-7 px-2.5 text-xs" : "h-9 px-3.5 text-sm",
+        "inline-flex items-center justify-center gap-1.5 rounded-sm font-medium transition-[background-color,color,opacity] duration-150 active:opacity-75 disabled:opacity-45",
+        small ? "h-8 px-3 text-xs pointer-coarse:h-11 pointer-coarse:text-sm" : "h-10 px-4 text-sm pointer-coarse:h-12 pointer-coarse:text-base",
         VARIANTS[variant],
         className,
       )}
@@ -71,7 +71,7 @@ export function Field({ label, hint, error, children }: { label: string; hint?: 
   const id = useId();
   return (
     <div>
-      <label htmlFor={id} className="mb-1 block text-xs font-medium text-soft">
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-soft">
         {label}
       </label>
       {children(id)}
@@ -84,7 +84,7 @@ export function Notice({ kind = "info", children, action }: { kind?: "info" | "w
   const styles = { info: "border-info/40 bg-info/8", warning: "border-caution/45 bg-caution/8", error: "border-down/45 bg-down/8" };
   const tint = { info: "text-info", warning: "text-caution", error: "text-down" };
   return (
-    <div role={kind === "error" ? "alert" : undefined} className={cx("flex items-start gap-2.5 rounded border px-3 py-2.5 text-sm", styles[kind])}>
+    <div role={kind === "error" ? "alert" : undefined} className={cx("flex items-start gap-2.5 rounded-xl border px-3.5 py-3 text-sm", styles[kind])}>
       <AlertTriangle className={cx("mt-0.5 size-4 shrink-0", tint[kind])} aria-hidden />
       <div className="min-w-0 flex-1">{children}</div>
       {action}
@@ -158,10 +158,6 @@ export function TrendTag({ direction, children }: { direction: Trend | null; chi
   );
 }
 
-export function SideTag({ side }: { side: Side }) {
-  return <TrendTag direction={side === "long" ? "up" : "down"}>{side === "long" ? "Señal alcista" : "Señal bajista"}</TrendTag>;
-}
-
 export function TimeframePicker({ value, onChange, options = TIMEFRAMES }: { value: Timeframe; onChange: (t: Timeframe) => void; options?: Timeframe[] }) {
   return (
     <div role="group" aria-label="Temporalidad" className="flex overflow-x-auto rounded-sm border border-line">
@@ -171,7 +167,7 @@ export function TimeframePicker({ value, onChange, options = TIMEFRAMES }: { val
           type="button"
           aria-pressed={t === value}
           onClick={() => onChange(t)}
-          className={cx("h-8 min-w-9 px-2 text-xs", t === value ? "bg-info-deep font-semibold text-white" : "text-soft hover:bg-raised hover:text-ink")}
+          className={cx("h-9 min-w-10 px-2.5 text-xs pointer-coarse:h-11 pointer-coarse:min-w-11 pointer-coarse:text-sm", t === value ? "bg-raised font-semibold text-brand" : "text-soft hover:bg-raised hover:text-ink")}
         >
           {t}
         </button>
@@ -189,9 +185,9 @@ export function Toggle({ checked, onChange, label, disabled }: { checked: boolea
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={cx("relative h-5 w-9 shrink-0 rounded-full border transition-colors disabled:opacity-40", checked ? "border-info-deep bg-info-deep" : "border-line bg-raised")}
+      className={cx("relative h-6 w-11 shrink-0 rounded-full border transition-colors before:absolute before:-inset-2.5 disabled:opacity-40", checked ? "border-brand bg-brand" : "border-line bg-raised")}
     >
-      <span className={cx("absolute top-0.5 size-3.5 rounded-full bg-ink transition-[left]", checked ? "left-[1.1rem]" : "left-0.5")} />
+      <span className={cx("absolute top-0.5 size-4.5 rounded-full transition-[left]", checked ? "left-[1.4rem] bg-on-brand" : "left-0.5 bg-ink")} />
     </button>
   );
 }
@@ -199,9 +195,9 @@ export function Toggle({ checked, onChange, label, disabled }: { checked: boolea
 export function Stat({ label, value, sub, className }: { label: string; value: ReactNode; sub?: ReactNode; className?: string }) {
   return (
     <div className={cx("figures min-w-0", className)}>
-      <div className="text-xs text-faint">{label}</div>
-      <div className="mt-0.5 text-lg font-semibold leading-tight">{value}</div>
-      {sub && <div className="mt-0.5 text-xs text-soft">{sub}</div>}
+      <div className="text-sm text-faint">{label}</div>
+      <div className="mt-1 text-xl font-semibold leading-tight">{value}</div>
+      {sub && <div className="mt-1 text-sm text-soft">{sub}</div>}
     </div>
   );
 }
@@ -219,7 +215,7 @@ export function Confirm({
     if (!open && d?.open) d.close();
   }, [open]);
   return (
-    <dialog ref={ref} onClose={onClose} className="m-auto w-[min(92vw,30rem)] rounded border border-line bg-panel p-0 text-ink backdrop:bg-black/65">
+    <dialog ref={ref} onClose={onClose} className="m-auto w-[min(92vw,30rem)] rounded-2xl border border-line bg-panel p-0 text-ink backdrop:bg-black/70">
       <div className="space-y-4 p-5">
         <h2 className="text-base font-semibold">{title}</h2>
         <div className="space-y-3 text-sm text-soft">{children}</div>

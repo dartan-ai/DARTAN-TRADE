@@ -32,8 +32,8 @@ function Card({ s, runs, open }: { s: StrategyInfo; runs: BacktestRow[]; open: n
       title={s.name}
       aside={
         <>
-          <span className={enabled ? "text-up" : undefined}>{enabled ? "Activa en Paper Trading" : "Desactivada"}</span>
-          <Toggle checked={enabled} label={`Ejecutar ${s.name} en Paper Trading`} disabled={save.isPending || invalid || (!enabled && !symbols.length)} onChange={(v) => save.mutate(v)} />
+          <span className={enabled ? "text-up" : undefined}>{enabled ? "Activa en la cuenta de práctica" : "Desactivada"}</span>
+          <Toggle checked={enabled} label={`Ejecutar ${s.name} en la cuenta de práctica`} disabled={save.isPending || invalid || (!enabled && !symbols.length)} onChange={(v) => save.mutate(v)} />
         </>
       }
     >
@@ -59,7 +59,7 @@ function Card({ s, runs, open }: { s: StrategyInfo; runs: BacktestRow[]; open: n
               })}
             </ul>
           ) : <p className="text-sm text-soft">Sin probar. No la actives sin haberla probado antes.</p>}
-          <Link href={`/backtesting?strategy=${s.key}`} className="mt-2 inline-block text-sm text-info hover:underline">Probar en Backtesting</Link>
+          <Link href={`/backtesting?strategy=${s.key}`} className="mt-2 inline-block text-sm text-info hover:underline">Probar con el pasado</Link>
         </div>
         <div className="space-y-3 border-t border-line pt-3">
           <h3 className="text-xs font-medium text-soft">Dónde se ejecuta</h3>
@@ -107,8 +107,8 @@ export default function StrategiesPage() {
   const open = useStrategyPositions();
   return (
     <Page
-      title="Strategies"
-      intro="Reglas de entrada y salida que puedes ajustar, probar y ejecutar en Paper Trading. Al activar una, compra y vende sola en la cuenta simulada cuando cierra una vela, y cada compra pasa por tus límites de riesgo."
+      title="Estrategias"
+      intro="Reglas de entrada y salida que puedes ajustar, probar y ejecutar en la cuenta de práctica. Al activar una, compra y vende sola en la cuenta simulada cuando cierra una vela, y cada compra pasa por tus límites de riesgo."
     >
       <Result of={catalog}>
         {(all) => (

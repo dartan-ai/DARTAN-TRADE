@@ -3,6 +3,7 @@
 import { ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { AssetLogo, AssetName } from "@/components/asset-logo";
 import { cx, Empty, Field, Notice, Page, Panel, Result } from "@/components/ui";
 import { useNews, useNewsSummary } from "@/lib/api";
 import { ago, fullDateTime, num, pct } from "@/lib/format";
@@ -38,8 +39,8 @@ function MoodPanel({ d, asset, onAsset }: { d: NewsSummary; asset: string; onAss
             <ul className="mt-4 border-t border-line pt-2">
               {assets.slice(0, 8).map((a) => (
                 <li key={a.asset}>
-                  <button type="button" aria-pressed={a.asset === asset} onClick={() => onAsset(a.asset === asset ? "" : a.asset)} className={cx("grid w-full grid-cols-[3rem_minmax(0,1fr)_5.5rem] items-center gap-3 rounded-sm px-2 py-1.5 text-left text-sm hover:bg-raised", a.asset === asset && "bg-raised")}>
-                    <strong className="font-semibold">{a.asset}</strong><MoodBar m={a} /><span className="text-right text-xs text-faint">{a.stories} {a.stories === 1 ? "historia" : "historias"}</span>
+                  <button type="button" aria-pressed={a.asset === asset} onClick={() => onAsset(a.asset === asset ? "" : a.asset)} className={cx("grid w-full grid-cols-[4.5rem_minmax(0,1fr)_5.5rem] items-center gap-3 rounded-sm px-2 py-1.5 text-left text-sm hover:bg-raised", a.asset === asset && "bg-raised")}>
+                    <AssetName symbol={a.asset} size={18} /><MoodBar m={a} /><span className="text-right text-xs text-faint">{a.stories} {a.stories === 1 ? "historia" : "historias"}</span>
                   </button>
                 </li>
               ))}
@@ -92,7 +93,7 @@ function Row({ n, topics }: { n: NewsRow; topics: Record<string, string> }) {
         <time dateTime={n.published_at} title={fullDateTime(n.published_at)}>{n.old ? fullDateTime(n.published_at) : ago(n.published_at)}</time>
         {n.old && <span className="text-caution">Antigua</span>}
         <span>{topics[n.topic] ?? n.topic}</span>
-        {n.assets.length > 0 && <span className="font-medium text-soft">{n.assets.join(", ")}</span>}
+        {n.assets.length > 0 && <span className="font-medium text-soft">{n.assets.map((a) => <span key={a} className="mr-2 inline-flex items-center gap-1 whitespace-nowrap"><AssetLogo symbol={a} size={14} />{a}</span>)}</span>}
         {n.event && <span className="rounded-sm bg-caution/12 px-1.5 py-0.5 font-medium text-caution" title="Este tipo de suceso suele mover el mercado">{n.event}</span>}
         {n.repeated && <span>También en otro medio</span>}
       </div>
@@ -120,7 +121,7 @@ export default function NewsPage() {
   const news = useNews({ hours, topic, asset, sentiment: feel, events: events ? "true" : "", limit: 200 });
   const filtered = !!(topic || asset || feel || events);
   return (
-    <Page title="News & Sentiment" intro="Prensa cripto, bancos centrales y reguladores, con su fuente, su fecha y el enlace original.">
+    <Page title="Noticias" intro="Prensa cripto, bancos centrales y reguladores, con su fuente, su fecha y el enlace original.">
       <Result of={summary}>
         {(d) => (
           <>
@@ -131,7 +132,7 @@ export default function NewsPage() {
                   <div className="w-36"><Field label="Periodo">{(id) => <select id={id} className="field" value={hours} onChange={(e) => setHours(Number(e.target.value))}><option value={24}>24 horas</option><option value={168}>7 días</option><option value={720}>30 días</option></select>}</Field></div>
                   <div className="w-44"><Field label="Tema">{(id) => <select id={id} className="field" value={topic} onChange={(e) => setTopic(e.target.value)}><option value="">Todos</option>{Object.entries(d.topics).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}</Field></div>
                   <div className="w-36"><Field label="Sentimiento">{(id) => <select id={id} className="field" value={feel} onChange={(e) => setFeel(e.target.value)}><option value="">Todos</option>{ORDER.map((k) => <option key={k} value={k}>{FEEL[k].text}</option>)}</select>}</Field></div>
-                  <label className="flex h-9 items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-info-deep" checked={events} onChange={(e) => setEvents(e.target.checked)} /> Solo las que pueden mover el mercado</label>
+                  <label className="flex h-10 items-center gap-2 text-sm pointer-coarse:h-12"><input type="checkbox" className="size-4 accent-brand" checked={events} onChange={(e) => setEvents(e.target.checked)} /> Solo las que pueden mover el mercado</label>
                   {asset && <button type="button" className="h-9 text-sm text-info hover:underline" onClick={() => setAsset("")}>Quitar filtro de {asset}</button>}
                 </div>
                 <Result of={news}>

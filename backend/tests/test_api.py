@@ -289,6 +289,17 @@ async def test_disconnect_alert_and_recovery(client, ctx, provider):
     assert "vuelven" in msgs[0] and "ningún proveedor responde" in msgs[1]
 
 
+async def test_the_open_chart_gets_live_prices_without_being_listed(client, ctx, provider):
+    provider.prices["SOL/USD"] = 50.0
+    assert "SOL/USD" not in (await ctx.live._assignment())["fake"]
+    assert (await client.get("/api/market/candles", params={"symbol": "SOL/USD", "timeframe": "1h"})).status_code == 200
+    assert "SOL/USD" in (await ctx.live._assignment())["fake"]
+    await ctx.live._poll_loop()
+    assert ctx.market.cached_quote("SOL/USD").last == 50.0
+    ctx.live._viewed["SOL/USD"] -= 3600
+    assert "SOL/USD" not in (await ctx.live._assignment())["fake"]
+
+
 async def test_telegram(client):
     assert (await client.post("/api/alerts/telegram/test")).json()["status"] == "not_configured"
     seen = []

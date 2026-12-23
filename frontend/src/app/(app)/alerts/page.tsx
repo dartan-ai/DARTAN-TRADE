@@ -85,9 +85,8 @@ export default function AlertsPage() {
   return (
     <Page title="Avisos" intro="Elige qué quieres vigilar y la aplicación te avisa cuando ocurre. Un aviso cuenta lo que ha pasado, no lo que va a pasar.">
       <SignalGuide />
-      <div className="grid items-start gap-4 xl:grid-cols-[22rem_minmax(0,1fr)]">
-        <NewRule />
-        <div className="min-w-0 space-y-4">
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_24rem]">
+        <div className="flex min-w-0 flex-col gap-5">
           {error && <Notice kind="error">{error.message}</Notice>}
           <Panel title="Mis alertas" flush>
             <Result of={rules}>
@@ -98,7 +97,7 @@ export default function AlertsPage() {
                     <tbody>
                       {rows.map((r) => (
                         <tr key={r.id} className={cx(!r.enabled && "text-faint")}>
-                          <td className="whitespace-normal! font-medium">{r.label} {r.threshold !== null && (r.kind.startsWith("rsi") ? num(r.threshold, 0) : price(r.threshold))}</td>
+                          <td className="min-w-48 whitespace-normal! font-medium">{r.label} {r.threshold !== null && (r.kind.startsWith("rsi") ? num(r.threshold, 0) : price(r.threshold))}</td>
                           <td>{describe(r)}</td>
                           <td className="text-soft">{r.last_fired_at ? fullDateTime(r.last_fired_at) : "Nunca"}</td>
                           <td><Toggle label={`Telegram para ${r.label}`} checked={r.telegram} disabled={!status.data?.telegram_configured && !r.telegram} onChange={(v) => patch.mutate({ id: r.id, telegram: v })} /></td>
@@ -112,12 +111,12 @@ export default function AlertsPage() {
               ) : <Empty>No tienes alertas. Crea la primera con el formulario.</Empty>}
             </Result>
           </Panel>
-          <Panel title="Avisos" flush aside={!!events.data?.unread && <Button small onClick={() => read.mutate(undefined)}>Marcar {events.data.unread} como leídos</Button>}>
+          <Panel title="Lo que ha pasado" className="-order-1" flush aside={!!events.data?.unread && <Button small onClick={() => read.mutate(undefined)}>Marcar {events.data.unread} como leídos</Button>}>
             <Result of={events}>
               {(d) => d.events.length ? (
                 <ul>
                   {d.events.map((e) => (
-                    <li key={e.id} className="flex items-start gap-3 border-b border-line/60 px-4 py-2.5 text-sm last:border-b-0">
+                    <li key={e.id} className="flex items-start gap-3 border-b border-line/60 px-4 py-3.5 text-sm last:border-b-0">
                       <span className={cx("mt-1.5 size-2 shrink-0 rounded-full", e.read ? "bg-line" : e.severity === "critical" ? "bg-down" : e.severity === "warning" ? "bg-caution" : "bg-info")}><span className="sr-only">{e.read ? "Leído" : "Sin leer"}</span></span>
                       <div className="min-w-0 flex-1">
                         <p className="font-medium">{e.message}</p>
@@ -131,6 +130,7 @@ export default function AlertsPage() {
             </Result>
           </Panel>
         </div>
+        <NewRule />
       </div>
     </Page>
   );

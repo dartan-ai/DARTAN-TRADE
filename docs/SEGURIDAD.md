@@ -14,6 +14,14 @@
 - **Contenedores** sin privilegios de administrador. Solo se publica el puerto de la web, y solo en `127.0.0.1`.
 - **Producción** no arranca con cookies inseguras, sin código de instalación o con datos simulados.
 
+## Acceso desde el móvil
+
+- Está apagado salvo que se arranque con `movil.cmd`. Exige que ya exista la cuenta de propietario.
+- La regla del cortafuegos abre solo el puerto 55055, en redes marcadas como privadas y para dispositivos de la misma red. Se quita con `Remove-NetFirewallRule -DisplayName "DARTAN TRADE movil"`.
+- La conexión es HTTP sin cifrar: quien controle esa red podría leer la contraseña. Úsalo solo en la wifi de casa.
+- La app Android solo admite HTTP con direcciones privadas, solo carga el PC elegido y abre los demás enlaces en el navegador.
+- **Buscar mi PC** elige el primer equipo de la red que responde como la aplicación. Otro equipo de la misma red podría hacerse pasar por ella.
+
 ## Antes de abrirla a Internet
 
 1. Pon delante un proxy con HTTPS (Caddy, Nginx o Traefik).

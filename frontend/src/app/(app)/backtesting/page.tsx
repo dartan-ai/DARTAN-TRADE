@@ -3,6 +3,7 @@
 import { Download, FileText } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
+import { AssetLogo } from "@/components/asset-logo";
 import { BacktestResult, METHODS, VerdictTag } from "@/components/backtest";
 import { SymbolSelect } from "@/components/market";
 import { Button, cx, Empty, Field, Loading, Notice, Page, Panel, Result, TimeframePicker } from "@/components/ui";
@@ -18,7 +19,7 @@ const since = (tf: Timeframe) => {
   d.setUTCFullYear(d.getUTCFullYear() - (YEARS[tf] ?? 2));
   return d.toISOString().slice(0, 10);
 };
-const LINK = "inline-flex h-9 items-center gap-1.5 rounded-sm border border-line px-3.5 text-sm font-medium hover:bg-raised";
+const LINK = "inline-flex h-10 items-center gap-1.5 rounded-sm border pointer-coarse:h-12 border-line px-3.5 text-sm font-medium hover:bg-raised";
 
 function Form({ catalog, running, onStart }: { catalog: StrategyInfo[]; running: boolean; onStart: (id: number) => void }) {
   const asked = useSearchParams().get("strategy");
@@ -75,14 +76,14 @@ function Form({ catalog, running, onStart }: { catalog: StrategyInfo[]; running:
               const fits = s.timeframes.includes(tf);
               return (
                 <label key={s.key} className={cx("flex items-center gap-2 text-sm", !fits && "text-faint")}>
-                  <input type="checkbox" className="size-4 accent-info-deep" disabled={!fits} checked={fits && chosen.includes(s.key)} onChange={(e) => setChosen(e.target.checked ? [...chosen, s.key] : chosen.filter((k) => k !== s.key))} />
+                  <input type="checkbox" className="size-4 accent-brand" disabled={!fits} checked={fits && chosen.includes(s.key)} onChange={(e) => setChosen(e.target.checked ? [...chosen, s.key] : chosen.filter((k) => k !== s.key))} />
                   {s.name}
                   {!fits && <span className="text-xs">no admite {tf}</span>}
                 </label>
               );
             })}
           </div>
-          <p className="mt-2 text-xs text-faint">Se usan los parámetros guardados en Strategies.{method !== "fixed" && " Los que tienen rejilla se eligen solos en cada periodo de entrenamiento."}</p>
+          <p className="mt-2 text-xs text-faint">Se usan los parámetros guardados en Estrategias.{method !== "fixed" && " Los que tienen rejilla se eligen solos en cada periodo de entrenamiento."}</p>
         </fieldset>
         <details className="border-t border-line pt-3">
           <summary className="text-sm text-soft hover:text-ink">Capital, costes y riesgo</summary>
@@ -94,7 +95,7 @@ function Form({ catalog, running, onStart }: { catalog: StrategyInfo[]; running:
             {cost("risk", "Riesgo por operación (%)", risk.data && editable(risk.data.settings.risk_per_trade_pct))}
             {cost("exposure", "Exposición máxima (%)", risk.data && editable(risk.data.settings.max_asset_exposure_pct))}
           </div>
-          <p className="mt-2 text-xs text-faint">Lo que dejes vacío sale de tu cuenta simulada y de Risk Management.</p>
+          <p className="mt-2 text-xs text-faint">Lo que dejes vacío sale de tu cuenta simulada y de Límites de riesgo.</p>
         </details>
         {wrong && <Notice kind="error">Revisa capital, costes y riesgo: usa números sin separador de miles.</Notice>}
         {launch.error && <Notice kind="error">{launch.error.message}</Notice>}
@@ -117,7 +118,7 @@ function History({ rows, selected, onSelect }: { rows: BacktestRow[]; selected: 
         return (
           <li key={r.id} className="border-b border-line/60 last:border-b-0">
             <button type="button" aria-pressed={r.id === selected} onClick={() => onSelect(r.id)} className={cx("w-full px-4 py-2.5 text-left text-sm hover:bg-raised/60", r.id === selected && "bg-raised shadow-[inset_2px_0_0_var(--color-info)]")}>
-              <span className="flex justify-between gap-2"><strong className="font-semibold">{r.symbol} {r.timeframe}</strong><span className="text-xs text-faint">{ago(r.created_at)}</span></span>
+              <span className="flex justify-between gap-2"><strong className="inline-flex items-center gap-1.5 font-semibold"><AssetLogo symbol={r.symbol} size={16} />{r.symbol} {r.timeframe}</strong><span className="text-xs text-faint">{ago(r.created_at)}</span></span>
               <span className="mt-0.5 flex justify-between gap-2 text-xs text-soft">
                 <span>{METHODS[r.method].label}, {all.length === 1 ? all[0]!.name : all.length ? `${all.length} estrategias` : STATUS[r.status]}</span>
                 {all.length === 1 && <span className="figures">{pct(all[0]!.total_return, true)}</span>}
@@ -185,7 +186,7 @@ function Workbench({ catalog }: { catalog: StrategyInfo[] }) {
 export default function BacktestingPage() {
   const catalog = useStrategies();
   return (
-    <Page title="Backtesting" intro="Comprueba qué habría pasado con una estrategia en el histórico, con costes y con tus límites de riesgo. Cada decisión usa solo velas ya cerradas y se ejecuta en la apertura siguiente.">
+    <Page title="Probar con el pasado" intro="Comprueba qué habría pasado con una estrategia en el histórico, con costes y con tus límites de riesgo. Cada decisión usa solo velas ya cerradas y se ejecuta en la apertura siguiente.">
       <Result of={catalog}>{(c) => <Suspense fallback={<Loading />}><Workbench catalog={c} /></Suspense>}</Result>
     </Page>
   );

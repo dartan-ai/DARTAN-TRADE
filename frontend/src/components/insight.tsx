@@ -20,7 +20,7 @@ function RangeScale({ v }: { v: Extract<InsightResult["volatility"], { available
   return (
     <div className="figures pb-10 pt-6" role="img" aria-label={`Entre ${price(v.low)} y ${price(v.high)}, con el precio en ${price(v.price)}`}>
       <div className="relative h-2 rounded-sm bg-raised">
-        <span className="absolute inset-y-0 rounded-sm bg-info-deep" style={{ left: `${x(v.low)}%`, width: `${x(v.high) - x(v.low)}%` }} />
+        <span className="absolute inset-y-0 rounded-sm bg-brand" style={{ left: `${x(v.low)}%`, width: `${x(v.high) - x(v.low)}%` }} />
         <span className="absolute -inset-y-1.5 w-0.5 -translate-x-1/2 bg-ink" style={{ left: `${x(v.price)}%` }} />
         <span className="absolute bottom-5 -translate-x-1/2 whitespace-nowrap text-xs text-soft" style={{ left: `${x(v.price)}%` }}>Cierre {price(v.price)}</span>
         {[v.low, v.high].map((p) => (

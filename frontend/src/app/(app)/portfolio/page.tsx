@@ -12,7 +12,7 @@ export default function PortfolioPage() {
   const account = useAccount();
   const equity = useEquity();
   return (
-    <Page title="Portfolio" intro="Composición y evolución de la cuenta simulada.">
+    <Page title="Mi cartera" intro="Composición y evolución de la cuenta simulada.">
       <Result of={account}>
         {(a) => {
           const parts = [{ name: "Efectivo", value: a.cash }, ...a.positions.map((p) => ({ name: p.symbol, value: p.value ?? 0 }))];
@@ -30,7 +30,7 @@ export default function PortfolioPage() {
                   {parts.map((p) => (
                     <li key={p.name}>
                       <div className="figures flex justify-between"><span>{p.name}</span><span>{money(p.value)} <span className="text-faint">{pct((p.value / a.equity) * 100, false, 1)}</span></span></div>
-                      <div className="mt-1 h-1.5 rounded-r-sm bg-raised"><div className="h-full rounded-r-sm bg-info" style={{ width: `${Math.max(0, Math.min(100, (p.value / a.equity) * 100))}%` }} /></div>
+                      <div className="mt-1 h-2 overflow-hidden rounded-full bg-raised"><div className="h-full rounded-full bg-brand" style={{ width: `${Math.max(0, Math.min(100, (p.value / a.equity) * 100))}%` }} /></div>
                     </li>
                   ))}
                 </ul>

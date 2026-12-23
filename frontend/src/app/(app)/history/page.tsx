@@ -2,6 +2,7 @@
 
 import { Download } from "lucide-react";
 import { useState } from "react";
+import { AssetName } from "@/components/asset-logo";
 import { SymbolSelect } from "@/components/market";
 import { cx, Empty, Page, Panel, Result, Stat } from "@/components/ui";
 import { query, useTrades } from "@/lib/api";
@@ -29,21 +30,21 @@ export default function HistoryPage() {
   const trades = useTrades(filters);
   return (
     <Page
-      title="Trade History"
+      title="Historial"
       intro="Operaciones cerradas de la cuenta simulada actual. Los resultados son netos de comisiones y las fechas de los filtros, UTC."
       actions={
         <>
           <div className="w-40"><SymbolSelect value={symbol} onChange={setSymbol} optional="Todos los activos" /></div>
           <input type="date" aria-label="Desde" className="field w-auto!" value={start} max={end || undefined} onChange={(e) => setStart(e.target.value)} />
           <input type="date" aria-label="Hasta" className="field w-auto!" value={end} min={start || undefined} onChange={(e) => setEnd(e.target.value)} />
-          {!!trades.data?.total && <a href={`/api/paper/trades.csv${query(filters)}`} download className="inline-flex h-9 items-center gap-1.5 rounded-sm border border-line px-3.5 text-sm font-medium hover:bg-raised"><Download className="size-4" aria-hidden /> Exportar CSV</a>}
+          {!!trades.data?.total && <a href={`/api/paper/trades.csv${query(filters)}`} download className="inline-flex h-10 items-center gap-1.5 rounded-sm border pointer-coarse:h-12 border-line px-3.5 text-sm font-medium hover:bg-raised"><Download className="size-4" aria-hidden /> Exportar CSV</a>}
         </>
       }
     >
       <Result of={trades}>
         {({ stats: s, trades: rows, total }) =>
           total === 0 ? (
-            <Panel><Empty>{symbol || start || end ? "Ninguna operación coincide con los filtros." : "Todavía no hay operaciones cerradas. Aparecerán aquí al cerrar una posición en Paper Trading."}</Empty></Panel>
+            <Panel><Empty>{symbol || start || end ? "Ninguna operación coincide con los filtros." : "Todavía no hay operaciones cerradas. Aparecerán aquí al cerrar una posición en Practicar."}</Empty></Panel>
           ) : (
             <>
               <Panel>
@@ -72,7 +73,7 @@ export default function HistoryPage() {
                     <tbody>
                       {rows.map((t) => (
                         <tr key={t.id}>
-                          <td className="text-soft">{t.closed_at && fullDateTime(t.closed_at)}</td><td className="font-semibold">{t.symbol}</td><td className="num">{qty(t.qty)}</td>
+                          <td className="text-soft">{t.closed_at && fullDateTime(t.closed_at)}</td><td><AssetName symbol={t.symbol} /></td><td className="num">{qty(t.qty)}</td>
                           <td className="num">{price(t.entry_price)}</td><td className="num">{price(t.exit_price)}</td><td className="num text-soft">{money(t.entry_fee + (t.exit_fee ?? 0))}</td>
                           <td className={cx("num", tone(t.pnl))}>{money(t.pnl, true)}</td><td className="num">{num(t.r_multiple)}</td><td>{t.exit_label}</td><td className="text-soft">{t.strategy ?? "Manual"}</td><td className="text-xs text-faint">{t.simulated_data ? "simulados" : providerName(t.provider)}</td>
                         </tr>

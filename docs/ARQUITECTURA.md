@@ -107,6 +107,10 @@ El dinero usa `NUMERIC(28,10)`, nunca coma flotante. Las fechas son UTC en el se
 
 **USD y USDT no son lo mismo.** `BTC/USD` se consulta en Kraken como BTC/USD y en Binance como BTC/USDT. La interfaz muestra siempre el mercado real, las series de dos proveedores nunca se mezclan y cada posición se valora y se cierra en el proveedor donde se abrió.
 
+**Precio en vivo.** Kraken puede tardar medio minuto en cruzar una operación en BNB o LINK, así que el precio que se muestra es el punto medio entre la mejor compra y la mejor venta (`Quote.mark`), que cambia con cada oferta. Con el libro vacío o un spread superior al 1 % se usa la última operación. El servidor envía los cambios agrupados cada segundo. Las velas, las alertas de precio y los análisis siguen usando solo operaciones reales. Si se corta el WebSocket, los precios se consultan cada pocos segundos. La tabla con todos los mercados se actualiza cada 5 segundos.
+
+**Logotipos.** Los más conocidos van en `frontend/public/logos`. El resto los descarga el servidor de CoinGecko cuando hacen falta y los guarda en `DARTAN_CACHE_DIR`. `backend/app/market/logos.json` trae ya las direcciones comprobadas, y se completan una vez por semana. Como hay monedas distintas con las mismas siglas, solo se acepta un logotipo si también coincide el precio. Sin coincidencia se muestran las siglas.
+
 **Variación de 24 horas.** El ticker REST de Kraken compara con la apertura del día UTC; su WebSocket, con el precio de hace 24 horas. La interfaz indica cuál muestra.
 
 **Calidad antes que señal.** Cada serie se limpia y se mide: filas imposibles, huecos y retraso. Si está atrasada o incompleta se puede ver, pero no genera señales. Los huecos no se rellenan.

@@ -46,7 +46,7 @@ export default function AnalysisPage() {
   const a = useAnalysis(symbol, timeframe);
   return (
     <Page
-      title="Technical Analysis"
+      title="Análisis técnico"
       intro="El análisis usa solo velas cerradas y cambia cuando cierra la siguiente."
       actions={<><div className="w-36"><SymbolSelect value={symbol} onChange={setSymbol} /></div><TimeframePicker value={timeframe} onChange={setTimeframe} /></>}
     >

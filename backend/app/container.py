@@ -10,6 +10,7 @@ from app.core.store import create_store
 from app.db.session import create_engine, create_sessionmaker
 from app.market.global_stats import GlobalStats
 from app.market.history import HistoryService
+from app.market.logos import LogoService
 from app.market.service import MarketService
 from app.ml.service import IntelligenceService
 from app.news.service import NewsService
@@ -33,6 +34,9 @@ class Container:
         self.market = MarketService(self.providers, self.sessions, settings.quote_max_age_seconds)
         self.analysis = AnalysisService(self.market)
         self.global_stats = GlobalStats(settings.coingecko_enabled and not self.market.simulated)
+        self.logos = LogoService(
+            self.market, settings.quote_currency, settings.cache_dir, settings.coingecko_enabled and not self.market.simulated
+        )
         self.telegram = TelegramNotifier(settings)
         self.alerts = AlertService(self.sessions, self.bus, self.telegram)
         self.paper = PaperService(self.sessions, self.market, self.analysis, self.alerts, self.bus, settings)
@@ -53,6 +57,7 @@ class Container:
     async def close(self) -> None:
         await self.live.stop()
         await self.news.stop()
+        await self.logos.stop()
         await self.backtests.close()
         await self.intelligence.close()
         await self.analysis.close()

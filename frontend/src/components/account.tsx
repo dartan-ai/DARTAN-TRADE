@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { AssetName } from "./asset-logo";
 import { api, useAction } from "@/lib/api";
 import { dateTime, editable, money, parseDecimal, pct, price, providerName, qty, tone } from "@/lib/format";
 import type { Account, Position } from "@/lib/types";
@@ -11,8 +12,8 @@ export function AccountStats({ a, className }: { a: Account; className?: string 
     <div className={cx("grid grid-cols-2 gap-x-6 gap-y-4", className)}>
       <Stat label="Capital total" value={money(a.equity)} sub={<span className={tone(a.total_pnl)}>{money(a.total_pnl, true)} ({pct(a.total_pnl_pct, true)})</span>} />
       <Stat label="Disponible" value={money(a.cash)} sub={`de ${money(a.initial_capital)} iniciales`} />
-      <Stat label="Invertido" value={money(a.invested)} sub={`${pct(a.exposure_pct, false, 1)} de exposición`} />
-      <Stat label="Resultado de hoy (UTC)" value={<span className={tone(a.day_pnl)}>{money(a.day_pnl, true)}</span>} sub={`Drawdown ${pct(a.drawdown_pct)}`} />
+      <Stat label="Invertido" value={money(a.invested)} sub={`${pct(a.exposure_pct, false, 1)} de tu capital`} />
+      <Stat label="Resultado de hoy (UTC)" value={<span className={tone(a.day_pnl)}>{money(a.day_pnl, true)}</span>} sub={`${pct(a.drawdown_pct)} por debajo de tu máximo`} />
     </div>
   );
 }
@@ -54,7 +55,7 @@ export function Positions({ positions, compact }: { positions: Position[]; compa
   const [closing, setClosing] = useState<Position | null>(null);
   const [editing, setEditing] = useState<Position | null>(null);
   const close = useAction((p: Position) => api(`/paper/positions/${p.id}/close`, { method: "POST" }), ["account", "trades", "equity", "risk"], () => setClosing(null));
-  if (!positions.length) return <Empty>No hay posiciones abiertas.</Empty>;
+  if (!positions.length) return <Empty>No tienes nada comprado.</Empty>;
   return (
     <>
       <div className="overflow-x-auto">
@@ -76,7 +77,7 @@ export function Positions({ positions, compact }: { positions: Position[]; compa
             {positions.map((p) => (
               <tr key={p.id}>
                 <td>
-                  <span className="font-semibold">{p.symbol}</span>
+                  <AssetName symbol={p.symbol} />
                   {!compact && p.strategy && <span className="ml-2 text-xs text-info">{p.strategy}</span>}
                   {!compact && <span className="ml-2 text-xs text-faint">{p.simulated_data ? "datos simulados" : `${providerName(p.provider)}, ${p.market}`}</span>}
                 </td>

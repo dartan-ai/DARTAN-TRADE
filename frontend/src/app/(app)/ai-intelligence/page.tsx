@@ -2,6 +2,7 @@
 
 import { FileText } from "lucide-react";
 import { useState } from "react";
+import { AssetLogo } from "@/components/asset-logo";
 import { Insight } from "@/components/insight";
 import { SymbolSelect } from "@/components/market";
 import { Button, cx, Empty, Notice, Page, Panel, Result, TimeframePicker } from "@/components/ui";
@@ -18,7 +19,7 @@ function Previous({ rows, selected, onSelect }: { rows: InsightRow[]; selected: 
     <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Análisis anteriores">
       {rows.slice(0, 20).map((r) => (
         <button key={r.id} type="button" aria-pressed={r.id === selected} onClick={() => onSelect(r)} className={cx("shrink-0 rounded-sm border px-3 py-1.5 text-left text-xs", r.id === selected ? "border-info bg-raised" : "border-line hover:bg-raised")}>
-          <strong className="font-semibold">{r.symbol} {r.timeframe}</strong> <span className="text-faint">{STATUS[r.status] || ago(r.created_at)}</span>
+          <strong className="inline-flex items-center gap-1.5 font-semibold"><AssetLogo symbol={r.symbol} size={16} />{r.symbol} {r.timeframe}</strong> <span className="text-faint">{STATUS[r.status] || ago(r.created_at)}</span>
         </button>
       ))}
     </div>
@@ -40,7 +41,7 @@ export default function IntelligencePage() {
   const cancel = useAction((run: number) => api(`/intelligence/${run}/cancel`, { method: "POST" }), ["insights", "insight"]);
   return (
     <Page
-      title="AI Intelligence"
+      title="Análisis con IA"
       intro="Modelos que describen el mercado y miden cuánto se equivocan. Solo se publica una predicción si mejora una referencia sencilla con datos que el modelo no había visto."
       actions={
         <>
@@ -63,7 +64,7 @@ export default function IntelligencePage() {
                   <>
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <h2 className="text-base font-semibold">{d.symbol} en {d.timeframe} {d.result && <span className="font-normal text-soft">con velas hasta el {fullDateTime(d.result.data.to)}</span>}</h2>
-                      {d.status === "done" && <a href={`/api/intelligence/${d.id}/report`} download className="inline-flex h-9 items-center gap-1.5 rounded-sm border border-line px-3.5 text-sm font-medium hover:bg-raised"><FileText className="size-4" aria-hidden /> Informe</a>}
+                      {d.status === "done" && <a href={`/api/intelligence/${d.id}/report`} download className="inline-flex h-10 items-center gap-1.5 rounded-sm border pointer-coarse:h-12 border-line px-3.5 text-sm font-medium hover:bg-raised"><FileText className="size-4" aria-hidden /> Informe</a>}
                     </div>
                     {d.status === "running" && (
                       <Panel title={d.phase ?? "Preparando"} aside={<Button small busy={cancel.isPending} onClick={() => cancel.mutate(d.id)}>Cancelar</Button>}>

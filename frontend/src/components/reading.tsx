@@ -15,9 +15,9 @@ export function PointsTo({ side }: { side: Side }) {
 /** Glosario breve para quien no sabe de trading. */
 export function SignalGuide() {
   return (
-    <details className="rounded border border-line bg-panel px-4 py-3 text-sm">
-      <summary className="font-semibold">Cómo leer un aviso, sin saber de trading</summary>
-      <dl className="mt-3 grid gap-x-8 gap-y-3 text-soft md:grid-cols-2 [&_dt]:font-semibold [&_dt]:text-ink">
+    <details className="rounded-2xl border border-line bg-panel px-4 py-1 text-sm lg:px-5">
+      <summary className="min-h-11 content-center text-base font-semibold">Cómo leer un aviso, sin saber de trading</summary>
+      <dl className="mb-4 mt-2 grid gap-x-8 gap-y-4 text-soft md:grid-cols-2 [&_dt]:font-semibold [&_dt]:text-ink">
         <div><dt>Qué es una señal</dt><dd>La aplicación mira cinco pistas sobre el precio. Cuando el precio hace un cambio reciente y al menos tres apuntan al mismo lado, te avisa. No sabe lo que va a pasar.</dd></div>
         <div><dt>Los puntos de 100</dt><dd>Cuánto coinciden las pistas entre sí. Unas pesan más que otras y las que van en contra restan. Avisa desde 60, así que 60 es la coincidencia más floja, no un 60 % de probabilidad de acertar.</dd></div>
         <div><dt>Apunta a subida (alcista) o a bajada (bajista)</dt><dd>Hacia dónde se inclinan las pistas ahora mismo. El precio puede hacer lo contrario.</dd></div>
@@ -61,7 +61,7 @@ export function EvidenceScale({ evidence, score, side }: { evidence: Evidence[];
                 </div>
                 <div className="flex h-2">{e.verdict === "for" && <span className={cx("h-full rounded-r-sm", color)} style={{ width }} />}</div>
               </div>
-              <p className="mt-1 text-xs text-soft">
+              <p className="mt-1 text-sm text-soft">
                 <strong className="font-semibold text-ink">{e.plain_label}</strong>
                 {e.verdict === "neutral" ? " (no aclara nada)" : e.verdict === "for" ? " (a favor)" : " (en contra)"}: {e.plain}
               </p>
@@ -113,7 +113,7 @@ export function PlanTable({ plan, symbol, side, signalId }: { plan: Plan; symbol
         El límite de pérdida es el precio al que se cerraría la operación para no perder más. El objetivo es una referencia, no una previsión. El precio puede haber cambiado desde el aviso. Método: {plan.method}.
       </p>
       {side === "long" && (
-        <Link href={`/paper-trading?${q}`} className="inline-flex h-8 items-center rounded-sm bg-info-deep px-3 text-xs font-medium text-white hover:bg-[#2a6fca]">
+        <Link href={`/paper-trading?${q}`} className="inline-flex h-10 items-center rounded-sm bg-brand px-4 text-sm font-semibold text-on-brand transition-colors hover:bg-brand-hover active:opacity-75 pointer-coarse:h-12 pointer-coarse:text-base">
           Practicar con dinero simulado
         </Link>
       )}

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { AssetName } from "@/components/asset-logo";
 import { SymbolSelect } from "@/components/market";
 import { chartText, EvidenceScale, HigherTable, PlanTable, PointsTo, SignalGuide } from "@/components/reading";
 import { cx, Empty, Notice, Page, Panel, Result } from "@/components/ui";
@@ -13,6 +14,12 @@ export default function SignalsPage() {
   const [timeframe, setTimeframe] = useState("");
   const [direction, setDirection] = useState<Side | "">("");
   const [selected, setSelected] = useState<number | null>(null);
+  const detail = useRef<HTMLDivElement>(null);
+  const pick = (id: number) => {
+    setSelected(id);
+    // En pantallas estrechas el detalle queda debajo de la lista.
+    if (!window.matchMedia("(min-width: 64rem)").matches) detail.current?.scrollIntoView({ block: "start" });
+  };
   const signals = useSignals({ symbol, timeframe, direction, limit: 100 });
   const status = useStatus();
   const tfs = status.data?.scan_timeframes ?? [];
@@ -50,8 +57,8 @@ export default function SignalsPage() {
                     <thead><tr><th>Activo</th><th>Hacia dónde</th><th className="num">Puntos de 100</th><th className="num">Precio</th><th>Qué ha pasado</th><th>Cuándo</th></tr></thead>
                     <tbody>
                       {rows.map((r) => (
-                        <tr key={r.id} className={cx("cursor-pointer hover:bg-raised/60", r.id === s.id && "bg-raised")} onClick={() => setSelected(r.id)}>
-                          <td><button type="button" className="font-semibold" aria-pressed={r.id === s.id}>{r.symbol}</button> <span className="text-faint">{r.timeframe}</span></td>
+                        <tr key={r.id} className={cx("cursor-pointer hover:bg-raised/60", r.id === s.id && "bg-raised")} onClick={() => pick(r.id)}>
+                          <td><button type="button" aria-pressed={r.id === s.id}><AssetName symbol={r.symbol} /></button> <span className="text-faint">{r.timeframe}</span></td>
                           <td><PointsTo side={r.direction} /></td>
                           <td className="num">{r.score}</td>
                           <td className="num">{price(r.price)}</td>
@@ -63,7 +70,8 @@ export default function SignalsPage() {
                   </table>
                 </div>
               </Panel>
-              <Panel title={`${s.symbol}, ${chartText(s.timeframe)}`} aside={<PointsTo side={s.direction} />} className="lg:sticky lg:top-17">
+              <div ref={detail} className="min-w-0 scroll-mt-18 lg:sticky lg:top-19">
+              <Panel title={`${s.symbol}, ${chartText(s.timeframe)}`} aside={<PointsTo side={s.direction} />}>
                 <div className="space-y-4 text-sm">
                   <div className="space-y-2">
                     <p className="font-semibold">{s.plain.headline}</p>
@@ -81,6 +89,7 @@ export default function SignalsPage() {
                   <p className="text-xs text-faint">Generada el {fullDateTime(s.created_at)} con {s.simulated ? "datos simulados" : `datos de ${providerName(s.provider)}, ${s.market}`}.</p>
                 </div>
               </Panel>
+              </div>
             </div>
           );
         }}

@@ -1,0 +1,43 @@
+plugins {
+    id 'com.android.application'
+}
+
+// La firma no está en el repositorio. Sin estas variables se genera un APK sin firmar.
+def almacen = System.getenv('DARTAN_KEYSTORE')
+
+android {
+    namespace = 'com.dartan.trade'
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = 'com.dartan.trade'
+        minSdk = 26
+        targetSdk = 35
+        versionCode = 1
+        versionName = '1.0'
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    signingConfigs {
+        if (almacen) {
+            propia {
+                storeFile = file(almacen)
+                storePassword = System.getenv('DARTAN_KEYSTORE_PASSWORD')
+                keyAlias = 'dartan'
+                keyPassword = System.getenv('DARTAN_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled = false
+            if (almacen) signingConfig = signingConfigs.propia
+        }
+    }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+}

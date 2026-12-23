@@ -3,10 +3,11 @@
 import { Plus, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useDeferredValue, useState } from "react";
-import { Watchlist } from "@/components/market";
+import { AssetName } from "@/components/asset-logo";
+import { LiveChange, LivePrice, Watchlist } from "@/components/market";
 import { Button, Empty, Notice, Page, Panel, Result, TimeframePicker } from "@/components/ui";
 import { api, useAction, useMarkets, useWatchlist } from "@/lib/api";
-import { BASIS, compact, num, pct, price, providerName, tone } from "@/lib/format";
+import { BASIS, compact, num, price, providerName } from "@/lib/format";
 import { useSelection } from "@/lib/selection";
 
 export default function MarketsPage() {
@@ -22,7 +23,7 @@ export default function MarketsPage() {
     router.push("/charts");
   };
   return (
-    <Page title="Markets" intro="El sistema analiza y vigila los activos de tu lista. Añade hasta 30 desde la tabla de mercados.">
+    <Page title="Precios" intro="El sistema analiza y vigila los activos de tu lista. Añade hasta 30 desde la tabla de mercados.">
       <Panel title="Lista de seguimiento" flush aside={<TimeframePicker value={timeframe} onChange={setTimeframe} options={["15m", "1h", "4h", "1d"]} />}>
         <Watchlist timeframe={timeframe} selected={symbol} onSelect={go} />
       </Panel>
@@ -32,8 +33,8 @@ export default function MarketsPage() {
         aside={
           <label className="relative block">
             <span className="sr-only">Buscar activo</span>
-            <Search className="absolute left-2.5 top-2.5 size-3.5" aria-hidden />
-            <input className="field h-8! pl-8!" placeholder="Buscar: BTC, ETH…" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2" aria-hidden />
+            <input className="field pl-9!" placeholder="Buscar: BTC, ETH…" value={search} onChange={(e) => setSearch(e.target.value)} />
           </label>
         }
       >
@@ -57,9 +58,9 @@ export default function MarketsPage() {
                   <tbody>
                     {d.rows.map((q) => (
                       <tr key={q.symbol} className="hover:bg-raised/60">
-                        <td><button type="button" className="font-semibold hover:text-info" onClick={() => go(q.symbol)}>{q.symbol}</button></td>
-                        <td className="num">{price(q.last)}</td>
-                        <td className={`num ${tone(q.change_pct)}`}>{pct(q.change_pct, true)}</td>
+                        <td><button type="button" className="hover:text-info" onClick={() => go(q.symbol)}><AssetName symbol={q.symbol} /></button></td>
+                        <td className="num"><LivePrice symbol={q.symbol} quote={q} /></td>
+                        <td className="num"><LiveChange symbol={q.symbol} fallback={q} /></td>
                         <td className="num text-soft">{compact(q.quote_volume)}</td>
                         <td className="num text-soft">{price(q.bid)} / {price(q.ask)}</td>
                         <td className="num text-soft">{q.spread_pct === null ? "–" : `${num(q.spread_pct, 3)} %`}</td>

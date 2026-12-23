@@ -6,6 +6,7 @@ export interface Quote {
   provider: string;
   market: string;
   last: number;
+  mark: number;
   bid: number | null;
   ask: number | null;
   change_pct: number | null;
@@ -361,6 +362,7 @@ export interface Status {
   database: string;
   store: string;
   telegram_configured: boolean;
+  mobile_url: string | null;
 }
 
 export type Params = Record<string, number>;
