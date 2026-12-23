@@ -148,12 +148,16 @@ function Ticket() {
                   ["Comisión de entrada", money(p.fill.fee)],
                   ["Coste extra al comprar", pct(p.fill.cost_pct, false, 3)],
                   ["Lo que perderías si llega al límite", money(p.risk_amount)],
+                  ...(p.target_profit === null ? [] : [[p.target_profit > 0 ? "Lo que ganarías si llega al objetivo" : "Lo que perderías aunque llegue al objetivo", money(Math.abs(p.target_profit))]]),
                 ].map(([k, v]) => (
                   <div key={k} className="contents"><dt className="text-faint">{k}</dt><dd className="text-right font-medium">{v}</dd></div>
                 ))}
               </dl>
             )}
-            {p.sized_by && p.fill && <p className="text-xs text-faint">La cantidad la limita: {p.sized_by}. La pérdida incluye comisiones y deslizamiento.</p>}
+            {p.fill && p.target_profit !== null && p.target_profit <= 0 && (
+              <Notice kind="warning">Tu objetivo está demasiado cerca: las comisiones se comen la ganancia. Para no perder, tiene que estar por encima de {price(p.breakeven)}.</Notice>
+            )}
+            {p.sized_by && p.fill && <p className="text-xs text-faint">La cantidad la limita: {p.sized_by}. Las dos cuentas incluyen comisiones y deslizamiento.</p>}
             <Checks checks={p.checks} />
           </div>
         )}

@@ -58,6 +58,8 @@ def _prepared(p: Prepared) -> dict:
         "market": p.market,
         "simulated_data": p.simulated,
         "risk_amount": float(p.risk_amount),
+        "breakeven": float(p.breakeven),
+        "target_profit": None if p.target_profit is None else float(p.target_profit),
         "checks": [c.as_dict() for c in p.checks],
         "fill": {
             "price": float(f.price),

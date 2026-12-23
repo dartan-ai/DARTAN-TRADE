@@ -132,6 +132,23 @@ async def test_buy_and_close_accounting(client, ctx, provider):
     assert (await client.post(f"/api/paper/positions/{p['id']}/close")).status_code == 409
 
 
+async def test_preview_warns_when_the_target_does_not_cover_the_fees(client, ctx, provider):
+    async def preview(target):
+        body = {**ORDER, "take_profit": target}
+        return (await client.post("/api/paper/orders/preview", json=body)).json()
+
+    entry, even = (pre := await preview("1100"))["fill"]["price"], pre["breakeven"]
+    assert pre["target_profit"] > 0 and even > entry
+    assert (await preview(f"{(entry + even) / 2:.4f}"))["target_profit"] < 0  # sube, pero no cubre los costes
+    assert abs((await preview(f"{even:.8f}"))["target_profit"]) < 1e-3
+    assert (await preview(None))["target_profit"] is None
+    # Lo previsto coincide con lo que se cobra de verdad al llegar al objetivo.
+    p = (await buy(client)).json()
+    await set_price(ctx, provider, "BTC/USD", 1100.0)
+    closed = (await client.post(f"/api/paper/positions/{p['id']}/close")).json()
+    assert closed["pnl"] == pytest.approx(pre["target_profit"], rel=0.05)
+
+
 async def test_same_order_twice_opens_one_position(client, ctx):
     results = await asyncio.gather(*(buy(client) for _ in range(4)))
     assert {r.status_code for r in results} == {201} and len({r.json()["id"] for r in results}) == 1
