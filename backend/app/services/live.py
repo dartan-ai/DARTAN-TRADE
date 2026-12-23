@@ -19,6 +19,7 @@ from app.market.service import BACKGROUND, MarketService
 from app.paper.service import PaperService
 from app.providers.base import MarketDataProvider, ProviderError, Quote
 from app.services.analysis import AnalysisService
+from app.strategies.runner import StrategyRunner
 
 log = get_logger("live")
 
@@ -33,9 +34,11 @@ class LiveService:
         alerts: AlertService,
         bus: EventBus,
         settings: Settings,
+        strategies: StrategyRunner,
     ) -> None:
         self._sessions, self._market, self._analysis = sessions, market, analysis
         self._paper, self._alerts, self._bus, self._settings = paper, alerts, bus, settings
+        self._strategies = strategies
         self._tasks: list[asyncio.Task] = []
         self._streams: dict[str, tuple[frozenset[str], asyncio.Task]] = {}
         self.streaming: dict[str, bool] = {}
@@ -53,6 +56,7 @@ class LiveService:
             (self._flush_loop, 1.0),
             (self._paper_loop, 2.0),
             (self._scan_loop, 10.0),
+            (self._strategy_loop, 10.0),
         )
         self._tasks = [asyncio.create_task(self._forever(fn, every), name=fn.__name__) for fn, every in loops]
 
@@ -183,6 +187,10 @@ class LiveService:
     async def _paper_loop(self) -> None:
         for user_id in await self._paper.users():
             await self._paper.tick(user_id)
+
+    async def _strategy_loop(self) -> None:
+        BACKGROUND.set(True)
+        await self._strategies.step()
 
     # ---- velas -------------------------------------------------------------------
     async def _scan_loop(self) -> None:

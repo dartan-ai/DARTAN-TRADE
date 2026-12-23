@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
-  Account, AlertEvent, AlertKind, AlertRule, Analysis, CandleData, Overview, Quote, Risk, Side, Signal, Status, Timeframe, Trades, WatchRow,
+  Account, AlertEvent, AlertKind, AlertRule, Analysis, BacktestDetail, BacktestRow, CandleData, Overview, Quote, Risk, Side, Signal, Status, StrategyInfo, Timeframe, Trades, WatchRow,
 } from "./types";
 
 export class ApiError extends Error {
@@ -106,6 +106,24 @@ export const useEvents = () =>
     queryKey: ["events"],
     queryFn: () => api<{ unread: number; events: AlertEvent[] }>("/alerts/events"),
     refetchInterval: 60 * s,
+  });
+
+export const useStrategies = () =>
+  useQuery({ queryKey: ["strategies"], queryFn: () => api<StrategyInfo[]>("/strategies"), refetchInterval: 30 * s });
+export const useStrategyPositions = () =>
+  useQuery({ queryKey: ["strategy-positions"], queryFn: () => api<Record<string, number>>("/strategies/positions"), refetchInterval: 30 * s });
+export const useBacktests = () =>
+  useQuery({
+    queryKey: ["backtests"],
+    queryFn: () => api<BacktestRow[]>("/backtests"),
+    refetchInterval: (q) => (q.state.data?.some((r) => r.status === "running") ? 2 * s : false),
+  });
+export const useBacktest = (id: number | null) =>
+  useQuery({
+    queryKey: ["backtest", id],
+    enabled: id !== null,
+    queryFn: () => api<BacktestDetail>(`/backtests/${id}`),
+    refetchInterval: (q) => (q.state.data?.status === "running" ? 1 * s : false),
   });
 
 /** Mutación que refresca las vistas afectadas al terminar bien. */

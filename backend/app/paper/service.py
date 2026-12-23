@@ -32,6 +32,7 @@ from app.risk.engine import (
     position_size,
 )
 from app.services.analysis import AnalysisService
+from app.strategies.library import STRATEGIES
 
 log = get_logger("paper")
 D = Decimal
@@ -42,6 +43,7 @@ REASONS = {
     "trailing_stop": "Trailing stop",
     "take_profit": "Take-profit",
     "emergency": "Parada de emergencia",
+    "strategy": "Regla de la estrategia",
 }
 
 
@@ -58,6 +60,7 @@ class OrderRequest:
     trailing_pct: float | None = None
     qty: Decimal | None = None  # None: la calcula el motor de riesgo
     signal_id: int | None = None
+    strategy: str | None = None
 
 
 @dataclass
@@ -174,6 +177,7 @@ class PaperService:
             "trailing_pct": p.trailing_pct,
             "initial_risk": float(p.initial_risk),
             "signal_id": p.signal_id,
+            "strategy": STRATEGIES[p.strategy].name if p.strategy in STRATEGIES else p.strategy,
             "opened_at": p.opened_at.isoformat(),
         }
         if p.status == "open":
@@ -336,6 +340,7 @@ class PaperService:
                     "paper.order_rejected",
                     symbol=req.symbol,
                     qty=str(prep.qty),
+                    strategy=req.strategy,
                     reason=message,
                     failed=[c.code for c in failed],
                 )
@@ -360,6 +365,7 @@ class PaperService:
                 high_water=f.price,
                 initial_risk=prep.risk_amount,
                 signal_id=req.signal_id,
+                strategy=req.strategy,
             )
             a.cash -= prep.qty * f.price + f.fee
             db.add(p)
@@ -375,6 +381,7 @@ class PaperService:
                 fee=str(f.fee),
                 stop=str(p.stop_loss),
                 provider=p.provider,
+                strategy=p.strategy,
             )
             await db.commit()
         self._changed(user_id)

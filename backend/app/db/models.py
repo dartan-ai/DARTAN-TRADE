@@ -145,6 +145,7 @@ class PaperPosition(Base):
     high_water: Mapped[Decimal] = mapped_column(Money)
     initial_risk: Mapped[Decimal] = mapped_column(Money)
     signal_id: Mapped[int | None] = mapped_column(ForeignKey("signals.id", ondelete="SET NULL"))
+    strategy: Mapped[str | None] = mapped_column(String(30))  # nulo = orden manual
     opened_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     exit_price: Mapped[Decimal | None] = mapped_column(Money)
     exit_reference: Mapped[Decimal | None] = mapped_column(Money)
@@ -152,6 +153,39 @@ class PaperPosition(Base):
     exit_reason: Mapped[str | None] = mapped_column(String(20))
     realized_pnl: Mapped[Decimal | None] = mapped_column(Money)
     closed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+
+class StrategyConfig(Base):
+    """Parámetros guardados de una estrategia y dónde se ejecuta en simulación."""
+
+    __tablename__ = "strategy_configs"
+    __table_args__ = (UniqueConstraint("user_id", "strategy"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    strategy: Mapped[str] = mapped_column(String(30))
+    params: Mapped[dict] = mapped_column(JSON, default=dict)
+    timeframe: Mapped[str] = mapped_column(String(4))
+    symbols: Mapped[list] = mapped_column(JSON, default=list)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    state: Mapped[dict] = mapped_column(JSON, default=dict)  # última vela atendida de cada activo
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class Backtest(Base):
+    __tablename__ = "backtests"
+    __table_args__ = (Index("ix_backtests_user_id_symbol_timeframe", "user_id", "symbol", "timeframe"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    symbol: Mapped[str] = mapped_column(String(30))
+    timeframe: Mapped[str] = mapped_column(String(4))
+    method: Mapped[str] = mapped_column(String(20))
+    status: Mapped[str] = mapped_column(String(12), default="running")
+    error: Mapped[str | None] = mapped_column(String(500))
+    request: Mapped[dict] = mapped_column(JSON)
+    summary: Mapped[dict | None] = mapped_column(JSON)  # lo que muestra la lista, sin cargar el resultado entero
+    result: Mapped[dict | None] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
 
 
 class EquityPoint(Base):

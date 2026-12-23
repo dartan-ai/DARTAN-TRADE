@@ -77,6 +77,7 @@ export function Positions({ positions, compact }: { positions: Position[]; compa
               <tr key={p.id}>
                 <td>
                   <span className="font-semibold">{p.symbol}</span>
+                  {!compact && p.strategy && <span className="ml-2 text-xs text-info">{p.strategy}</span>}
                   {!compact && <span className="ml-2 text-xs text-faint">{p.simulated_data ? "datos simulados" : `${providerName(p.provider)}, ${p.market}`}</span>}
                 </td>
                 {!compact && <td className="num">{qty(p.qty)}</td>}

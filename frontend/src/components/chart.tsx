@@ -305,3 +305,39 @@ export function EquityChart({ points, initial }: { points: { time: number; equit
     </div>
   );
 }
+
+/** Capital de la estrategia frente a comprar y mantener. Cada punto es [hora, estrategia, referencia]. */
+export function BacktestChart({ curve, initial }: { curve: [number, number, number][]; initial: number }) {
+  const host = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState<[number, number, number] | null>(null);
+  useEffect(() => {
+    if (!host.current) return;
+    const c = createChart(host.current, options(true));
+    const common = { priceLineVisible: false, lastValueVisible: false, priceFormat: { type: "custom" as const, formatter: (v: number) => money(v), minMove: 0.01 } };
+    const hold = c.addSeries(LineSeries, { ...common, color: C.soft, lineWidth: 1, lineStyle: LineStyle.Dashed });
+    const own = c.addSeries(LineSeries, { ...common, color: C.info, lineWidth: 2 });
+    own.setData(curve.map((p) => ({ time: p[0] as UTCTimestamp, value: p[1] })));
+    hold.setData(curve.map((p) => ({ time: p[0] as UTCTimestamp, value: p[2] })));
+    own.createPriceLine({ price: initial, color: C.line, lineWidth: 1, lineStyle: LineStyle.Solid, axisLabelVisible: false, title: "" });
+    c.timeScale().fitContent();
+    const byTime = new Map(curve.map((p) => [p[0], p]));
+    c.subscribeCrosshairMove((p) => setAt((p.time !== undefined && byTime.get(p.time as number)) || null));
+    return () => c.remove();
+  }, [curve, initial]);
+  const shown = at ?? curve.at(-1);
+  if (!shown) return null;
+  return (
+    <div>
+      <div className="figures flex flex-wrap gap-x-5 gap-y-1 px-4 pt-3 text-xs text-soft">
+        <span>{local(shown[0], true)}</span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-0.5 w-4 bg-info" aria-hidden /> Estrategia <strong className="text-ink">{money(shown[1])}</strong>
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="w-4 border-t border-dashed border-faint" aria-hidden /> Comprar y mantener <strong className="text-ink">{money(shown[2])}</strong>
+        </span>
+      </div>
+      <div ref={host} className="h-72" role="img" aria-label={`Curva de capital. Final de la estrategia ${money(curve.at(-1)?.[1])}, comprar y mantener ${money(curve.at(-1)?.[2])}`} />
+    </div>
+  );
+}

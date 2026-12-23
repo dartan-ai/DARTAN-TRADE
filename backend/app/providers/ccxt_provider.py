@@ -25,9 +25,11 @@ class ExchangeSpec:
     rest_change_basis: str = "24h"
     max_candles: int = 720
     depth: int = 50
+    long_history: bool = False
 
 
 SPECS = {
+    # Kraken solo publica las últimas 720 velas de cada temporalidad.
     # El ticker REST de Kraken da la apertura del día UTC, no la de hace 24 horas.
     # Su WebSocket v2 sí publica la variación de 24 horas.
     "kraken": ExchangeSpec(id="kraken", label="Kraken", rest_change_basis="utc_day"),
@@ -40,6 +42,7 @@ SPECS = {
         public_url="https://data-api.binance.vision/api/v3",
         stream_url="wss://data-stream.binance.vision/ws",
         max_candles=1000,
+        long_history=True,
     ),
 }
 
@@ -49,6 +52,7 @@ class CcxtProvider(MarketDataProvider):
         self.spec = spec
         self.name = spec.id
         self.label = spec.label
+        self.long_history = spec.long_history
         if client is None:
             client = getattr(ccxtpro, spec.id)(
                 {"enableRateLimit": True, "timeout": 15_000, "aiohttp_trust_env": True, **spec.config}
@@ -109,6 +113,15 @@ class CcxtProvider(MarketDataProvider):
         limit = min(limit, self.spec.max_candles)
         raw = await self._call(self._client.fetch_ohlcv(market, timeframe, limit=limit))
         return [[r[0] / 1000, *r[1:6]] for r in raw]
+
+    async def fetch_history(self, symbol: str, timeframe: str, start: int, end: int) -> list[Row]:
+        if not self.long_history:
+            return await super().fetch_history(symbol, timeframe, start, end)
+        market = await self._market(symbol)
+        raw = await self._call(
+            self._client.fetch_ohlcv(market, timeframe, since=start * 1000, limit=self.spec.max_candles)
+        )
+        return [[r[0] / 1000, *r[1:6]] for r in raw if r[0] < end * 1000]
 
     def _quote(self, t: dict, basis: str) -> Quote | None:
         symbol = self._reverse.get(t.get("symbol") or "")

@@ -189,6 +189,7 @@ export interface Position {
   trailing_pct: number | null;
   initial_risk: number;
   signal_id: number | null;
+  strategy: string | null;
   opened_at: string;
   pnl: number;
   pnl_pct: number;
@@ -266,6 +267,7 @@ export interface Trades {
     execution_cost: number;
     max_drawdown: number | null;
     by_symbol: Group[];
+    by_strategy: Group[];
     by_reason: Group[];
     by_day: Group[];
     by_week: Group[];
@@ -354,4 +356,149 @@ export interface Status {
   database: string;
   store: string;
   telegram_configured: boolean;
+}
+
+export type Params = Record<string, number>;
+
+export interface StrategyParam {
+  key: string;
+  label: string;
+  default: number;
+  min: number;
+  max: number;
+  step: number;
+  integer: boolean;
+  grid: number[];
+  hint: string;
+}
+
+export interface StrategyInfo {
+  key: string;
+  name: string;
+  summary: string;
+  entry: string;
+  exit: string;
+  fits: string;
+  timeframes: Timeframe[];
+  variants: number;
+  params: StrategyParam[];
+  config: {
+    params: Params;
+    timeframe: Timeframe;
+    symbols: string[];
+    enabled: boolean;
+    activity: Record<string, { candle: number; text: string; at: string }>;
+  } | null;
+}
+
+export type Method = "fixed" | "oos" | "walk_forward";
+
+export interface BacktestSummary {
+  name: string;
+  params: Params;
+  level: Verdict["level"];
+  title: string;
+  benchmark: number;
+  total_return: number;
+  sharpe: number | null;
+  max_drawdown: number;
+  trades: number;
+}
+
+export interface BacktestRow {
+  id: number;
+  symbol: string;
+  timeframe: Timeframe;
+  method: Method;
+  status: "running" | "done" | "failed" | "cancelled";
+  error: string | null;
+  progress: number | null;
+  phase: string | null;
+  created_at: string;
+  summary: Record<string, BacktestSummary> | null;
+  request: {
+    start: number;
+    end: number;
+    capital: number;
+    costs: { fee_pct: number; slippage_bps: number; spread_bps: number };
+    limits: RiskSettings;
+  };
+}
+
+export interface BacktestMetrics {
+  days: number;
+  final_equity: number;
+  total_return: number;
+  annual_return: number | null;
+  sharpe: number | null;
+  sortino: number | null;
+  max_drawdown: number;
+  trades: number;
+  win_rate: number | null;
+  profit_factor: number | null;
+  expectancy: number | null;
+  expectancy_r: number | null;
+  avg_win: number | null;
+  avg_loss: number | null;
+  fees: number;
+  slippage: number;
+  gross_pnl: number;
+  time_in_market: number;
+}
+
+export interface Verdict {
+  level: "insufficient" | "negative" | "inconclusive" | "unconfirmed" | "favorable";
+  title: string;
+  text: string;
+  trades: number;
+  trials: number;
+  mean_r: number | null;
+  low: number | null;
+  high: number | null;
+}
+
+export interface Fold {
+  from: number;
+  to: number;
+  params: Params;
+  chosen: boolean;
+  train_sharpe: number | null;
+  train_return: number;
+  sharpe: number | null;
+  return: number;
+  trades: number;
+}
+
+export interface StrategyResult {
+  name: string;
+  params: Params;
+  from: number;
+  to: number;
+  metrics: BacktestMetrics;
+  benchmark: BacktestMetrics;
+  in_sample: { sharpe: number | null; total_return: number | null } | null;
+  folds: Fold[];
+  variants: number;
+  verdict: Verdict;
+  histogram: { from: number; to: number; count: number }[];
+  curve: [number, number, number][];
+  trades: { entry_time: number; exit_time: number; entry: number; exit: number; qty: number; pnl: number; fees: number; slippage: number; r: number; reason: string }[];
+}
+
+export interface BacktestDetail extends BacktestRow {
+  result?: {
+    strategies: Record<string, StrategyResult>;
+    data: {
+      provider: string;
+      market: string;
+      simulated: boolean;
+      candles: number;
+      from: number;
+      to: number;
+      missing: number;
+      limited: boolean;
+      price_change: number;
+      exposure_pct: number;
+    };
+  };
 }

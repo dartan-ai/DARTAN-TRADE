@@ -5,8 +5,8 @@ Una señal necesita tres cosas:
 2. Acuerdo de al menos tres familias de evidencia independientes.
 3. Que las temporalidades superiores no apunten en sentido contrario.
 
-La puntuación mide cuánta evidencia coincide. No es una probabilidad de acierto: ninguna
-de estas reglas se ha validado todavía con backtesting.
+La puntuación mide cuánta evidencia coincide. No es una probabilidad de acierto: en las pruebas
+de docs/FASE-2.md estas reglas no mostraron ventaja después de costes.
 """
 
 from dataclasses import dataclass, field
@@ -166,7 +166,7 @@ def _risks(side: str, s: MarketState, plan: dict | None, fee_pct: float) -> list
         out.append(
             "La cuenta simulada opera al contado y no abre cortos: esta señal sirve para evitar compras o revisar posiciones."
         )
-    out.append("Reglas sin validar con backtesting: no hay estadísticas de acierto.")
+    out.append("Estas reglas no han demostrado ventaja después de costes en backtesting.")
     return out
 
 

@@ -58,6 +58,7 @@ class MarketDataProvider(ABC):
     name: str
     label: str
     simulated: bool = False
+    long_history: bool = False  # admite `fetch_history` a cualquier fecha
 
     @abstractmethod
     async def start(self) -> None: ...
@@ -71,6 +72,10 @@ class MarketDataProvider(ABC):
 
     @abstractmethod
     async def fetch_candles(self, symbol: str, timeframe: str, limit: int) -> list[Row]: ...
+
+    async def fetch_history(self, symbol: str, timeframe: str, start: int, end: int) -> list[Row]:
+        """Una página de velas desde `start`. Vacía si no hay más antes de `end`."""
+        raise ProviderError(f"{self.label} no ofrece histórico largo")
 
     @abstractmethod
     async def fetch_quotes(self, symbols: list[str] | None = None) -> dict[str, Quote]: ...

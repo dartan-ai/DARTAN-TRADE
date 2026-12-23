@@ -52,6 +52,8 @@ const date = (v: string | number) => new Date(typeof v === "number" ? v * 1000 :
 export const dateTime = (v: string | number) =>
   date(v).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
+export const shortDateTime = (v: string | number) => date(v).toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short" });
+
 export const fullDateTime = (v: string | number) => date(v).toLocaleString("es-ES", { dateStyle: "medium", timeStyle: "medium" });
 
 export function ago(v: string | number, now = Date.now()): string {
@@ -72,6 +74,11 @@ export function parseDecimal(raw: string): number | null {
   const v = Number(s.replace(",", "."));
   return Number.isFinite(v) && v > 0 ? v : null;
 }
+
+/** Como `parseDecimal`, pero admite cero. */
+export const parseAmount = (raw: string): number | null => (/^\s*0+([.,]0+)?\s*$/.test(raw) ? 0 : parseDecimal(raw));
+
+export const day = (t: number) => new Date(t * 1000).toLocaleDateString("es-ES", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" });
 
 /** Valor para un campo editable: sin separador de miles y con coma decimal. */
 export const editable = (v: number) => v.toFixed(priceDecimals(v)).replace(/\.?0+$/, "").replace(".", ",");
