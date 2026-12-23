@@ -1,0 +1,95 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ground: #0a1019;
+  --color-panel: #101824;
+  --color-raised: #182333;
+  --color-line: #233146;
+  --color-ink: #e4ebf4;
+  --color-soft: #a3b1c4;
+  --color-faint: #7f8fa6;
+  --color-info: #5a9ff5;
+  --color-info-deep: #1f5fb8;
+  --color-up: #1fb586;
+  --color-down: #f0616a;
+  --color-caution: #e5a93b;
+  --font-sans: "Archivo Variable", system-ui, sans-serif;
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background: var(--color-ground);
+    color: var(--color-ink);
+    font-size: 15px;
+  }
+  body {
+    font-family: var(--font-sans);
+    font-feature-settings: "tnum" 1;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2 {
+    font-stretch: 112%;
+  }
+  /* Las tablas usan la anchura estrecha de la misma familia: más cifras por línea sin reducir el cuerpo. */
+  table,
+  .figures {
+    font-stretch: 88%;
+  }
+  button:not(:disabled),
+  select,
+  summary {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-info);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  .field {
+    @apply h-9 w-full rounded-sm border border-line bg-ground px-2.5 text-sm text-ink placeholder:text-faint;
+  }
+  .field:disabled {
+    @apply opacity-50;
+  }
+  .grid-table {
+    @apply w-full text-sm;
+  }
+  .grid-table th {
+    @apply whitespace-nowrap border-b border-line px-3 py-2 text-left text-xs font-medium text-faint;
+  }
+  .grid-table td {
+    @apply whitespace-nowrap border-b border-line/60 px-3 py-2;
+  }
+  .grid-table tr:last-child td {
+    @apply border-b-0;
+  }
+  .grid-table .num {
+    @apply text-right;
+  }
+}
+
+@keyframes tick-up {
+  from {
+    background: color-mix(in srgb, var(--color-up) 28%, transparent);
+  }
+}
+@keyframes tick-down {
+  from {
+    background: color-mix(in srgb, var(--color-down) 28%, transparent);
+  }
+}

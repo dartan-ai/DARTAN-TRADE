@@ -1,0 +1,120 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type {
+  Account, AlertEvent, AlertKind, AlertRule, Analysis, CandleData, Overview, Quote, Risk, Side, Signal, Status, Timeframe, Trades, WatchRow,
+} from "./types";
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+    readonly code = "error",
+    readonly details: unknown = null,
+  ) {
+    super(message);
+  }
+}
+
+export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  let r: Response;
+  try {
+    r = await fetch(`/api${path}`, {
+      method: init.method ?? "GET",
+      headers: init.body === undefined ? undefined : { "Content-Type": "application/json" },
+      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      cache: "no-store",
+    });
+  } catch {
+    throw new ApiError(0, "No hay conexión con el servidor de DARTAN TRADE.", "offline");
+  }
+  if (r.status === 204) return undefined as T;
+  const data = await r.json().catch(() => null);
+  if (!r.ok) {
+    const fallback = r.status >= 500 ? "El servidor de DARTAN TRADE no responde." : `Error ${r.status}`;
+    throw new ApiError(r.status, data?.message ?? fallback, data?.code, data?.details);
+  }
+  return data as T;
+}
+
+export const query = (params: Record<string, string | number | null | undefined>) => {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== null && v !== undefined && v !== "") q.set(k, String(v));
+  const s = q.toString();
+  return s ? `?${s}` : "";
+};
+
+const s = 1000;
+export const useMe = () =>
+  useQuery({ queryKey: ["me"], queryFn: () => api<{ username: string }>("/auth/me"), staleTime: 60 * s, retry: false });
+export const useStatus = () => useQuery({ queryKey: ["status"], queryFn: () => api<Status>("/status"), refetchInterval: 10 * s });
+export const useOverview = () =>
+  useQuery({ queryKey: ["overview"], queryFn: () => api<Overview>("/market/overview"), refetchInterval: 60 * s });
+export const useWatchlist = (tf: Timeframe) =>
+  useQuery({
+    queryKey: ["watchlist", tf],
+    queryFn: () => api<WatchRow[]>(`/watchlist${query({ timeframe: tf })}`),
+    refetchInterval: 30 * s,
+    placeholderData: (p) => p,
+  });
+export const useMarkets = (search: string) =>
+  useQuery({
+    queryKey: ["markets", search],
+    queryFn: () => api<{ total: number; rows: Quote[] }>(`/market/list${query({ search, limit: 200 })}`),
+    refetchInterval: 60 * s,
+    placeholderData: (p) => p,
+  });
+export const useSymbols = () =>
+  useQuery({
+    queryKey: ["symbols"],
+    queryFn: () => api<{ symbol: string; providers: string[] }[]>("/market/symbols"),
+    staleTime: 3600 * s,
+  });
+export const useCandles = (symbol: string, tf: Timeframe) =>
+  useQuery({
+    queryKey: ["candles", symbol, tf],
+    enabled: symbol !== "",
+    queryFn: () => api<CandleData>(`/market/candles${query({ symbol, timeframe: tf })}`),
+    refetchInterval: 20 * s,
+  });
+export const useAnalysis = (symbol: string, tf: Timeframe) =>
+  useQuery({
+    queryKey: ["analysis", symbol, tf],
+    enabled: symbol !== "",
+    queryFn: () => api<Analysis>(`/analysis${query({ symbol, timeframe: tf })}`),
+    refetchInterval: 30 * s,
+  });
+export const useSignals = (f: { symbol?: string; timeframe?: string; direction?: Side | ""; limit?: number } = {}) =>
+  useQuery({ queryKey: ["signals", f], queryFn: () => api<Signal[]>(`/signals${query(f)}`), refetchInterval: 60 * s });
+export const useAccount = () =>
+  useQuery({ queryKey: ["account"], queryFn: () => api<Account>("/paper/account"), refetchInterval: 5 * s });
+export const useEquity = () =>
+  useQuery({
+    queryKey: ["equity"],
+    queryFn: () => api<{ time: number; equity: number; cash: number }[]>("/paper/equity"),
+    refetchInterval: 60 * s,
+  });
+export const useTrades = (f: { symbol?: string; start?: string; end?: string } = {}) =>
+  useQuery({ queryKey: ["trades", f], queryFn: () => api<Trades>(`/paper/trades${query(f)}`), placeholderData: (p) => p });
+export const useRisk = () => useQuery({ queryKey: ["risk"], queryFn: () => api<Risk>("/risk"), refetchInterval: 10 * s });
+export const useKinds = () =>
+  useQuery({ queryKey: ["kinds"], queryFn: () => api<AlertKind[]>("/alerts/kinds"), staleTime: Infinity });
+export const useRules = () => useQuery({ queryKey: ["rules"], queryFn: () => api<AlertRule[]>("/alerts/rules") });
+export const useEvents = () =>
+  useQuery({
+    queryKey: ["events"],
+    queryFn: () => api<{ unread: number; events: AlertEvent[] }>("/alerts/events"),
+    refetchInterval: 60 * s,
+  });
+
+/** Mutación que refresca las vistas afectadas al terminar bien. */
+export function useAction<V, R = unknown>(fn: (v: V) => Promise<R>, refresh: string[], onSuccess?: (r: R, v: V) => void) {
+  const qc = useQueryClient();
+  return useMutation<R, Error, V>({
+    mutationFn: fn,
+    onSuccess: async (r, v) => {
+      onSuccess?.(r, v);
+      await Promise.all(refresh.map((k) => qc.invalidateQueries({ queryKey: [k] })));
+    },
+  });
+}

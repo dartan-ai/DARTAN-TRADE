@@ -1,0 +1,91 @@
+# DARTAN TRADE
+
+Plataforma de análisis de mercado, señales explicables y simulación de operaciones con criptomonedas.
+
+> Herramienta de análisis y simulación. No es asesoramiento financiero, no promete rentabilidad y esta versión **no puede enviar órdenes reales**: no contiene ese código ni pide claves API.
+
+## Qué funciona en esta versión (fase 1)
+
+| Sección | Estado |
+|---|---|
+| Dashboard, Markets, Charts, Technical Analysis, Trading Signals | Funciona |
+| Paper Trading, Portfolio, Risk Management, Alerts, Trade History, Settings | Funciona |
+| Strategies, Backtesting | Pendiente, fase 2 |
+| AI Intelligence, News & Sentiment | Pendiente, fase 3 |
+| Live Trading | Pendiente, fase 4. Deshabilitado |
+
+Los datos vienen de **Kraken**, con los datos públicos de **Binance** como respaldo. Ninguno necesita cuenta. La capitalización y la dominancia vienen de CoinGecko.
+
+## Instalación con Docker (recomendada)
+
+Necesitas [Docker Desktop](https://www.docker.com/products/docker-desktop/) y Git.
+
+```powershell
+git clone https://github.com/dartan-ai/dartan-trade.git
+cd dartan-trade
+copy .env.example .env      # en macOS o Linux: cp .env.example .env
+```
+
+Abre `.env`, escribe una contraseña en `POSTGRES_PASSWORD` (letras, números, `-` y `_`) y arranca:
+
+```powershell
+docker compose up -d --build
+```
+
+Entra en <http://localhost:3000> y crea la cuenta de propietario. La primera revisión de velas tarda alrededor de un minuto.
+
+| Para | Comando |
+|---|---|
+| Ver los registros | `docker compose logs -f api` |
+| Parar | `docker compose down` (los datos se conservan) |
+| Actualizar | `git pull` y `docker compose up -d --build` |
+| Copia de seguridad | `docker compose exec -T db pg_dump -U dartan -Fc -f /tmp/dartan.dump dartan` y `docker compose cp db:/tmp/dartan.dump .` |
+| Restaurar | `docker compose cp dartan.dump db:/tmp/` y `docker compose exec -T db pg_restore -U dartan -d dartan --clean --if-exists /tmp/dartan.dump` |
+
+## Instalación sin Docker (desarrollo)
+
+Necesitas Python 3.12 o posterior y Node.js 22. Usa SQLite y caché en memoria. Los comandos son para PowerShell.
+
+```powershell
+# Terminal 1
+cd backend
+py -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -e ".[dev]"
+alembic upgrade head
+uvicorn app.main:create_app --factory --port 8000
+
+# Terminal 2
+cd frontend
+npm ci
+npm run dev
+```
+
+En macOS o Linux, activa el entorno con `source .venv/bin/activate`. La API queda documentada en <http://localhost:8000/api/docs>.
+
+**Sin red o para probar la interfaz:** pon `DARTAN_DATA_PROVIDERS=simulated` en `.env`. Todos los datos son sintéticos y la aplicación lo indica en cada pantalla.
+
+## Telegram
+
+1. Crea un bot con [@BotFather](https://t.me/BotFather) y escríbele un mensaje desde tu cuenta.
+2. Pon el token en `DARTAN_TELEGRAM_BOT_TOKEN` y tu identificador de chat en `DARTAN_TELEGRAM_CHAT_ID`.
+3. Reinicia la API y pulsa **Enviar prueba** en Settings.
+
+## Pruebas
+
+```powershell
+cd backend;  pytest;  ruff check .
+cd frontend; npm test; npm run typecheck; npm run build
+```
+
+Para ejecutar las del backend sobre PostgreSQL y Redis, define `DARTAN_TEST_DATABASE_URL` y `DARTAN_TEST_REDIS_URL`. **Usa una base de datos vacía dedicada: las pruebas borran sus tablas.**
+
+## Límites conocidos
+
+- La cuenta simulada opera al contado: solo compras. Las señales bajistas son informativas.
+- Los stops se vigilan cada 2 segundos y solo con el servidor encendido. Las órdenes son de mercado; no hay órdenes límite.
+- La API tiene que ejecutarse en un solo proceso, porque las tareas de vigilancia viven dentro de ella.
+- Las señales no se han validado con backtesting. La confluencia mide coincidencia de evidencias, no probabilidad de acierto.
+- La comisión por defecto (0,80 %) es la tarifa taker del nivel más bajo de Kraken Pro en diciembre de 2026. Compruébala en [su página de tarifas](https://www.kraken.com/pro/fees).
+
+Más detalle en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) y [docs/SEGURIDAD.md](docs/SEGURIDAD.md).

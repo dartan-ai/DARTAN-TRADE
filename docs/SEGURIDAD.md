@@ -1,0 +1,27 @@
+# Seguridad
+
+## Implementado
+
+- **Contraseñas** con Argon2id, mínimo de 12 caracteres.
+- **Sesiones** opacas en cookie `HttpOnly` y `SameSite=Lax`. En la base de datos solo está su hash. Cambiar la contraseña cierra las demás.
+- **Cinco intentos** de inicio de sesión cada 15 minutos por dirección y usuario, y 300 peticiones por minuto por dirección.
+- **Todas las rutas privadas** exigen sesión. Una prueba recorre la API entera para comprobarlo.
+- **Origen comprobado** en escrituras y en el WebSocket.
+- **Entradas validadas** con Pydantic y consultas parametrizadas con SQLAlchemy.
+- **Secretos solo en variables de entorno.** El token de Telegram no llega al navegador ni a los registros.
+- **Auditoría** de órdenes, rechazos, cierres y cambios de límites.
+- **Contenedores** sin privilegios de administrador. Solo se publica el puerto de la web, y solo en `127.0.0.1`.
+- **Producción** no arranca con cookies inseguras, sin código de instalación o con datos simulados.
+
+## Antes de abrirla a Internet
+
+1. Pon delante un proxy con HTTPS (Caddy, Nginx o Traefik).
+2. Define `DARTAN_ENVIRONMENT=production`, `DARTAN_COOKIE_SECURE=true`, `DARTAN_SETUP_TOKEN` y `DARTAN_ALLOWED_ORIGINS` con tu dominio.
+3. Programa copias de seguridad y prueba a restaurar una.
+
+## Pendiente
+
+- Segundo factor de autenticación: imprescindible antes de Live Trading.
+- Detrás del proxy de la web, la API ve una sola dirección, así que los límites por dirección son comunes a todos los clientes.
+- La política de contenido permite scripts en línea, que Next.js necesita sin una configuración con nonces.
+- Cifrado de claves de exchange: se hará con el módulo que las use. Hoy no se guarda ninguna.

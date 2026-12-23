@@ -1,0 +1,17 @@
+.env
+.env.local
+*.db
+*.db-shm
+*.db-wal
+__pycache__/
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+backups/
+.DS_Store

@@ -1,0 +1,257 @@
+"""Tareas en segundo plano: precios en tiempo real, vigilancia de posiciones y escaneo de velas."""
+
+import asyncio
+import time
+
+from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.alerts.service import AlertService
+from app.core.clock import TF_SECONDS
+from app.core.config import Settings
+from app.core.errors import DartanError
+from app.core.events import EventBus
+from app.core.logging import get_logger
+from app.db.models import AlertRule, Signal, WatchlistItem
+from app.db.session import upsert_ignore
+from app.market.service import MarketService
+from app.paper.service import PaperService
+from app.providers.base import MarketDataProvider, ProviderError, Quote
+from app.services.analysis import AnalysisService
+
+log = get_logger("live")
+
+
+class LiveService:
+    def __init__(
+        self,
+        sessions: async_sessionmaker[AsyncSession],
+        market: MarketService,
+        analysis: AnalysisService,
+        paper: PaperService,
+        alerts: AlertService,
+        bus: EventBus,
+        settings: Settings,
+    ) -> None:
+        self._sessions, self._market, self._analysis = sessions, market, analysis
+        self._paper, self._alerts, self._bus, self._settings = paper, alerts, bus, settings
+        self._tasks: list[asyncio.Task] = []
+        self._streams: dict[str, tuple[frozenset[str], asyncio.Task]] = {}
+        self.streaming: dict[str, bool] = {}
+        self._pending: dict[str, Quote] = {}
+        self._scanned: dict[tuple[str, str], float] = {}
+        self._retry: dict[tuple[str, str], float] = {}
+        self.connected: bool | None = None
+        self._down_since: float | None = None
+        self.last_scan: float | None = None
+
+    def start(self) -> None:
+        loops = (
+            (self._stream_loop, 10.0),
+            (self._poll_loop, self._settings.ticker_poll_seconds),
+            (self._flush_loop, 1.0),
+            (self._paper_loop, 2.0),
+            (self._scan_loop, 10.0),
+        )
+        self._tasks = [asyncio.create_task(self._forever(fn, every), name=fn.__name__) for fn, every in loops]
+
+    async def stop(self) -> None:
+        tasks = [*self._tasks, *(t for _, t in self._streams.values())]
+        for t in tasks:
+            t.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+
+    async def _forever(self, fn, every: float) -> None:
+        """Un fallo en una vuelta se registra y no detiene el servicio."""
+        while True:
+            try:
+                await fn()
+            except (DartanError, ProviderError, SQLAlchemyError, OSError) as exc:
+                log.warning("loop_error", loop=fn.__name__, error=str(exc)[:300])
+            except Exception:
+                log.exception("loop_crash", loop=fn.__name__)
+            await asyncio.sleep(every)
+
+    async def watched(self) -> list[str]:
+        async with self._sessions() as db:
+            listed = (await db.scalars(select(WatchlistItem.symbol).distinct())).all()
+            alerts = (
+                await db.scalars(
+                    select(AlertRule.symbol).where(AlertRule.enabled, AlertRule.symbol.is_not(None)).distinct()
+                )
+            ).all()
+        return sorted({*listed, *alerts})
+
+    # ---- precios --------------------------------------------------------------
+    async def _assignment(self) -> dict[str, set[str]]:
+        """Cada símbolo se sigue en el primer proveedor que lo ofrece; las posiciones, en el suyo."""
+        offered = await self._market.symbols()
+        out: dict[str, set[str]] = {}
+        for s in await self.watched():
+            if names := offered.get(s):
+                out.setdefault(names[0], set()).add(s)
+        active = {p.name for p in self._market.providers}
+        for provider, s in await self._paper.open_symbols():
+            if provider in active:
+                out.setdefault(provider, set()).add(s)
+        return out
+
+    async def _stream_loop(self) -> None:
+        wanted = await self._assignment()
+        for name in list(self._streams):
+            symbols, task = self._streams[name]
+            if task.done() or frozenset(wanted.get(name, ())) != symbols:
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+                del self._streams[name]
+                self.streaming[name] = False
+        for name, symbols in wanted.items():
+            if name not in self._streams:
+                task = asyncio.create_task(self._stream(self._market.provider(name), sorted(symbols)))
+                self._streams[name] = (frozenset(symbols), task)
+
+    async def _stream(self, p: MarketDataProvider, symbols: list[str]) -> None:
+        delay = 2.0
+        while True:
+            try:
+                async for quotes in p.stream_quotes(symbols):
+                    if not self.streaming.get(p.name):
+                        self.streaming[p.name] = True
+                        self._market.mark_ok(p.name)
+                        log.info("stream_connected", provider=p.name, symbols=len(symbols))
+                    delay = 2.0
+                    self._accept(quotes)
+            except ProviderError as exc:
+                self.streaming[p.name] = False
+                log.warning("stream_lost", provider=p.name, error=str(exc)[:200], retry_in=delay)
+            await asyncio.sleep(delay)  # mientras tanto, los precios llegan por consulta periódica
+            delay = min(60.0, delay * 2)
+
+    def _accept(self, quotes: list[Quote]) -> None:
+        self._market.put_quotes(quotes)
+        for q in quotes:
+            best = self._market.cached_quote(q.symbol)
+            if best is q or (best is not None and best.provider == q.provider):
+                self._pending[q.symbol] = q
+
+    async def _poll_loop(self) -> None:
+        symbols, now = await self.watched(), time.time()
+        old = [
+            s
+            for s in symbols
+            if (q := self._market.cached_quote(s)) is None
+            or now - q.received_at > self._settings.ticker_poll_seconds * 2
+        ]
+        if old:
+            self._accept(list((await self._market.refresh_quotes(old)).values()))
+        for provider, s in await self._paper.open_symbols():
+            q = self._market.quotes.get((provider, s))
+            if q is None or now - q.received_at > self._settings.ticker_poll_seconds * 2:
+                try:
+                    self._accept(list((await self._market.provider(provider).fetch_quotes([s])).values()))
+                except (ProviderError, DartanError) as exc:
+                    log.warning("position_quote_failed", symbol=s, provider=provider, error=str(exc)[:200])
+        await self._connection(symbols)
+
+    async def _connection(self, symbols: list[str]) -> None:
+        if not symbols:
+            return
+        alive = any(self._market.fresh(self._market.cached_quote(s)) for s in symbols)
+        if alive:
+            if self.connected is False:
+                await self._alerts.system("disconnect", "Los datos de mercado vuelven a llegar.", severity="info")
+            self.connected, self._down_since = True, None
+            return
+        self._down_since = self._down_since or time.time()
+        if self.connected is not False and time.time() - self._down_since > 30:
+            self.connected = False
+            await self._alerts.system(
+                "disconnect",
+                "Sin datos de mercado: ningún proveedor responde. Las salidas de paper trading no se pueden vigilar.",
+                severity="critical",
+            )
+
+    async def _flush_loop(self) -> None:
+        """Agrupa los precios de cada segundo en un solo mensaje."""
+        if not self._pending:
+            return
+        batch, self._pending = self._pending, {}
+        self._bus.publish("quotes", [q.as_dict() for q in batch.values()])
+        await self._alerts.on_prices({s: q.last for s, q in batch.items()})
+
+    async def _paper_loop(self) -> None:
+        for user_id in await self._paper.users():
+            await self._paper.tick(user_id)
+
+    # ---- velas -------------------------------------------------------------------
+    async def _scan_loop(self) -> None:
+        async with self._sessions() as db:
+            extra = (
+                await db.scalars(
+                    select(AlertRule.timeframe).where(AlertRule.enabled, AlertRule.timeframe.is_not(None)).distinct()
+                )
+            ).all()
+        now = time.time()
+        for tf in sorted({*self._settings.scan_tfs, *extra}, key=TF_SECONDS.get):
+            size = TF_SECONDS[tf]
+            expected = (now - 5) // size * size - size  # última vela que ya debería estar cerrada y publicada
+            for symbol in await self.watched():
+                key = (symbol, tf)
+                if self._scanned.get(key, 0) >= expected or self._retry.get(key, 0) > now:
+                    continue
+                try:
+                    done = await self.scan(symbol, tf, expected)
+                except DartanError as exc:
+                    log.warning("scan_failed", symbol=symbol, timeframe=tf, error=exc.message)
+                    done = False
+                if not done:
+                    self._retry[key] = time.time() + 30
+        self.last_scan = time.time()
+
+    async def scan(self, symbol: str, tf: str, expected: float = 0) -> bool:
+        cs, state, ev = await self._analysis.full(symbol, tf)
+        if state is None or ev is None:
+            return cs.quality.last_closed is not None and cs.quality.last_closed >= expected
+        if not cs.quality.usable or state.candle_time < expected:
+            return False
+        signal = None
+        if ev.direction:
+            signal = {
+                "provider": cs.provider,
+                "market": cs.market,
+                "symbol": symbol,
+                "timeframe": tf,
+                "candle_time": state.candle_time,
+                "direction": ev.direction,
+                "score": ev.score,
+                "price": state.close,
+                "simulated": cs.simulated,
+                "detail": signal_detail(ev, state),
+            }
+            async with self._sessions() as db:
+                await db.execute(upsert_ignore(db, Signal, [signal]))
+                await db.commit()
+            self._bus.publish(
+                "signal", {"symbol": symbol, "timeframe": tf, "direction": ev.direction, "score": ev.score}
+            )
+        await self._alerts.on_candle(
+            symbol, tf, state, signal and {"summary": ev.summary, "score": ev.score}, cs.simulated
+        )
+        self._scanned[(symbol, tf)] = state.candle_time
+        return True
+
+
+def signal_detail(ev, state) -> dict:
+    return {
+        "summary": ev.summary,
+        "triggers": ev.triggers,
+        "evidence": ev.evidence,
+        "risks": ev.risks,
+        "plan": ev.plan,
+        "higher": ev.higher,
+        "trend": state.label,
+        "phase": state.phase,
+        "indicators": state.indicators,
+        "conditions": [{"label": c.label, "bias": c.bias, "detail": c.detail} for c in state.conditions],
+    }

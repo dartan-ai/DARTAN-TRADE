@@ -1,0 +1,212 @@
+from datetime import datetime
+from decimal import Decimal
+
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    Boolean,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    MetaData,
+    String,
+    UniqueConstraint,
+)
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+from app.core.clock import utcnow
+from app.db.types import Money, UTCDateTime
+
+
+class Base(DeclarativeBase):
+    metadata = MetaData(
+        naming_convention={
+            "ix": "ix_%(table_name)s_%(column_0_N_name)s",
+            "uq": "uq_%(table_name)s_%(column_0_N_name)s",
+            "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
+            "pk": "pk_%(table_name)s",
+        }
+    )
+
+
+class User(Base):
+    __tablename__ = "users"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    username: Mapped[str] = mapped_column(String(64), unique=True)
+    password_hash: Mapped[str] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class Session(Base):
+    __tablename__ = "sessions"
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime)
+
+
+class Candle(Base):
+    """Velas cerradas. El proveedor forma parte de la clave: nunca se mezclan series de dos mercados."""
+
+    __tablename__ = "candles"
+    provider: Mapped[str] = mapped_column(String(20), primary_key=True)
+    market: Mapped[str] = mapped_column(String(30), primary_key=True)
+    timeframe: Mapped[str] = mapped_column(String(4), primary_key=True)
+    open_time: Mapped[int] = mapped_column(BigInteger, primary_key=True)  # segundos Unix, UTC
+    open: Mapped[float] = mapped_column(Float)
+    high: Mapped[float] = mapped_column(Float)
+    low: Mapped[float] = mapped_column(Float)
+    close: Mapped[float] = mapped_column(Float)
+    volume: Mapped[float] = mapped_column(Float)
+
+
+class WatchlistItem(Base):
+    __tablename__ = "watchlist"
+    __table_args__ = (UniqueConstraint("user_id", "symbol"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    symbol: Mapped[str] = mapped_column(String(30))
+    position: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class Signal(Base):
+    __tablename__ = "signals"
+    __table_args__ = (
+        UniqueConstraint("provider", "symbol", "timeframe", "candle_time", "direction"),
+        Index("ix_signals_created_at", "created_at"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    provider: Mapped[str] = mapped_column(String(20))
+    market: Mapped[str] = mapped_column(String(30))
+    symbol: Mapped[str] = mapped_column(String(30), index=True)
+    timeframe: Mapped[str] = mapped_column(String(4))
+    candle_time: Mapped[int] = mapped_column(BigInteger)
+    direction: Mapped[str] = mapped_column(String(8))
+    score: Mapped[int] = mapped_column(Integer)
+    price: Mapped[float] = mapped_column(Float)
+    simulated: Mapped[bool] = mapped_column(Boolean, default=False)
+    detail: Mapped[dict] = mapped_column(JSON)  # evidencias, contexto, riesgos y niveles
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class RiskSettings(Base):
+    __tablename__ = "risk_settings"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    risk_per_trade_pct: Mapped[float] = mapped_column(Float, default=0.5)
+    max_open_positions: Mapped[int] = mapped_column(Integer, default=5)
+    max_total_exposure_pct: Mapped[float] = mapped_column(Float, default=60)
+    max_asset_exposure_pct: Mapped[float] = mapped_column(Float, default=25)
+    max_correlated_exposure_pct: Mapped[float] = mapped_column(Float, default=40)
+    correlation_threshold: Mapped[float] = mapped_column(Float, default=0.8)
+    daily_loss_limit_pct: Mapped[float] = mapped_column(Float, default=2)
+    max_drawdown_pct: Mapped[float] = mapped_column(Float, default=10)
+    kill_switch: Mapped[bool] = mapped_column(Boolean, default=False)
+    breaker_reason: Mapped[str | None] = mapped_column(String(255))
+    breaker_until: Mapped[datetime | None] = mapped_column(UTCDateTime)  # nulo + motivo = rearme manual
+
+
+class PaperAccount(Base):
+    __tablename__ = "paper_accounts"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    initial_capital: Mapped[Decimal] = mapped_column(Money)
+    cash: Mapped[Decimal] = mapped_column(Money)
+    peak_equity: Mapped[Decimal] = mapped_column(Money)
+    day: Mapped[str] = mapped_column(String(10))  # día UTC al que pertenece day_start_equity
+    day_start_equity: Mapped[Decimal] = mapped_column(Money)
+    fee_pct: Mapped[float] = mapped_column(Float, default=0.8)
+    slippage_bps: Mapped[float] = mapped_column(Float, default=5)
+    generation: Mapped[int] = mapped_column(Integer, default=1)  # aumenta al reiniciar la cuenta
+    started_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class PaperPosition(Base):
+    __tablename__ = "paper_positions"
+    __table_args__ = (
+        UniqueConstraint("user_id", "client_order_id"),
+        Index("ix_paper_positions_user_id_generation_status", "user_id", "generation", "status"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    generation: Mapped[int] = mapped_column(Integer)
+    client_order_id: Mapped[str] = mapped_column(String(64))
+    symbol: Mapped[str] = mapped_column(String(30))
+    provider: Mapped[str] = mapped_column(String(20))
+    market: Mapped[str] = mapped_column(String(30))
+    simulated_data: Mapped[bool] = mapped_column(Boolean, default=False)
+    status: Mapped[str] = mapped_column(String(8), default="open")
+    qty: Mapped[Decimal] = mapped_column(Money)
+    entry_price: Mapped[Decimal] = mapped_column(Money)
+    entry_reference: Mapped[Decimal] = mapped_column(Money)  # precio medio del libro al decidir
+    entry_fee: Mapped[Decimal] = mapped_column(Money)
+    stop_loss: Mapped[Decimal] = mapped_column(Money)
+    take_profit: Mapped[Decimal | None] = mapped_column(Money)
+    trailing_pct: Mapped[float | None] = mapped_column(Float)
+    high_water: Mapped[Decimal] = mapped_column(Money)
+    initial_risk: Mapped[Decimal] = mapped_column(Money)
+    signal_id: Mapped[int | None] = mapped_column(ForeignKey("signals.id", ondelete="SET NULL"))
+    opened_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    exit_price: Mapped[Decimal | None] = mapped_column(Money)
+    exit_reference: Mapped[Decimal | None] = mapped_column(Money)
+    exit_fee: Mapped[Decimal | None] = mapped_column(Money)
+    exit_reason: Mapped[str | None] = mapped_column(String(20))
+    realized_pnl: Mapped[Decimal | None] = mapped_column(Money)
+    closed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+
+class EquityPoint(Base):
+    __tablename__ = "equity_points"
+    __table_args__ = (Index("ix_equity_points_user_id_generation_at", "user_id", "generation", "at"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    generation: Mapped[int] = mapped_column(Integer)
+    at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    equity: Mapped[Decimal] = mapped_column(Money)
+    cash: Mapped[Decimal] = mapped_column(Money)
+
+
+class AlertRule(Base):
+    __tablename__ = "alert_rules"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(30))
+    symbol: Mapped[str | None] = mapped_column(String(30))
+    timeframe: Mapped[str | None] = mapped_column(String(4))
+    threshold: Mapped[float | None] = mapped_column(Float)
+    telegram: Mapped[bool] = mapped_column(Boolean, default=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    cooldown_minutes: Mapped[int] = mapped_column(Integer, default=60)
+    last_fired_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    triggered: Mapped[bool] = mapped_column(Boolean, default=False)  # se rearma al dejar de cumplirse
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class AlertEvent(Base):
+    __tablename__ = "alert_events"
+    __table_args__ = (
+        Index("ix_alert_events_user_id_created_at", "user_id", "created_at"),
+        UniqueConstraint("rule_id", "dedupe_key"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    rule_id: Mapped[int | None] = mapped_column(ForeignKey("alert_rules.id", ondelete="SET NULL"))
+    kind: Mapped[str] = mapped_column(String(30))
+    severity: Mapped[str] = mapped_column(String(10), default="info")
+    symbol: Mapped[str | None] = mapped_column(String(30))
+    message: Mapped[str] = mapped_column(String(500))
+    dedupe_key: Mapped[str | None] = mapped_column(String(120))
+    telegram_status: Mapped[str | None] = mapped_column(String(20))
+    read: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class AuditLog(Base):
+    """Registro de solo inserción: la aplicación no ofrece ninguna vía para editarlo o borrarlo."""
+
+    __tablename__ = "audit_log"
+    __table_args__ = (Index("ix_audit_log_user_id_created_at", "user_id", "created_at"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    action: Mapped[str] = mapped_column(String(50))
+    detail: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)

@@ -1,0 +1,123 @@
+# Arquitectura
+
+## Visión general
+
+```mermaid
+flowchart LR
+  subgraph Fuentes
+    K[Kraken REST y WebSocket]
+    B[Binance datos públicos]
+    G[CoinGecko]
+  end
+  subgraph API[API FastAPI, un proceso]
+    P[providers] --> M[market: conmutación, validación, caché]
+    M --> A[analysis: indicadores, niveles, tendencia]
+    A --> S[signals: confluencia]
+    M --> L[live: precios, vigilancia, escaneo]
+    S --> L
+    L --> AL[alerts]
+    R[risk] --> PT[paper]
+    M --> PT
+  end
+  K --> P
+  B --> P
+  G --> M
+  AL --> T[Telegram]
+  API <--> DB[(PostgreSQL)]
+  API <--> RD[(Redis)]
+  W[Next.js] <-->|/api y /api/ws| API
+  U[Navegador] <--> W
+```
+
+Es un monolito modular. Cada módulo tiene una responsabilidad y los de cálculo (`analysis`, `signals`, `risk`, `paper/execution`) son funciones puras, sin red ni base de datos. El backtesting de la fase 2 podrá reutilizarlos tal cual.
+
+## Carpetas
+
+```text
+backend/
+  app/
+    api/         Rutas HTTP y WebSocket, validación de entradas, autenticación
+    alerts/      Reglas, sucesos y envío a Telegram
+    analysis/    Indicadores, soportes y resistencias, clasificación de tendencia
+    core/        Configuración, registros, errores, eventos, caché, contraseñas
+    db/          Modelos, tipos exactos de dinero y fecha, auditoría
+    market/      Conmutación entre proveedores, control de calidad, datos globales
+    paper/       Cuenta simulada, modelo de ejecución, estadísticas
+    providers/   Contrato de proveedor, adaptador CCXT, mercado simulado
+    risk/        Límites, tamaño de posición y comprobación de órdenes
+    services/    Análisis combinado y tareas en segundo plano
+    signals/     Motor de señales por confluencia
+    container.py Construcción de los servicios
+    main.py      Aplicación FastAPI
+  migrations/    Migraciones de Alembic
+  tests/
+frontend/src/
+  app/           Pantallas (una carpeta por sección del menú)
+  components/    Gráfico, listas, lectura de señales, cuenta, estructura
+  lib/           Cliente de la API, precios en directo, formato, preferencias
+docs/
+docker-compose.yml
+```
+
+## Tecnologías
+
+| Capa | Elección | Motivo |
+|---|---|---|
+| Interfaz | Next.js 16, React 19, TypeScript, Tailwind 4 | Lo previsto en el proyecto |
+| Gráficos | TradingView Lightweight Charts 5 | Velas y paneles de indicadores con licencia Apache 2.0 |
+| API | Python 3.12+, FastAPI, Pydantic | Mismo lenguaje que el análisis |
+| Análisis | pandas, NumPy | Indicadores propios, contrastados con TA-Lib en las pruebas |
+| Mercado | CCXT | Una sola interfaz para Kraken, Binance y los que se añadan |
+| Datos | PostgreSQL 16, SQLAlchemy 2, Alembic | SQLite solo para desarrollo |
+| Caché y límites | Redis 7 | Memoria si no está configurado |
+
+SciPy, scikit-learn y XGBoost se añadirán en la fase 3, cuando haya código que los use.
+
+## Modelo de datos
+
+| Tabla | Contenido |
+|---|---|
+| `users`, `sessions` | Propietario y sesiones. Solo se guarda el hash de contraseñas y testigos |
+| `candles` | Velas cerradas. Clave: proveedor, mercado, temporalidad y hora |
+| `watchlist` | Activos vigilados |
+| `signals` | Señales con sus evidencias, riesgos y niveles. Única por vela y dirección |
+| `risk_settings` | Límites, parada de emergencia y circuit breaker |
+| `paper_accounts`, `paper_positions`, `equity_points` | Cuenta simulada, operaciones y curva de capital |
+| `alert_rules`, `alert_events` | Reglas y avisos |
+| `audit_log` | Registro de solo inserción de órdenes, rechazos y cambios |
+
+El dinero usa `NUMERIC(28,10)`, nunca coma flotante. Las fechas son UTC en el servidor y hora local en pantalla.
+
+## Decisiones que conviene conocer
+
+**Kraken como proveedor principal.** Varios medios informaron en diciembre de 2026 de que Binance cierra las cuentas de España, Francia, Italia y Polonia. Kraken tiene licencia MiCA. Binance se usa solo a través de `data-api.binance.vision`, que no requiere cuenta.
+
+**USD y USDT no son lo mismo.** `BTC/USD` se consulta en Kraken como BTC/USD y en Binance como BTC/USDT. La interfaz muestra siempre el mercado real, las series de dos proveedores nunca se mezclan y cada posición se valora y se cierra en el proveedor donde se abrió.
+
+**Variación de 24 horas.** El ticker REST de Kraken compara con la apertura del día UTC; su WebSocket, con el precio de hace 24 horas. La interfaz indica cuál muestra.
+
+**Calidad antes que señal.** Cada serie se limpia y se mide: filas imposibles, huecos y retraso. Si está atrasada o incompleta se puede ver, pero no genera señales. Los huecos no se rellenan.
+
+**Sin mirar al futuro.** Señales y niveles usan solo velas cerradas. Un soporte o resistencia necesita cinco velas posteriores para existir, y la ruptura se compara con niveles calculados sin la vela que rompe. Hay pruebas que lo comprueban.
+
+**Señales por confluencia.** Hacen falta un disparador en la última vela, al menos tres de cinco familias de evidencia, 60 puntos y que ninguna temporalidad superior apunte en contra. Pesos y umbrales son una elección inicial razonada, no el resultado de una optimización.
+
+**El riesgo incluye los costes.** El tamaño de la posición descuenta comisiones de entrada y salida y deslizamiento. Si falta la correlación entre dos activos, se supone que existe.
+
+**Un precio antiguo no decide nada.** Sin precio reciente no se ejecutan stops ni se admiten órdenes; se avisa de la desconexión.
+
+## Pantallas
+
+- **Dashboard:** resumen de mercado, lista, gráfico, lectura del activo, cartera, actividad y movimientos. Los paneles se pueden ocultar.
+- **Charts:** velas, volumen, EMA, SMA, Bollinger, VWAP, Fibonacci, niveles, RSI, MACD, ADX, ATR y OBV.
+- **Lectura del activo:** una balanza muestra qué evidencias apoyan la señal y cuáles la contradicen.
+- **Paper Trading:** calcula cantidad, costes y límites antes de confirmar.
+- **Secciones pendientes:** dicen qué incluirán y en qué fase. No tienen botones simulados.
+
+## Plan por fases
+
+1. **MVP (esta versión).** Datos reales, gráfico, indicadores, tendencias, señales, alertas, riesgo y paper trading.
+2. **Estrategias y backtesting.** Las seis estrategias, histórico largo, métricas completas, pruebas fuera de muestra y walk-forward. Es el paso que dirá si las señales sirven.
+3. **Inteligencia.** Regímenes, anomalías y modelos con validación temporal; noticias y sentimiento.
+4. **Ejecución real en Kraken.** Claves cifradas sin permiso de retirada, conciliación, segundo factor y periodo previo obligatorio en simulación. Antes hace falta una revisión legal y de seguridad.
+5. **Producto.** Varios usuarios, tareas separadas de la API, observabilidad, acciones y forex.
