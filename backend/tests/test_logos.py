@@ -1,6 +1,6 @@
 import httpx
 
-from app.market.logos import LogoService, match
+from app.market.logos import LogoService, match, trusted
 from app.market.service import MarketService
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 40
@@ -47,6 +47,7 @@ async def test_logos_are_downloaded_once_and_survive_a_restart(provider, tmp_pat
 
     second = service(offline)
     second._load()
+    assert len(second.available()) > 300 and all(trusted(u) for u in second._urls.values())
     assert (await second.get("BTC")).data == PNG
 
 
@@ -60,3 +61,12 @@ async def test_logo_endpoints(app, client):
     assert "max-age" in r.headers["cache-control"]
     assert (await client.get("/api/market/logos/ETH")).status_code == 404
     assert (await client.get("/api/market/logos/..%2Fx")).status_code in (404, 422)
+
+
+async def test_the_request_quota_is_waited_out(provider, tmp_path, monkeypatch):
+    monkeypatch.setattr("app.market.logos.COOLDOWN", 0)
+    answers = [httpx.Response(429), httpx.Response(200, json=[coin("btc", 1000.0)])]
+    transport = httpx.MockTransport(lambda r: answers.pop(0))
+    logos = LogoService(MarketService([provider]), "USD", str(tmp_path), True, transport)
+    await logos.refresh()
+    assert logos.available() == ["BTC"]

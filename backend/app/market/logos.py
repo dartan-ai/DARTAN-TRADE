@@ -19,9 +19,12 @@ from app.market.service import MarketService
 
 log = get_logger("logos")
 
+SEED = Path(__file__).with_name("logos.json")  # ya comprobados: el primer arranque no depende del cupo de CoinGecko
 API = "https://api.coingecko.com/api/v3/coins/markets"
 CHUNK = 50  # máximo de siglas por petición en CoinGecko
-PAUSE = 15.0  # sin clave admite pocas peticiones por minuto, y las comparte con la capitalización
+PAUSE = 30.0  # sin clave admite pocas peticiones por minuto, y las comparte con la capitalización
+COOLDOWN = 65.0  # tras agotar el cupo por minuto
+START_DELAY = 300.0  # al arrancar, el cupo es para la capitalización y la dominancia
 REFRESH = 7 * 86400
 RETRY = 1800
 TOLERANCE = 0.15
@@ -93,6 +96,7 @@ class LogoService:
 
     async def _loop(self) -> None:
         await asyncio.to_thread(self._load)
+        await asyncio.sleep(START_DELAY)
         while True:
             wait = self._updated + REFRESH - time.time()
             if wait <= 0:
@@ -116,16 +120,23 @@ class LogoService:
             for i in range(0, len(names), CHUNK):
                 if i:
                     await asyncio.sleep(PAUSE)
-                symbols = ",".join(names[i : i + CHUNK]).lower()
-                r = await c.get(API, params={"vs_currency": "usd", "per_page": 250, "symbols": symbols})
-                r.raise_for_status()
-                coins = r.json()
+                coins = await self._coins(c, names[i : i + CHUNK])
                 if not isinstance(coins, list):
                     raise ValueError("respuesta inesperada de CoinGecko")
                 self._urls |= match(coins, prices)
         self._updated = time.time()
         await asyncio.to_thread(self._save)
         log.info("logos_updated", found=len(self._urls), markets=len(names))
+
+    async def _coins(self, client: httpx.AsyncClient, names: list[str]) -> object:
+        params = {"vs_currency": "usd", "per_page": 250, "symbols": ",".join(names).lower()}
+        for attempt in range(4):
+            r = await client.get(API, params=params)
+            if r.status_code != 429 or attempt == 3:
+                break
+            await asyncio.sleep(COOLDOWN)
+        r.raise_for_status()
+        return r.json()
 
     async def get(self, base: str) -> Logo | None:
         if base in self._memory:
@@ -166,9 +177,10 @@ class LogoService:
     # El prefijo evita nombres que Windows reserva, como CON o AUX.
     # ---- disco: si no se puede escribir, todo sigue funcionando en memoria ----------------
     def _load(self) -> None:
+        self._urls = json.loads(SEED.read_text("utf-8"))
         try:
             saved = json.loads((self._dir / "index.json").read_text("utf-8"))
-            self._urls = {b: u for b, u in saved["urls"].items() if trusted(u)}
+            self._urls |= {b: u for b, u in saved["urls"].items() if trusted(u)}
             self._updated = float(saved["updated"])
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             pass
