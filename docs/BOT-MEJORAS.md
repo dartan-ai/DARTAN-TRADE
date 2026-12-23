@@ -32,3 +32,54 @@ La IA aprende cada 90 días, solo con resultados ya terminados, de todas las mon
 3. Si se aceptan varios, se miden juntos una sola vez en los dos grupos.
 
 **La pregunta «¿es capaz de ganar dinero?»** se responde con dos cifras: en qué parte de los periodos de 12 meses acaba ganando, y en qué parte de las mezclas acaba ganando.
+
+## Resultados
+
+El protocolo se guardó en el repositorio antes de medir. Se probaron los 8 cambios y ninguno más. Al preparar los datos se añadió un detalle: si el precio salta a más del triple o a menos de un tercio de un día a otro, la serie también se corta, porque suele ser un cambio de denominación.
+
+**Selección: las 12 del bot, de 2020 a 2025.**
+
+| | Sharpe | Peor bajada | Mejora en | ¿Pasa? |
+|---|---|---|---|---|
+| Bot actual | 0,89 | 54,5 % | | |
+| V1 ATR, sin IA | 0,82 | 39,0 % | 38 % | No |
+| V2 IA ordena | 0,89 | 57,5 % | 46 % | No |
+| V3 IA veta | 0,91 | 53,0 % | 61 % | No |
+| V4 IA reduce el riesgo | 0,84 | 55,8 % | 24 % | No |
+| V5 límite que sube | 1,02 | 22,4 % | 62 % | No |
+| V6 menos inversión si Bitcoin se agita | 0,90 | 54,0 % | 88 % | Sí |
+| V7 más de la mitad subiendo | 0,88 | 54,0 % | 36 % | No |
+| V8 órdenes límite | 0,91 | 53,8 % | 100 % | Sí |
+
+**Confirmación: criptomonedas que el bot nunca había usado.** Pasaron dos cambios, así que el listón era el 97,5 %.
+
+| | Sharpe | Peor bajada | Mejora en | ¿Se acepta? |
+|---|---|---|---|---|
+| Bot actual | 0,35 | 53,8 % | | |
+| V6 | 0,37 | 54,8 % | 69,9 % | No |
+| V8 | 0,37 | 52,6 % | 97,1 % | No, por poco |
+
+**El bot se queda como está.** V8 fue lo más cerca: ahorra comisiones, pero solo suma alrededor de medio punto al año, y con velas diarias no se sabe con seguridad qué órdenes límite se habrían cumplido.
+
+La IA ordena las monedas algo mejor que el azar (correlación media por año entre 0,03 y 0,14), pero esa ventaja no llega a convertirse en más ganancia después de comisiones. Dejar la IA actual en vez del ATR tampoco tiene una ventaja demostrada: V1 fue peor en el 62 % de las mezclas.
+
+## ¿Es capaz de ganar dinero?
+
+| De 2020 a 2025 | Las 12 del bot | Las que nunca había usado |
+|---|---|---|
+| Periodos de 12 meses que acaban ganando | 66 % | 52 % |
+| Resultado típico de 12 meses | +20 % | +0,8 % |
+| Mezclas que acaban ganando tras los 6 años | 99 % | 80 % |
+| Peor día | −26,8 % | −26,7 % |
+
+La segunda columna es la más fiable: las 12 del bot son las que hoy siguen siendo grandes, y eso infla la primera. **En un año cualquiera, ganar es casi como lanzar una moneda.** El 95 % no se alcanza.
+
+En los dos grupos, el último año termina en 195,2 de 200 (−2,4 %).
+
+## Un riesgo que no se veía
+
+El peor día (19/05/2021) DOGE pesaba el 70 % del dinero del bot. Los topes del 25 % por moneda y el 60 % en total se aplican al comprar, no después: si una sube mucho, pasa a pesar demasiado. La tabla de la aplicación empieza en 2022 y no lo muestra, así que ahora la pantalla lo avisa.
+
+Recortar esas posiciones se deja para otro estudio, con su propio protocolo: añadirlo ahora sería elegir después de ver los resultados.
+
+Los datos y guiones de este estudio no están en el repositorio.

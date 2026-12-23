@@ -42,7 +42,11 @@ Un margen tan ancho impide afirmar que la ventaja sea real.
 
 **Efecto de bajar el riesgo al ganar.** Con el 2 % fijo habría acabado con 195,19 y 296,86, y la peor bajada de 2022 a 2025 habría sido del 30,5 %. La mejora es pequeña y puede ser casualidad. Desde 2019, bajar el riesgo gana bastante menos: +1.095 % frente a +1.877 %.
 
+**Con criptomonedas que nunca había usado** (2020 a 2025) gana en el 52 % de los periodos de 12 meses, casi como lanzar una moneda. Además, una posición que sube mucho puede pesar demasiado: el 19/05/2021 habría perdido un 27 % en un día. Detalle en [BOT-MEJORAS.md](BOT-MEJORAS.md).
+
 ## Lo que se probó y no funcionó
+
+- **Ocho cambios más, tres de ellos con una IA nueva.** Ninguno superó la prueba: [BOT-MEJORAS.md](BOT-MEJORAS.md).
 
 - **Operar varias veces al día.** 12 estrategias, en velas de 15 minutos y de 1 hora: todas pierden después de comisiones. Comprar y vender cuesta alrededor del 1,6 %, y antes de costes las reglas de 1 hora dan entre −0,05 % y +0,30 % por operación.
 - **Una IA que elija las entradas** (regresión ridge y gradient boosting, entrenadas solo con el pasado). En 15 minutos y 1 hora, incluso el mejor tercio de operaciones pierde. En 4 horas y 1 día no hay una mejora clara. No se usa.
@@ -54,7 +58,7 @@ Un margen tan ancho impide afirmar que la ventaja sea real.
 - Las 12 criptomonedas son grandes hoy. Las que se hundieron no están, y eso favorece el resultado.
 - El último año se reservó hasta elegir el diseño, pero después se consultó con varias versiones (1 día, 4 horas, tres formas del tope y las dos formas de riesgo). Ya no es una prueba limpia.
 - Desde 2019 la ganancia depende de pocas compras: tres operaciones suman 1.444 de 2.189. Por eso ese periodo no se muestra en la aplicación.
-- No se ha comprobado si fijar el tamaño con la IA da mejor resultado que con un indicador sencillo como el ATR.
+- No está demostrado que fijar el tamaño con la IA sea mejor que con un indicador sencillo como el ATR.
 - El histórico es de Binance contra USDT y el bot opera con precios de Kraken contra dólar.
 - La única prueba limpia es la que empieza al encenderlo: conviene dejarlo meses con dinero ficticio.
 
