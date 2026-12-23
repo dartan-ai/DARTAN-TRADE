@@ -80,6 +80,15 @@ En los dos grupos, el último año termina en 195,2 de 200 (−2,4 %).
 
 El peor día (19/05/2021) DOGE pesaba el 70 % del dinero del bot. Los topes del 25 % por moneda y el 60 % en total se aplican al comprar, no después: si una sube mucho, pasa a pesar demasiado. La tabla de la aplicación empieza en 2022 y no lo muestra, así que ahora la pantalla lo avisa.
 
-Recortar esas posiciones se deja para otro estudio, con su propio protocolo: añadirlo ahora sería elegir después de ver los resultados.
-
 Los datos y guiones de este estudio no están en el repositorio.
+
+## Segundo estudio: límite por moneda
+
+**Protocolo, escrito antes de medir.** Un solo cambio, sin probar otros valores: si al cierre del día una moneda pesa más del 35 % del dinero del bot, en la apertura siguiente vende lo que sobra hasta volver al 25 %, el tope que ya usa al comprar. El margen entre 25 % y 35 % evita pagar comisiones por ajustes pequeños.
+
+No se busca ganar más, sino perder menos en un mal día. Con los mismos datos, fechas y costes, se acepta si:
+
+1. En los dos grupos, el peor día y la peor bajada son menores.
+2. En ninguno empeora claramente el resultado para el riesgo que corre: el Sharpe tiene que mejorar en al menos el 20 % de las mezclas.
+
+Esta prueba no es a ciegas: la idea sale de haber visto el 19/05/2021 en estos mismos datos.
