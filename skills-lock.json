@@ -1,5 +1,19 @@
 {
   "skills": {
+    "backtesting-frameworks": {
+      "commit": "686b028124a874656895023872be5d02966b29bd",
+      "installMode": "copy",
+      "skillPath": ".claude/skills/backtesting-frameworks/SKILL.md",
+      "source": "wshobson/agents",
+      "sourceType": "github"
+    },
+    "risk-metrics-calculation": {
+      "commit": "686b028124a874656895023872be5d02966b29bd",
+      "installMode": "copy",
+      "skillPath": ".claude/skills/risk-metrics-calculation/SKILL.md",
+      "source": "wshobson/agents",
+      "sourceType": "github"
+    },
     "ui-ux-pro-max": {
       "commit": "96cb393334889490f551333ebbc0257852df712e",
       "computedHash": "1fe420a2f39603711026ddd37c2adb38675be03c77f8ec8afc249ad492413d04",

@@ -87,6 +87,7 @@ KINDS = {
         "Límite de pérdidas de la cuenta", "system",
         "Avisa cuando la cuenta simulada pierde más de lo permitido y se bloquean las compras.", "Afecta a la cuenta simulada, sin dinero real.",
     ),
+    "bot": Kind("El bot compra, vende o se para", "system", "Avisa de cada operación del bot automático y de cuándo deja de comprar.", _SIMULATED),
     "news": Kind(
         "Noticia que puede mover el mercado", "system",
         "Avisa de noticias sobre sucesos que suelen mover los precios.", "Puede mover el precio, pero no se sabe hacia dónde ni cuánto.",

@@ -67,12 +67,15 @@ function Get-Python {
 }
 
 function Get-RedLocal {
-    $red = Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway -and $_.NetAdapter.Status -eq "Up" } | Select-Object -First 1
+    # Get-NetIPConfiguration falla en algunos PC cuando Windows repite un adaptador.
+    $red = Get-NetRoute -DestinationPrefix "0.0.0.0/0" -AddressFamily IPv4 -ErrorAction SilentlyContinue |
+        Where-Object { (Get-NetAdapter -InterfaceIndex $_.InterfaceIndex -ErrorAction SilentlyContinue).Status -contains "Up" } |
+        Sort-Object { $_.RouteMetric + $_.InterfaceMetric } | Select-Object -First 1
     if (-not $red) { throw "Este PC no está conectado a ninguna red. Conéctalo a la misma wifi que el móvil." }
     if ((Get-NetConnectionProfile -InterfaceIndex $red.InterfaceIndex).NetworkCategory -eq "Public") {
         throw "Windows trata esta red como pública y no deja entrar al móvil. Si es la red de tu casa, abre Configuración > Red e Internet > Propiedades de la conexión, marca 'Red privada' y vuelve a abrir movil.cmd. No lo hagas en una wifi de un bar, un hotel o el trabajo."
     }
-    @($red.IPv4Address)[0].IPAddress
+    @(Get-NetIPAddress -InterfaceIndex $red.InterfaceIndex -AddressFamily IPv4)[0].IPAddress
 }
 
 # Solo permite este puerto, en redes privadas y a dispositivos de la misma red.

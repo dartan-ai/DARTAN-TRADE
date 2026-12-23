@@ -37,6 +37,7 @@ from app.strategies.library import STRATEGIES
 log = get_logger("paper")
 D = Decimal
 
+NAMES = {k: s.name for k, s in STRATEGIES.items()} | {"bot": "Bot automático"}
 REASONS = {
     "manual": "Cierre manual",
     "stop_loss": "Stop-loss",
@@ -44,6 +45,8 @@ REASONS = {
     "take_profit": "Take-profit",
     "emergency": "Parada de emergencia",
     "strategy": "Regla de la estrategia",
+    "bot": "Decisión del bot",
+    "bot_stop": "Bot detenido a mano",
 }
 CLOSED_BY = {  # motivos que generan un aviso
     "stop_loss": "al llegar a su límite de pérdida (stop-loss)",
@@ -182,7 +185,7 @@ class PaperService:
             "trailing_pct": p.trailing_pct,
             "initial_risk": float(p.initial_risk),
             "signal_id": p.signal_id,
-            "strategy": STRATEGIES[p.strategy].name if p.strategy in STRATEGIES else p.strategy,
+            "strategy": NAMES.get(p.strategy, p.strategy),
             "opened_at": p.opened_at.isoformat(),
         }
         if p.status == "open":

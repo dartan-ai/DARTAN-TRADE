@@ -59,6 +59,42 @@ def _bollinger(t: Table, p: Params) -> tuple[pd.Series, pd.Series]:
     return turns_true(t.close > lower, lower) & (t.adx() < p["max_adx"]), t.close >= t.sma(20)
 
 
+def _supertrend(t: Table, p: Params) -> tuple[pd.Series, pd.Series]:
+    line, base = t.supertrend(p["width"]), t.ema(200)
+    up = line == 1
+    return turns_true(up & (t.close > base), base), line == 0
+
+
+def _pullback(t: Table, p: Params) -> tuple[pd.Series, pd.Series]:
+    rsi, base = t.fast_rsi(3), t.ema(200)
+    up = (t.close > base) & (t.ema(50) > base)
+    return turns_true((rsi < p["dip"]) & up, base), t.close > t.sma(p["exit_mean"])
+
+
+def _squeeze(t: Table, p: Params) -> tuple[pd.Series, pd.Series]:
+    top, width = t.highest(20), t.band_width()
+    # Hubo calma extrema en alguna de las cinco velas anteriores.
+    calm = (width <= t.quietest(p["calm"])).astype(float).shift().rolling(5).max() == 1
+    return turns_true(t.close > top, top) & calm & (t.close > t.ema(50)), t.close < t.sma(20)
+
+
+def _long_trend(t: Table, p: Params) -> tuple[pd.Series, pd.Series]:
+    mean = t.sma(p["mean"])
+    margin = p["margin"] * t.atr()
+    return turns_true(t.close > mean + margin, mean), t.close < mean - margin
+
+
+def _macd_trend(t: Table, p: Params) -> tuple[pd.Series, pd.Series]:
+    hist, base = t.macd_hist(), t.ema(p["base"])
+    return turns_true(hist > 0, base) & (t.close > base), hist < 0
+
+
+def _vwap_reversion(t: Table, p: Params) -> tuple[pd.Series, pd.Series]:
+    mean = t.vwap()
+    low = t.close < mean - p["distance"] * t.atr()
+    return turns_true(low, mean) & (t.adx() < p["max_adx"]), t.close >= mean
+
+
 _LIST = (
     Strategy(
         "trend_following", "Trend Following",
@@ -119,6 +155,63 @@ _LIST = (
         (Param("width", "Anchura de las bandas (desviaciones)", 2, 1, 4, 0.1, grid=(1.8, 2.0, 2.5)), Param("max_adx", "ADX máximo", 25, 10, 60, grid=(20, 25, 35)),
          *_exits(2, 0, 0, (2, 3))),
         _bollinger,
+    ),
+    Strategy(
+        "supertrend", "Supertrend",
+        "Sigue la subida con un límite que se mueve detrás del precio.",
+        "El precio pasa a estar por encima de la línea Supertrend y de la EMA 200.",
+        "El precio cierra por debajo de la línea, o salta el stop.",
+        "Tendencias largas. En un lateral entra y sale con pequeñas pérdidas.",
+        (Param("width", "Distancia de la línea (ATR)", 3, 1, 8, 0.1, grid=(2.0, 3.0, 4.0)), *_exits(3, 0, 0)),
+        _supertrend,
+    ),
+    Strategy(
+        "pullback", "Retroceso en tendencia",
+        "Compra una bajada breve dentro de una subida que viene de lejos.",
+        "Precio y EMA 50 sobre la EMA 200, y el RSI de 3 velas cae por debajo del nivel pedido.",
+        "El precio recupera su media corta, o salta el stop.",
+        "Subidas con descansos. Pierde cuando la bajada es el principio de una caída.",
+        (Param("dip", "RSI 3 máximo", 15, 2, 40, grid=(10, 15, 25)), Param("exit_mean", "Media de salida (velas)", 10, 3, 50, grid=(5, 10, 20)),
+         *_exits(3, 0, 0)),
+        _pullback,
+    ),
+    Strategy(
+        "squeeze", "Ruptura tras la calma",
+        "Compra cuando el precio sale hacia arriba de una fase muy tranquila.",
+        "Las bandas de Bollinger estaban en su mínima anchura y el precio supera el máximo de 20 velas.",
+        "El precio cae bajo la media de 20 velas, o salta el stop o el trailing.",
+        "Comienzos de movimiento. Muchas salidas de la calma son falsas.",
+        (Param("calm", "Velas para medir la calma", 100, 20, 300, grid=(50, 100, 150)), *_exits(2, 0, 4, (2, 3))),
+        _squeeze,
+    ),
+    Strategy(
+        "long_trend", "Tendencia de fondo",
+        "Está dentro mientras el precio siga por encima de su media larga.",
+        "El precio supera su media larga con un margen.",
+        "El precio cae bajo esa media con el mismo margen, o salta el stop.",
+        "Mercados con subidas de meses. Opera poco y paga pocas comisiones.",
+        (Param("mean", "Media (velas)", 100, 20, 300, grid=(50, 100, 200)), Param("margin", "Margen (ATR)", 0.5, 0, 3, 0.1, grid=(0.0, 0.5, 1.0)),
+         *_exits(4, 0, 0)),
+        _long_trend,
+    ),
+    Strategy(
+        "macd_trend", "MACD con filtro de tendencia",
+        "Compra cuando el impulso gira hacia arriba dentro de una subida.",
+        "El histograma MACD pasa a positivo con el precio sobre su media larga.",
+        "El histograma vuelve a negativo, o salta el stop.",
+        "Subidas con vaivenes. En plazos cortos da muchas señales y paga muchas comisiones.",
+        (Param("base", "EMA de fondo", 200, 50, 300, grid=(100, 200)), *_exits(2.5, 0, 0, (2, 3))),
+        _macd_trend,
+    ),
+    Strategy(
+        "vwap_reversion", "Vuelta al VWAP",
+        "Compra lejos por debajo del precio medio del día y espera a que vuelva.",
+        "El cierre queda varios ATR por debajo del VWAP del día y no hay tendencia fuerte.",
+        "El precio recupera el VWAP, o salta el stop.",
+        "Días laterales. En una caída fuerte compra demasiado pronto.",
+        (Param("distance", "Distancia al VWAP (ATR)", 2.5, 0.5, 8, 0.1, grid=(2.0, 2.5, 3.5)), Param("max_adx", "ADX máximo", 25, 10, 60, grid=(20, 25, 35)),
+         *_exits(2, 0, 0)),
+        _vwap_reversion, timeframes=("15m", "30m", "1h"),
     ),
     Strategy(
         "confluence", "Señales de DARTAN",
