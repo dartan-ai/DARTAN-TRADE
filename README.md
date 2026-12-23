@@ -80,6 +80,15 @@ El móvil muestra la aplicación que está en marcha en el PC. Los datos y los c
 
 Para apagarlo: `remoto.cmd -Quitar`.
 
+**Sin administrador en el PC:** la carpeta `enlace/` contiene un programa pequeño que hace lo mismo con [tsnet](https://tailscale.com/docs/features/tsnet), la biblioteca de Tailscale, sin instalar nada en Windows. Se compila con Go y se guarda en `.local\enlace\enlace.exe`; desde entonces arranca y se para con la aplicación:
+
+```powershell
+cd enlace
+go build -trimpath -o ..\.local\enlace\enlace.exe .
+```
+
+La primera vez deja en `.local\enlace\entrar.txt` un enlace para iniciar sesión, que se puede abrir desde el móvil. Después, vuelve a abrir `iniciar.cmd` para que la aplicación acepte la dirección nueva.
+
 `iniciar.cmd` deja de aceptar conexiones de la wifi, pero no apaga el acceso con Tailscale. El APK se compila con `gradle assembleRelease` en `android/`.
 
 ## Instalación sin Docker (desarrollo)
