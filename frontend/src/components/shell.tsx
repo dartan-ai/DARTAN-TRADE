@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Activity, Bell, Bot, BrainCircuit, CandlestickChart, ChartNoAxesCombined, FlaskConical, Gauge, History, House, LogOut, Menu, Newspaper, PieChart,
+  Activity, Bell, Bot, BrainCircuit, CandlestickChart, ChartNoAxesCombined, FlaskConical, Gauge, GraduationCap, History, House, LogOut, Menu, Newspaper, PieChart,
   Radio, Settings, ShieldCheck, Waypoints, X,
 } from "lucide-react";
 import Link from "next/link";
@@ -9,6 +9,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
 import { api, useAction, useEvents, useMe, useRisk, useStatus } from "@/lib/api";
 import { LiveProvider, useConnected } from "@/lib/live";
+import { HelpButton } from "./help/panel";
 import { Logo } from "./logo";
 import { cx, Loading, Notice, Button } from "./ui";
 
@@ -19,7 +20,7 @@ const PRACTICE = { href: "/paper-trading", label: "Practicar", icon: Activity };
 const ALERTS = { href: "/alerts", label: "Avisos", icon: Bell };
 
 const NAV = [
-  { title: null, items: [HOME] },
+  { title: null, items: [HOME, { href: "/help", label: "Empieza aquí", icon: GraduationCap }] },
   {
     title: "Mirar el mercado",
     items: [PRICES, { href: "/charts", label: "Gráfico", icon: CandlestickChart }, { href: "/news", label: "Noticias", icon: Newspaper }, ALERTS],
@@ -171,6 +172,7 @@ function Frame({ children, username }: { children: ReactNode; username: string }
               <span className="hidden items-center rounded-full border border-line px-3 py-1 text-soft sm:flex" title="Todas las compras son simuladas. Esta versión no puede mover dinero real.">
                 Dinero ficticio
               </span>
+              <HelpButton key={path} path={path} />
               <Link href="/alerts" aria-label={unread ? `Avisos, ${unread} sin leer` : "Avisos"} className="relative -mr-2.5 grid size-11 place-items-center rounded-full text-soft hover:bg-raised hover:text-ink lg:hidden">
                 <Bell className="size-5" aria-hidden />
                 {unread > 0 && <span className="absolute right-2.5 top-2.5 size-2.5 rounded-full border-2 border-ground bg-brand" aria-hidden />}

@@ -8,6 +8,7 @@ Plataforma de análisis de mercado, señales explicables y simulación de operac
 
 | Sección | Estado |
 |---|---|
+| Empieza aquí (guía, dudas y diccionario) y ayuda en cada pantalla | Funciona |
 | Inicio, Precios, Gráfico, Análisis técnico, Señales | Funciona |
 | Practicar, Mi cartera, Límites de riesgo, Avisos, Historial, Ajustes | Funciona |
 | Estrategias, Probar con el pasado | Funciona |
