@@ -17,3 +17,18 @@ La persona pide por segunda vez que los bots sepan operar también cuando el mer
 - La aplicación enseña el resultado sea cual sea.
 
 El último año ya se vio en el tercer estudio: casi todo cayó y es el escenario más favorable.
+
+## Resultados
+
+De 200, abriendo al cierre del día y a x1. Entre paréntesis, la peor bajada.
+
+| | Las 12 del bot | Las que nunca había usado |
+|---|---|---|
+| 2020 a 2025 | 151 (36 %) | 187 (29 %) |
+| Solo el último año | 230 (14 %) | 239 (9 %) |
+
+En cualquier minuto fue peor: 111 y 165. A x10 lo pierde todo en las dos primeras semanas de 2020 en los dos grupos. **Una apuesta solo a la baja perdió en seis años y ganó en el último, cuando casi todo cayó.**
+
+## Qué se hizo al final
+
+Con esto medido, la persona aclaró lo que quería: un bot que se mueva desde ya y vaya cogiendo experiencia. Por eso no hay un bot solo a la baja. Las apuestas a la baja van dentro del [bot de prácticas](BOT-PRACTICAS.md).

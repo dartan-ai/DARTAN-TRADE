@@ -140,6 +140,7 @@ Para ejecutar las del backend sobre PostgreSQL y Redis, define `DARTAN_TEST_DATA
 - Ni las señales ni las estrategias han demostrado ventaja después de costes: los resultados están en [docs/FASE-2.md](docs/FASE-2.md). La confluencia mide coincidencia de evidencias, no probabilidad de acierto.
 - **AI Intelligence no predice si el precio subirá o bajará:** en los siete casos medidos ningún modelo superó a la referencia. Sí mejora la estimación de cuánto puede moverse. Las cifras están en [docs/FASE-3.md](docs/FASE-3.md).
 - **El bot automático no garantiza ganancias.** Con 200 habría perdido 4,78 en el último año y ganado 107,57 entre 2022 y 2025, con bajadas de hasta el 28 %. Método y cifras en [docs/BOT.md](docs/BOT.md).
+- **El bot de prácticas opera para coger experiencia, no para ganar.** En las pruebas del último año dejó 200 en 112. Método en [docs/BOT-PRACTICAS.md](docs/BOT-PRACTICAS.md).
 - **El bot apalancado puede perderlo todo.** Ningún nivel pasó la prueba de prudencia; empieza en x2, el más bajo. Cifras en [docs/BOT-APALANCADO.md](docs/BOT-APALANCADO.md) y, sobre comprar en cualquier minuto, en [docs/BOT-MINUTO.md](docs/BOT-MINUTO.md).
 - El sentimiento solo entiende titulares en inglés y acierta alrededor del 68 %. No interviene en las señales ni en las estrategias.
 - Una estrategia activada solo opera con el servidor encendido. Si una señal llega tarde, se descarta.

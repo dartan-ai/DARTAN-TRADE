@@ -4,10 +4,11 @@ import { useState } from "react";
 import { AssetName } from "@/components/asset-logo";
 import { Diary, MinuteSwitch, Watching } from "@/components/bot/shared";
 import { Leveraged } from "@/components/bot/leveraged";
+import { Practice } from "@/components/bot/practice";
 import { Button, Confirm, cx, Empty, Field, Notice, Page, Panel, Result, Stat, Toggle } from "@/components/ui";
-import { api, useAction, useBot, useLeverage } from "@/lib/api";
+import { api, useAction, useBot, useLeverage, usePractice } from "@/lib/api";
 import { ago, dateTime, day, editable, money, num, parseDecimal, pct, price, shortDateTime, tone } from "@/lib/format";
-import type { BotPeriod, BotView, LeverageView } from "@/lib/types";
+import type { BotPeriod, BotView, LeverageView, PracticeView } from "@/lib/types";
 
 const REFRESH = ["bot", "leverage", "account", "trades", "equity", "kinds", "rules"];
 
@@ -94,7 +95,7 @@ function Past({ b }: { b: BotView }) {
         <p>Su punto fuerte ha sido perder poco cuando todo cae. No está demostrado que gane: son pocas operaciones y el resultado puede deberse a la suerte. Pierde más veces de las que gana y depende de unas pocas subidas grandes.</p>
         <p>También se probó con criptomonedas que nunca había usado, de 2020 a 2025: ganó en 53 de cada 100 periodos de un año, casi como lanzar una moneda.</p>
         <p>Un mal día puede doler: en esa prueba llegó a perder un 22 % en 24 horas. Para no depender de una sola, si una criptomoneda pasa del 35 % de su dinero, vende lo que sobra.</p>
-        <p>No apuesta a que los precios bajen. Se probó de 2020 a 2025 y habría acabado con menos dinero, porque las caídas tienen rebotes bruscos.</p>
+        <p>No apuesta a que los precios bajen; eso lo hace el bot de prácticas. En este se probó de 2020 a 2025 y habría acabado con menos dinero, porque las caídas tienen rebotes bruscos.</p>
         <p>Opera poco a propósito. Las reglas que compran y venden varias veces al día perdieron dinero en todas las pruebas, porque cada compra y su venta cuestan alrededor de un {pct(2 * b.evidence.fee_pct, false, 1)} en comisiones.</p>
       </div>
     </Panel>
@@ -131,15 +132,16 @@ function Settings({ b, tested }: { b: BotView; tested: LeverageView["evidence"][
   );
 }
 
-type Which = "plain" | "leveraged";
+type Which = "plain" | "leveraged" | "practice";
 
-function Compare({ plain, lev, which, onChange }: { plain: BotView; lev: LeverageView; which: Which; onChange: (w: Which) => void }) {
+function Compare({ plain, lev, practice, which, onChange }: { plain: BotView; lev: LeverageView; practice: PracticeView; which: Which; onChange: (w: Which) => void }) {
   const cards = [
     { id: "plain" as const, name: "Sin apalancar", b: plain, moves: plain.invested, text: "Mueve solo lo que pone." },
     { id: "leveraged" as const, name: `Apalancado x${lev.leverage}`, b: lev, moves: lev.moved, text: `Mueve ${lev.leverage} veces lo que pone.` },
+    { id: "practice" as const, name: "De prácticas", b: practice, moves: practice.moved, text: "Opera cada hora, al alza y a la baja." },
   ];
   return (
-    <div role="group" aria-label="Elige qué bot quieres ver" className="mb-5 grid grid-cols-2 gap-3 lg:gap-5">
+    <div role="group" aria-label="Elige qué bot quieres ver" className="mb-5 grid gap-3 sm:grid-cols-3 lg:gap-5">
       {cards.map(({ id, name, b, moves, text }) => (
         <button
           key={id} type="button" aria-pressed={which === id} onClick={() => onChange(id)}
@@ -159,35 +161,33 @@ function Compare({ plain, lev, which, onChange }: { plain: BotView; lev: Leverag
 }
 
 export default function BotPage() {
-  const bot = useBot();
-  const leverage = useLeverage();
-  const [which, setWhich] = useState<Which>("plain");
+  const plain = useBot(), leverage = useLeverage(), practice = usePractice();
+  const [which, setWhich] = useState<Which>("practice");
+  const all = [plain, leverage, practice];
+  const data = plain.data && leverage.data && practice.data ? { b: plain.data, l: leverage.data, p: practice.data } : undefined;
+  const query = { data, error: all.find((q) => q.error)?.error ?? null, isPending: !data, refetch: () => all.forEach((q) => void q.refetch()) };
   return (
-    <Page title="Bot automático" intro="Dos bots que compran y venden solos, con dinero ficticio y precios reales. Miran 12 criptomonedas cada minuto y te cuentan por qué hacen cada cosa.">
-      <Result of={bot}>
-        {(b) => (
-          <Result of={leverage}>
-            {(l) => (
-              <>
-                <Compare plain={b} lev={l} which={which} onChange={setWhich} />
-                {which === "leveraged" ? <Leveraged b={l} /> : (
-                  <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-                    <div className="min-w-0 space-y-5">
-                      <Hero b={b} />
-                      <Panel title="Lo que tiene comprado" flush><OpenTrades b={b} /></Panel>
-                      <Past b={b} />
-                    </div>
-                    <div className="min-w-0 space-y-5">
-                      <Watching b={b} />
-                      <Panel title="Diario" flush><Diary b={b} /></Panel>
-                      <Settings b={b} tested={l.evidence.minute.plain} />
-                      <p className="text-xs text-faint">El límite de pérdida de cada operación se vigila cada 2 segundos, solo mientras el PC está encendido con la aplicación en marcha.</p>
-                    </div>
-                  </div>
-                )}
-              </>
+    <Page title="Bot automático" intro="Tres bots que operan solos, con dinero ficticio y precios reales. Cada uno tiene su propio dinero y te cuenta por qué hace cada cosa.">
+      <Result of={query}>
+        {({ b, l, p }) => (
+          <>
+            <Compare plain={b} lev={l} practice={p} which={which} onChange={setWhich} />
+            {which === "leveraged" ? <Leveraged b={l} /> : which === "practice" ? <Practice b={p} /> : (
+              <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+                <div className="min-w-0 space-y-5">
+                  <Hero b={b} />
+                  <Panel title="Lo que tiene comprado" flush><OpenTrades b={b} /></Panel>
+                  <Past b={b} />
+                </div>
+                <div className="min-w-0 space-y-5">
+                  <Watching b={b} />
+                  <Panel title="Diario" flush><Diary b={b} /></Panel>
+                  <Settings b={b} tested={l.evidence.minute.plain} />
+                  <p className="text-xs text-faint">El límite de pérdida de cada operación se vigila cada 2 segundos, solo mientras el PC está encendido con la aplicación en marcha.</p>
+                </div>
+              </div>
             )}
-          </Result>
+          </>
         )}
       </Result>
     </Page>
