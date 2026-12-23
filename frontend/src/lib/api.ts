@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
-  Account, AlertEvent, AlertKind, AlertRule, Analysis, BacktestDetail, Backups, BotView, InsightDetail, InsightRow, NewsRow, NewsSummary, BacktestRow, CandleData, Overview, Quote, Risk, Side, Signal, Status, StrategyInfo, Timeframe, Trades, WatchRow,
+  Account, AlertEvent, AlertKind, AlertRule, Analysis, BacktestDetail, Backups, BotView, InsightDetail, InsightRow, NewsRow, NewsSummary, BacktestRow, CandleData, Overview, Quote, Risk, Side, Signal, SocialPost, SocialView, Status, StrategyInfo, Timeframe, Trades, TrainingView, WatchRow,
 } from "./types";
 
 export class ApiError extends Error {
@@ -163,6 +163,13 @@ export const useNews = (f: NewsFilter) =>
   useQuery({ queryKey: ["news", f], queryFn: () => api<NewsRow[]>(`/news${query({ ...f })}`), refetchInterval: 60 * s, placeholderData: (p) => p });
 export const useNewsSummary = () =>
   useQuery({ queryKey: ["news-summary"], queryFn: () => api<NewsSummary>("/news/summary"), refetchInterval: (q) => (q.state.data?.sources.some((x) => x.ok === null) ? 5 * s : 60 * s) });
+
+export const useSocial = () =>
+  useQuery({ queryKey: ["social"], queryFn: () => api<SocialView>("/social"), refetchInterval: (q) => (q.state.data?.sources.some((x) => x.ok === null) ? 5 * s : 60 * s) });
+export const useSocialPosts = (f: { asset?: string; tone?: string; skipped?: string; limit?: number }) =>
+  useQuery({ queryKey: ["social-posts", f], queryFn: () => api<SocialPost[]>(`/social/posts${query(f)}`), refetchInterval: 60 * s, placeholderData: (p) => p });
+export const useTraining = () =>
+  useQuery({ queryKey: ["training"], queryFn: () => api<TrainingView>("/social/training"), refetchInterval: (q) => (q.state.data?.runs.length ? 600 * s : 15 * s) });
 
 /** Mutación que refresca las vistas afectadas al terminar bien. */
 export function useAction<V, R = unknown>(fn: (v: V) => Promise<R>, refresh: string[], onSuccess?: (r: R, v: V) => void) {

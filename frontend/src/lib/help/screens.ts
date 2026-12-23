@@ -48,6 +48,17 @@ export const SCREENS: Record<string, ScreenHelp> = {
     careful: "La última vela puede seguir abierta y cambiar hasta que se cierre.",
     terms: ["vela", "temporalidad", "tendencia", "ema", "volumen", "soporte", "rsi", "macd", "bollinger", "vwap", "adx", "atr", "obv", "fibonacci"],
   },
+  "/social": {
+    name: "Qué dice la gente",
+    what: "Lee comentarios públicos sobre criptomonedas y cada día saca conclusiones en lenguaje sencillo.",
+    steps: [
+      "Lee las conclusiones del día. Con el desplegable puedes ver las de días anteriores.",
+      "Fíjate en si la gente y el precio van en el mismo sentido.",
+      "Más abajo tienes los comentarios, con el enlace al original.",
+    ],
+    careful: "Que mucha gente hable de una moneda no significa que vaya a subir. A veces es una campaña para vendértela cara.",
+    terms: ["sentimiento", "volatilidad"],
+  },
   "/news": {
     name: "Noticias",
     what: "Titulares sobre criptomonedas y de los bancos centrales, con enlace a la noticia original. Casi todos están en inglés.",

@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     quote_max_age_seconds: float = 30.0
     coingecko_enabled: bool = True
     news_enabled: bool = True
+    social_enabled: bool = True
     # Logotipos descargados. Se puede borrar: se vuelve a llenar solo.
     cache_dir: str = ".cache"
     # Copias diarias de la base de datos SQLite.

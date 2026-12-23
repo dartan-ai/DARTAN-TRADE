@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Activity, Bell, Bot, BotMessageSquare, BrainCircuit, CandlestickChart, ChartNoAxesCombined, FlaskConical, Gauge, GraduationCap, History, House, LogOut, Menu, Newspaper, PieChart,
+  Activity, Bell, Bot, BotMessageSquare, BrainCircuit, CandlestickChart, ChartNoAxesCombined, FlaskConical, Gauge, GraduationCap, History, House, LogOut, Menu, MessagesSquare, Newspaper, PieChart,
   Radio, Settings, ShieldCheck, Waypoints, X,
 } from "lucide-react";
 import Link from "next/link";
@@ -23,7 +23,7 @@ const NAV = [
   { title: null, items: [HOME, { href: "/help", label: "Empieza aquí", icon: GraduationCap }] },
   {
     title: "Mirar el mercado",
-    items: [PRICES, { href: "/charts", label: "Gráfico", icon: CandlestickChart }, { href: "/news", label: "Noticias", icon: Newspaper }, ALERTS],
+    items: [PRICES, { href: "/charts", label: "Gráfico", icon: CandlestickChart }, { href: "/news", label: "Noticias", icon: Newspaper }, { href: "/social", label: "Qué dice la gente", icon: MessagesSquare }, ALERTS],
   },
   {
     title: "Operar con dinero ficticio",
