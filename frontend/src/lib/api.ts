@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSpeed } from "./prefs";
 import type {
   Account, AlertEvent, AlertKind, AlertRule, Analysis, BacktestDetail, Backups, BotView, LeverageView, InsightDetail, InsightRow, MovesView, NewsRow, NewsSummary, BacktestRow, CandleData, Overview, Quote, Risk, Side, Signal, Status, StrategyInfo, Timeframe, Trades, WatchRow,
 } from "./types";
@@ -97,8 +98,10 @@ export const useAnalysis = (symbol: string, tf: Timeframe) =>
   });
 export const useSignals = (f: { symbol?: string; timeframe?: string; direction?: Side | ""; limit?: number } = {}) =>
   useQuery({ queryKey: ["signals", f], queryFn: () => api<Signal[]>(`/signals${query(f)}`), refetchInterval: 60 * s });
-export const useAccount = () =>
-  useQuery({ queryKey: ["account"], queryFn: () => api<Account>("/paper/account"), refetchInterval: 2 * s });
+export function useAccount() {
+  const [speed] = useSpeed();
+  return useQuery({ queryKey: ["account"], queryFn: () => api<Account>("/paper/account"), refetchInterval: speed * s });
+}
 export const useEquity = () =>
   useQuery({
     queryKey: ["equity"],

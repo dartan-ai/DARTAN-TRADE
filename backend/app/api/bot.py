@@ -15,9 +15,16 @@ class BotBody(BaseModel):
     minute: bool | None = None  # sin valor, se queda como esté
 
 
+def follow(ctx: Ctx, shown: dict) -> dict:
+    """Mientras se mira el bot, sus criptomonedas reciben precios en vivo como las del gráfico."""
+    for coin in shown["now"]["coins"]:
+        ctx.live.view(coin["symbol"])
+    return shown
+
+
 @router.get("")
 async def view(ctx: Ctx, user: CurrentUser) -> dict:
-    return await ctx.bot.view(user.id)
+    return follow(ctx, await ctx.bot.view(user.id))
 
 
 @router.put("")
@@ -40,7 +47,7 @@ class LeverageBody(BaseModel):
 
 @router.get("/leverage")
 async def leverage_view(ctx: Ctx, user: CurrentUser) -> dict:
-    return await ctx.leverage.view(user.id)
+    return follow(ctx, await ctx.leverage.view(user.id))
 
 
 @router.put("/leverage")
