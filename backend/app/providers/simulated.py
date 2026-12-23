@@ -34,6 +34,7 @@ class SimulatedProvider(MarketDataProvider):
     name = "simulated"
     label = "Mercado simulado"
     simulated = True
+    long_history = True
 
     def __init__(self, quote: str = "USD", clock=time.time) -> None:
         self._quote = quote
@@ -70,6 +71,13 @@ class SimulatedProvider(MarketDataProvider):
         current = now // tf * tf
         starts = [current - tf * i for i in range(min(limit, 720) - 1, -1, -1)]
         return [self._candle(symbol, s, tf, min(s + tf, now)) for s in starts if s < now]
+
+    async def fetch_history(self, symbol: str, timeframe: str, start: int, end: int) -> list[Row]:
+        tf = TF_SECONDS[timeframe]
+        first = -(-start // tf) * tf
+        starts = range(first, min(end, first + 1000 * tf), tf)
+        await asyncio.sleep(0)  # cede el turno entre páginas: el cálculo es local y no espera a la red
+        return [self._candle(symbol, s, tf, s + tf) for s in starts if s + tf <= self._clock()]
 
     async def fetch_quotes(self, symbols: list[str] | None = None) -> dict[str, Quote]:
         now = self._clock()

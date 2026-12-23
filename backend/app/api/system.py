@@ -47,6 +47,7 @@ async def status(ctx: Ctx, _: CurrentUser) -> dict:
         "database": ctx.engine.dialect.name,
         "store": ctx.store.kind,
         "telegram_configured": ctx.telegram.configured,
+        "mobile_url": s.mobile_url or None,
     }
 
 

@@ -7,7 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app import __version__
-from app.api import alerts, auth, market, paper, risk, system
+from app.api import alerts, auth, backtests, intelligence, market, news, paper, risk, strategies, system
 from app.container import Container
 from app.core.config import Settings, get_settings
 from app.core.errors import DartanError
@@ -15,7 +15,8 @@ from app.core.logging import configure_logging, get_logger
 from app.providers.base import MarketDataProvider
 
 log = get_logger("http")
-REQUESTS_PER_MINUTE = 300
+REQUESTS_PER_MINUTE = 600
+LOGOS = "/api/market/logos/"  # una tabla puede pedir cien a la vez: cuentan aparte y el navegador los guarda
 
 
 def create_app(settings: Settings | None = None, providers: list[MarketDataProvider] | None = None) -> FastAPI:
@@ -30,6 +31,8 @@ def create_app(settings: Settings | None = None, providers: list[MarketDataProvi
         app.state.container = ctx
         if settings.enable_background_tasks:
             ctx.live.start()
+            ctx.news.start()
+            ctx.logos.start()
         log.info(
             "started", providers=[p.name for p in ctx.providers], database=ctx.engine.dialect.name, store=ctx.store.kind
         )
@@ -56,12 +59,13 @@ def create_app(settings: Settings | None = None, providers: list[MarketDataProvi
                 return JSONResponse({"code": "bad_origin", "message": "Origen no permitido"}, 403)
         if request.url.path != "/api/health":
             who = request.client.host if request.client else "-"
-            if await request.app.state.container.store.incr(f"rate:{who}", 60) > REQUESTS_PER_MINUTE:
+            kind = "logos" if request.url.path.startswith(LOGOS) else "rate"
+            if await request.app.state.container.store.incr(f"{kind}:{who}", 60) > REQUESTS_PER_MINUTE:
                 return JSONResponse(
                     {"code": "rate_limited", "message": "Demasiadas peticiones. Espera un minuto."}, 429
                 )
         response = await call_next(request)
-        response.headers["Cache-Control"] = "no-store"
+        response.headers.setdefault("Cache-Control", "no-store")
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "no-referrer"
@@ -88,6 +92,6 @@ def create_app(settings: Settings | None = None, providers: list[MarketDataProvi
         log.error("unhandled", path=request.url.path, error=type(exc).__name__, exc_info=exc)
         return JSONResponse({"code": "internal", "message": "Error interno. Consulta los registros del servidor."}, 500)
 
-    for r in (system.router, auth.router, market.router, paper.router, risk.router, alerts.router):
+    for r in (system.router, auth.router, market.router, paper.router, risk.router, alerts.router, strategies.router, backtests.router, intelligence.router, news.router):
         app.include_router(r, prefix="/api")
     return app

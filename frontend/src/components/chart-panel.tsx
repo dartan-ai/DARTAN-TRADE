@@ -2,10 +2,11 @@
 
 import { SlidersHorizontal } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useAccount, useAnalysis, useCandles, useSignals } from "@/lib/api";
 import { fullDateTime, providerName } from "@/lib/format";
 import { usePref } from "@/lib/prefs";
+import { TF_SECONDS } from "@/lib/live-bar";
 import type { Timeframe } from "@/lib/types";
 import { DEFAULT_STUDIES, OVERLAYS, PANES, type StudyId } from "./chart";
 import { LiveChange, LivePrice, SymbolSelect } from "./market";
@@ -21,7 +22,7 @@ function Studies({ value, onChange }: { value: StudyId[]; onChange: (v: StudyId[
       <div className="space-y-1">
         {items.map(([id, label, color]) => (
           <label key={id} className="flex cursor-pointer items-center gap-2 text-sm">
-            <input type="checkbox" className="accent-(--color-info-deep)" checked={value.includes(id as StudyId)} onChange={() => flip(id as StudyId)} />
+            <input type="checkbox" className="accent-(--color-brand)" checked={value.includes(id as StudyId)} onChange={() => flip(id as StudyId)} />
             {color && <span className="h-0.5 w-3" style={{ background: color }} aria-hidden />}
             {label}
           </label>
@@ -31,11 +32,11 @@ function Studies({ value, onChange }: { value: StudyId[]; onChange: (v: StudyId[
   );
   return (
     <details className="relative" onKeyDown={(e) => e.key === "Escape" && e.currentTarget.removeAttribute("open")}>
-      <summary className="flex h-8 list-none items-center gap-1.5 rounded-sm border border-line px-2.5 text-xs hover:bg-raised [&::-webkit-details-marker]:hidden">
+      <summary className="flex h-9 list-none items-center gap-1.5 rounded-sm border border-line px-3 text-xs pointer-coarse:h-11 pointer-coarse:text-sm hover:bg-raised [&::-webkit-details-marker]:hidden">
         <SlidersHorizontal className="size-3.5" aria-hidden />
         Indicadores
       </summary>
-      <div className="absolute right-0 z-20 mt-1 grid w-80 grid-cols-2 gap-4 rounded border border-line bg-raised p-4 shadow-xl shadow-black/40">
+      <div className="absolute right-0 z-20 mt-1 grid w-[min(20rem,calc(100vw-2.5rem))] grid-cols-2 gap-4 rounded-xl border border-line bg-raised p-4 shadow-xl shadow-black/40">
         {group("Sobre el precio", Object.entries(OVERLAYS).map(([k, v]) => [k, v.label, v.color]))}
         {group("Paneles", Object.entries(PANES))}
       </div>
@@ -44,22 +45,36 @@ function Studies({ value, onChange }: { value: StudyId[]; onChange: (v: StudyId[
 }
 
 export function ChartPanel({
-  symbol, timeframe, onSymbol, onTimeframe, height = "h-[34rem]",
+  symbol, timeframe, onSymbol, onTimeframe, height = "h-[22rem] lg:h-[32rem]",
 }: { symbol: string; timeframe: Timeframe; onSymbol: (s: string) => void; onTimeframe: (t: Timeframe) => void; height?: string }) {
   const [studies, setStudies] = usePref<StudyId[]>("studies", DEFAULT_STUDIES);
   const candles = useCandles(symbol, timeframe);
+  const { refetch } = candles;
+  // Al cerrar una vela se piden las nuevas, con segundo y medio de margen para que el exchange la publique.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const size = TF_SECONDS[timeframe] * 1000;
+    const plan = () => {
+      timer = setTimeout(() => {
+        if (!document.hidden) refetch({ cancelRefetch: false });
+        plan();
+      }, size - (Date.now() % size) + 1500);
+    };
+    plan();
+    return () => clearTimeout(timer);
+  }, [refetch, timeframe]);
   const analysis = useAnalysis(symbol, timeframe);
   const signals = useSignals({ symbol, timeframe, limit: 100 });
   const account = useAccount();
   const position = useMemo(() => account.data?.positions.find((p) => p.symbol === symbol), [account.data, symbol]);
   return (
-    <section className="min-w-0 rounded border border-line bg-panel" aria-label="Gráfico de precios">
+    <section className="min-w-0 rounded-2xl border border-line bg-panel" aria-label="Gráfico de precios">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-3 py-2">
         <div className="w-36">
           <SymbolSelect value={symbol} onChange={onSymbol} />
         </div>
         <div className="figures flex items-baseline gap-2">
-          <LivePrice symbol={symbol} fallback={candles.data?.candles.at(-1)?.[4]} className="text-xl font-semibold" />
+          <LivePrice symbol={symbol} fallback={candles.data?.candles.at(-1)?.[4]} className="text-2xl font-semibold" />
           <LiveChange symbol={symbol} showBasis />
         </div>
         <div className="flex max-w-full flex-wrap items-center gap-2 sm:ml-auto">

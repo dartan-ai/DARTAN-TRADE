@@ -4,6 +4,7 @@ import { Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { SymbolSelect } from "@/components/market";
+import { SignalGuide } from "@/components/reading";
 import { Button, cx, Empty, Field, Notice, Page, Panel, Result, Toggle } from "@/components/ui";
 import { api, useAction, useEvents, useKinds, useRules, useStatus } from "@/lib/api";
 import { fullDateTime, num, parseDecimal, price } from "@/lib/format";
@@ -37,7 +38,7 @@ function NewRule() {
   return (
     <Panel title="Nueva alerta">
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (!bad) create.mutate(undefined); }}>
-        <Field label="Avisar cuando ocurra">
+        <Field label="Avisar cuando ocurra" hint={k?.help}>
           {(id) => (
             <select id={id} className="field" value={kind} onChange={(e) => { setKind(e.target.value); setSymbol(null); create.reset(); }}>
               {(kinds.data ?? []).map((x) => <option key={x.kind} value={x.kind}>{x.label}</option>)}
@@ -46,7 +47,7 @@ function NewRule() {
         </Field>
         {hasSymbol && <Field label="Activo">{(id) => <SymbolSelect id={id} value={asset} onChange={setSymbol} optional={needsSymbol ? undefined : k?.scope === "system" ? "Todos" : "Toda mi lista"} />}</Field>}
         {k?.scope === "candle" && (
-          <Field label="Temporalidad" hint="Se comprueba al cerrar cada vela">
+          <Field label="Gráfico" hint="Cada cuánto se mira el precio. En el de 1h se comprueba una vez por hora.">
             {(id) => <select id={id} className="field" value={timeframe} onChange={(e) => setTimeframe(e.target.value as Timeframe)}>{TIMEFRAMES.map((t) => <option key={t}>{t}</option>)}</select>}
           </Field>
         )}
@@ -69,7 +70,7 @@ function NewRule() {
 
 function describe(r: AlertRule) {
   const parts = [r.symbol ?? (r.scope === "candle" ? "Toda mi lista" : "Toda la cuenta")];
-  if (r.scope === "candle") parts.push(r.timeframe ?? "temporalidades vigiladas");
+  if (r.scope === "candle") parts.push(r.timeframe ?? "todos los gráficos vigilados");
   return parts.join(", ");
 }
 
@@ -82,10 +83,10 @@ export default function AlertsPage() {
   const read = useAction(() => api("/alerts/events/read", { method: "POST" }), ["events"]);
   const error = patch.error ?? remove.error;
   return (
-    <Page title="Alerts" intro="Las alertas de precio avisan una vez por cada cruce. Las de indicadores se comprueban al cerrar la vela.">
-      <div className="grid items-start gap-4 xl:grid-cols-[22rem_minmax(0,1fr)]">
-        <NewRule />
-        <div className="min-w-0 space-y-4">
+    <Page title="Avisos" intro="Elige qué quieres vigilar y la aplicación te avisa cuando ocurre. Un aviso cuenta lo que ha pasado, no lo que va a pasar.">
+      <SignalGuide />
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_24rem]">
+        <div className="flex min-w-0 flex-col gap-5">
           {error && <Notice kind="error">{error.message}</Notice>}
           <Panel title="Mis alertas" flush>
             <Result of={rules}>
@@ -96,7 +97,7 @@ export default function AlertsPage() {
                     <tbody>
                       {rows.map((r) => (
                         <tr key={r.id} className={cx(!r.enabled && "text-faint")}>
-                          <td className="font-medium">{r.label} {r.threshold !== null && (r.kind.startsWith("rsi") ? num(r.threshold, 0) : price(r.threshold))}</td>
+                          <td className="min-w-48 whitespace-normal! font-medium">{r.label} {r.threshold !== null && (r.kind.startsWith("rsi") ? num(r.threshold, 0) : price(r.threshold))}</td>
                           <td>{describe(r)}</td>
                           <td className="text-soft">{r.last_fired_at ? fullDateTime(r.last_fired_at) : "Nunca"}</td>
                           <td><Toggle label={`Telegram para ${r.label}`} checked={r.telegram} disabled={!status.data?.telegram_configured && !r.telegram} onChange={(v) => patch.mutate({ id: r.id, telegram: v })} /></td>
@@ -110,16 +111,17 @@ export default function AlertsPage() {
               ) : <Empty>No tienes alertas. Crea la primera con el formulario.</Empty>}
             </Result>
           </Panel>
-          <Panel title="Avisos" flush aside={!!events.data?.unread && <Button small onClick={() => read.mutate(undefined)}>Marcar {events.data.unread} como leídos</Button>}>
+          <Panel title="Lo que ha pasado" className="-order-1" flush aside={!!events.data?.unread && <Button small onClick={() => read.mutate(undefined)}>Marcar {events.data.unread} como leídos</Button>}>
             <Result of={events}>
               {(d) => d.events.length ? (
                 <ul>
                   {d.events.map((e) => (
-                    <li key={e.id} className="flex items-start gap-3 border-b border-line/60 px-4 py-2.5 text-sm last:border-b-0">
+                    <li key={e.id} className="flex items-start gap-3 border-b border-line/60 px-4 py-3.5 text-sm last:border-b-0">
                       <span className={cx("mt-1.5 size-2 shrink-0 rounded-full", e.read ? "bg-line" : e.severity === "critical" ? "bg-down" : e.severity === "warning" ? "bg-caution" : "bg-info")}><span className="sr-only">{e.read ? "Leído" : "Sin leer"}</span></span>
                       <div className="min-w-0 flex-1">
-                        <p>{e.message}</p>
-                        <p className="text-xs text-faint">{e.label}, {fullDateTime(e.created_at)}{e.telegram_status && `. ${TELEGRAM[e.telegram_status] ?? ""}`}</p>
+                        <p className="font-medium">{e.message}</p>
+                        {e.detail && <p className="mt-1 max-w-[80ch] whitespace-pre-line text-soft">{e.detail}</p>}
+                        <p className="mt-1 text-xs text-faint">{e.label}, {fullDateTime(e.created_at)}{e.telegram_status && `. ${TELEGRAM[e.telegram_status] ?? ""}`}</p>
                       </div>
                     </li>
                   ))}
@@ -128,6 +130,7 @@ export default function AlertsPage() {
             </Result>
           </Panel>
         </div>
+        <NewRule />
       </div>
     </Page>
   );

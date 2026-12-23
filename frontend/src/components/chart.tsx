@@ -7,10 +7,11 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { money, num, price, priceDecimals } from "@/lib/format";
 import { useQuote } from "@/lib/live";
+import { type LiveBar, nextBar, TF_SECONDS } from "@/lib/live-bar";
 import type { CandleData, MarketState, Position, Signal } from "@/lib/types";
 import { cx } from "./ui";
 
-const C = { up: "#1fb586", down: "#e5484d", grid: "#182333", line: "#233146", text: "#a3b1c4", panel: "#101824", info: "#5a9ff5", soft: "#7f8fa6" };
+const C = { up: "#1fb586", down: "#e5484d", grid: "#1f2940", line: "#2b3650", text: "#b4c0d3", panel: "#141b2b", info: "#6aa9ff", soft: "#8c9ab1" };
 
 export const OVERLAYS = {
   ema9: { label: "EMA 9", color: "#338ced" },
@@ -25,7 +26,7 @@ export const OVERLAYS = {
 } as const;
 export const PANES = { volume: "Volumen", rsi: "RSI", macd: "MACD", adx: "ADX", atr: "ATR", obv: "OBV" } as const;
 export type StudyId = keyof typeof OVERLAYS | keyof typeof PANES;
-export const DEFAULT_STUDIES: StudyId[] = ["ema9", "ema21", "ema50", "ema200", "volume", "rsi", "macd"];
+export const DEFAULT_STUDIES: StudyId[] = ["ema50", "volume"];
 
 const LINES: Record<string, { key: string; color: string; dashed?: boolean }[]> = {
   ema9: [{ key: "ema9", color: OVERLAYS.ema9.color }],
@@ -111,7 +112,7 @@ export function PriceChart({
     const map = new Map<string, ISeriesApi<SeriesType>>();
     const priceFormat = { type: "custom" as const, formatter: price, minMove: 10 ** -decimals };
     const candle = c.addSeries(CandlestickSeries, {
-      upColor: C.up, downColor: C.down, wickUpColor: C.up, wickDownColor: C.down, borderVisible: false, priceFormat,
+      upColor: C.up, downColor: C.down, wickUpColor: C.up, wickDownColor: C.down, borderVisible: false, priceFormat, priceLineVisible: false, lastValueVisible: false,
     });
     map.set("candle", candle);
     if (studies.includes("volume")) {
@@ -154,6 +155,7 @@ export function PriceChart({
       series.current = new Map();
       markers.current = null;
       lines.current = [];
+      nowLine.current = null;
       setHover(null);
     };
     // `key` resume activo, temporalidad, proveedor y estudios.
@@ -215,15 +217,24 @@ export function PriceChart({
   }, [signals, data, key]);
 
   // La vela en curso se mueve con cada precio del mismo proveedor, sin mezclar mercados.
+  // Entre dos cargas de velas se acumulan aquí los extremos y, si cierra la vela, se empieza la siguiente.
   const quote = useQuote(data.symbol);
+  const building = useRef<{ key: string; bar: LiveBar | null; last: number | null }>({ key: "", bar: null, last: null });
+  const nowLine = useRef<IPriceLine | null>(null);
   useEffect(() => {
     const last = data.candles.at(-1);
     const candle = series.current.get("candle");
     if (!quote || !last || !candle || quote.provider !== data.provider || quote.market !== data.market) return;
-    const size = { "1m": 60, "5m": 300, "15m": 900, "30m": 1800, "1h": 3600, "4h": 14400, "1d": 86400, "1w": 604800 }[data.timeframe];
-    if (quote.received_at < last[0] || quote.received_at >= last[0] + size) return;
-    candle.update({ time: last[0] as UTCTimestamp, open: last[1], high: Math.max(last[2], quote.last), low: Math.min(last[3], quote.last), close: quote.last });
-  }, [quote, data]);
+    if (building.current.key !== key) building.current = { key, bar: null, last: null };
+    const b = building.current;
+    b.bar = nextBar(last, b.bar, quote, b.last, TF_SECONDS[data.timeframe]);
+    b.last = quote.last;
+    if (b.bar) candle.update({ ...b.bar, time: b.bar.time as UTCTimestamp });
+    // La vela solo refleja operaciones reales. Esta línea es el precio en vivo y se mueve también entre operaciones.
+    const line = { price: quote.mark, color: quote.mark >= (b.bar?.open ?? last[1]) ? C.up : C.down };
+    if (nowLine.current) nowLine.current.applyOptions(line);
+    else nowLine.current = candle.createPriceLine({ ...line, title: "Ahora", lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true });
+  }, [quote, data, key]);
 
   const i = hover !== null && hover < data.candles.length ? hover : data.candles.length - 1;
   const row = data.candles[i];
@@ -302,6 +313,42 @@ export function EquityChart({ points, initial }: { points: { time: number; equit
         </p>
       )}
       <div ref={host} className="h-72" role="img" aria-label="Curva de capital de la cuenta simulada" />
+    </div>
+  );
+}
+
+/** Capital de la estrategia frente a comprar y mantener. Cada punto es [hora, estrategia, referencia]. */
+export function BacktestChart({ curve, initial }: { curve: [number, number, number][]; initial: number }) {
+  const host = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState<[number, number, number] | null>(null);
+  useEffect(() => {
+    if (!host.current) return;
+    const c = createChart(host.current, options(true));
+    const common = { priceLineVisible: false, lastValueVisible: false, priceFormat: { type: "custom" as const, formatter: (v: number) => money(v), minMove: 0.01 } };
+    const hold = c.addSeries(LineSeries, { ...common, color: C.soft, lineWidth: 1, lineStyle: LineStyle.Dashed });
+    const own = c.addSeries(LineSeries, { ...common, color: C.info, lineWidth: 2 });
+    own.setData(curve.map((p) => ({ time: p[0] as UTCTimestamp, value: p[1] })));
+    hold.setData(curve.map((p) => ({ time: p[0] as UTCTimestamp, value: p[2] })));
+    own.createPriceLine({ price: initial, color: C.line, lineWidth: 1, lineStyle: LineStyle.Solid, axisLabelVisible: false, title: "" });
+    c.timeScale().fitContent();
+    const byTime = new Map(curve.map((p) => [p[0], p]));
+    c.subscribeCrosshairMove((p) => setAt((p.time !== undefined && byTime.get(p.time as number)) || null));
+    return () => c.remove();
+  }, [curve, initial]);
+  const shown = at ?? curve.at(-1);
+  if (!shown) return null;
+  return (
+    <div>
+      <div className="figures flex flex-wrap gap-x-5 gap-y-1 px-4 pt-3 text-xs text-soft">
+        <span>{local(shown[0], true)}</span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-0.5 w-4 bg-info" aria-hidden /> Estrategia <strong className="text-ink">{money(shown[1])}</strong>
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="w-4 border-t border-dashed border-faint" aria-hidden /> Comprar y mantener <strong className="text-ink">{money(shown[2])}</strong>
+        </span>
+      </div>
+      <div ref={host} className="h-72" role="img" aria-label={`Curva de capital. Final de la estrategia ${money(curve.at(-1)?.[1])}, comprar y mantener ${money(curve.at(-1)?.[2])}`} />
     </div>
   );
 }

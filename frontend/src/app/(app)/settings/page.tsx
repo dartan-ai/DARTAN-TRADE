@@ -45,6 +45,27 @@ function Connections() {
   );
 }
 
+function Mobile() {
+  const status = useStatus();
+  return (
+    <Panel title="Usar en el móvil">
+      <Result of={status}>
+        {(s) =>
+          s.mobile_url ? (
+            <div className="space-y-3 text-sm text-soft">
+              <p>Conecta el móvil a la misma wifi que este PC, abre la app de Dartan Trade y pulsa <strong className="text-ink">Buscar mi PC</strong>. Si no lo encuentra, escribe esta dirección:</p>
+              <p className="select-all break-all rounded-sm border border-line bg-ground px-3 py-2.5 text-lg font-semibold text-ink">{s.mobile_url}</p>
+              <p>El PC tiene que estar encendido. En esta red la conexión no va cifrada: úsala solo en tu wifi de casa.</p>
+            </div>
+          ) : (
+            <p className="text-sm text-soft">Ahora solo se puede abrir desde este PC. Para usarla también en el móvil, haz doble clic en <strong className="text-ink">movil.cmd</strong>, en la carpeta de Dartan Trade de tu PC.</p>
+          )
+        }
+      </Result>
+    </Panel>
+  );
+}
+
 function PaperReset({ a }: { a: Account }) {
   const [capital, setCapital] = useState(String(a.initial_capital));
   const [fee, setFee] = useState(String(a.fee_pct).replace(".", ","));
@@ -121,8 +142,9 @@ function Audit() {
 export default function SettingsPage() {
   const account = useAccount();
   return (
-    <Page title="Settings">
+    <Page title="Ajustes">
       <div className="grid items-start gap-4 lg:grid-cols-2">
+        <Mobile />
         <Connections />
         <Result of={account}>{(a) => <PaperReset key={a.started_at} a={a} />}</Result>
         <Audit />

@@ -21,6 +21,7 @@ log = get_logger("market")
 
 # Kraken admite alrededor de una petición pública por segundo. Las tareas marcadas como de fondo
 # piden velas de una en una, así que nunca hay más de una por delante de lo que espera el usuario.
+ALL_QUOTES_SECONDS = 5  # una sola petición trae todos los mercados
 BACKGROUND: ContextVar[bool] = ContextVar("background", default=False)
 
 
@@ -303,13 +304,13 @@ class MarketService:
         return out
 
     async def all_quotes(self) -> dict[str, Quote]:
-        """Todos los mercados del primer proveedor disponible, con un minuto de caché."""
+        """Todos los mercados del primer proveedor disponible, con unos segundos de caché."""
         at, data = self._all
-        if data and self._clock() - at < 60:
+        if data and self._clock() - at < ALL_QUOTES_SECONDS:
             return data
         async with self._locks[("all",)]:
             at, data = self._all
-            if data and self._clock() - at < 60:
+            if data and self._clock() - at < ALL_QUOTES_SECONDS:
                 return data
             for p in self._candidates():
                 try:

@@ -137,7 +137,11 @@ def analyze(rows: list[Row], timeframe: str) -> MarketState | None:
     """Analiza velas CERRADAS. Devuelve None si no hay historia suficiente."""
     if len(rows) < MIN_CANDLES:
         return None
-    df = compute(frame(rows), TF_SECONDS[timeframe])
+    return assess(compute(frame(rows), TF_SECONDS[timeframe]))
+
+
+def assess(df: pd.DataFrame) -> MarketState:
+    """Estado del mercado en la última fila de una tabla con los indicadores ya calculados."""
     x, prev = df.iloc[-1], df.iloc[-2]
     direction, strength, criteria = _direction(df)
     conds: list[Condition] = []

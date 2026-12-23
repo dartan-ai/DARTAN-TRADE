@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button, Field, Loading, Notice } from "@/components/ui";
+import { Logo } from "@/components/logo";
 import { api } from "@/lib/api";
 
 export default function LoginPage() {
@@ -30,7 +31,7 @@ export default function LoginPage() {
   return (
     <main className="grid min-h-dvh place-items-center p-5">
       <div className="w-full max-w-sm">
-        <p className="mb-6 text-2xl font-bold [font-stretch:118%]">DARTAN TRADE</p>
+        <div className="mb-8 flex justify-center"><Logo className="scale-125" /></div>
         {state.isPending ? (
           <Loading label="Conectando con el servidor" />
         ) : state.error ? (
@@ -39,18 +40,18 @@ export default function LoginPage() {
           </Notice>
         ) : (
           <form
-            className="space-y-4 rounded border border-line bg-panel p-5"
+            className="space-y-5 rounded-2xl border border-line bg-panel p-6"
             onSubmit={(e) => {
               e.preventDefault();
               enter.mutate();
             }}
           >
             <div>
-              <h1 className="font-semibold">{setup ? "Crear la cuenta de propietario" : "Iniciar sesión"}</h1>
+              <h1 className="text-xl font-semibold">{setup ? "Crear la cuenta de propietario" : "Iniciar sesión"}</h1>
               {setup && <p className="mt-1 text-sm text-soft">Es la única cuenta de esta instalación. Guarda la contraseña: no se puede recuperar por correo.</p>}
             </div>
             <Field label="Usuario">
-              {(id) => <input id={id} className="field" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" minLength={3} required autoFocus />}
+              {(id) => <input id={id} className="field" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" minLength={3} autoCapitalize="none" autoCorrect="off" required autoFocus />}
             </Field>
             <Field label="Contraseña" hint={setup ? "12 caracteres como mínimo" : undefined}>
               {(id) => (

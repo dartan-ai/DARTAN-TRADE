@@ -9,7 +9,13 @@ export const metadata: Metadata = {
   description: "Análisis de mercado, señales explicables y simulación de operaciones.",
   robots: { index: false },
 };
-export const viewport: Viewport = { themeColor: "#0a1019" };
+export const viewport: Viewport = {
+  themeColor: "#0b1120",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
+};
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

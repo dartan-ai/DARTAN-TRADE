@@ -9,6 +9,7 @@ from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator
 from dataclasses import asdict, dataclass, field
 
+MAX_MARK_SPREAD = 1.0  # % a partir del cual el punto medio deja de ser representativo
 Row = list[float]  # [segundos_unix, apertura, máximo, mínimo, cierre, volumen]
 
 
@@ -36,8 +37,18 @@ class Quote:
             return None
         return (self.ask - self.bid) / ((self.ask + self.bid) / 2) * 100
 
+    @property
+    def mark(self) -> float:
+        """Precio en vivo: punto medio entre compra y venta.
+
+        La última operación puede tener medio minuto en mercados tranquilos, mientras que las ofertas cambian cada
+        segundo. Con el libro vacío o muy abierto el punto medio no significa nada y se usa la última operación.
+        """
+        spread = self.spread_pct
+        return self.last if spread is None or spread > MAX_MARK_SPREAD else (self.bid + self.ask) / 2
+
     def as_dict(self) -> dict:
-        return {**asdict(self), "spread_pct": self.spread_pct}
+        return {**asdict(self), "spread_pct": self.spread_pct, "mark": self.mark}
 
 
 @dataclass(slots=True)
@@ -58,6 +69,7 @@ class MarketDataProvider(ABC):
     name: str
     label: str
     simulated: bool = False
+    long_history: bool = False  # admite `fetch_history` a cualquier fecha
 
     @abstractmethod
     async def start(self) -> None: ...
@@ -71,6 +83,10 @@ class MarketDataProvider(ABC):
 
     @abstractmethod
     async def fetch_candles(self, symbol: str, timeframe: str, limit: int) -> list[Row]: ...
+
+    async def fetch_history(self, symbol: str, timeframe: str, start: int, end: int) -> list[Row]:
+        """Una página de velas desde `start`. Vacía si no hay más antes de `end`."""
+        raise ProviderError(f"{self.label} no ofrece histórico largo")
 
     @abstractmethod
     async def fetch_quotes(self, symbols: list[str] | None = None) -> dict[str, Quote]: ...

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ground">#0B1120</color>
+    <color name="panel">#141B2B</color>
+    <color name="raised">#1F2940</color>
+    <color name="line">#2B3650</color>
+    <color name="ink">#F4F7FB</color>
+    <color name="soft">#B4C0D3</color>
+    <color name="faint">#8C9AB1</color>
+    <color name="down">#FF6B74</color>
+    <color name="brand">#F5B52E</color>
+    <color name="on_brand">#1A1205</color>
+</resources>

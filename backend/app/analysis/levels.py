@@ -11,13 +11,15 @@ def pivots(df: pd.DataFrame, span: int = 5) -> tuple[list[int], list[int]]:
     `span` velas nunca lo son. Eso evita usar información que aún no existía.
     """
     h, low = df["high"].to_numpy(), df["low"].to_numpy()
-    highs, lows = [], []
-    for i in range(span, len(df) - span):
-        if h[i] == h[i - span : i + span + 1].max() and h[i] > h[i - 1]:
-            highs.append(i)
-        if low[i] == low[i - span : i + span + 1].min() and low[i] < low[i - 1]:
-            lows.append(i)
-    return highs, lows
+    if len(df) <= 2 * span:
+        return [], []
+    top = np.lib.stride_tricks.sliding_window_view(h, 2 * span + 1).max(axis=1)
+    bottom = np.lib.stride_tricks.sliding_window_view(low, 2 * span + 1).min(axis=1)
+    mid = slice(span, len(df) - span)
+    before = slice(span - 1, len(df) - span - 1)
+    highs = np.flatnonzero((h[mid] == top) & (h[mid] > h[before])) + span
+    lows = np.flatnonzero((low[mid] == bottom) & (low[mid] < low[before])) + span
+    return highs.tolist(), lows.tolist()
 
 
 def levels(df: pd.DataFrame, atr: float, span: int = 5, lookback: int = 300) -> list[dict]:
@@ -26,21 +28,16 @@ def levels(df: pd.DataFrame, atr: float, span: int = 5, lookback: int = 300) -> 
         return []
     data = df.tail(lookback).reset_index(drop=True)
     hi, lo = pivots(data, span)
-    points = sorted([(float(data["high"][i]), i) for i in hi] + [(float(data["low"][i]), i) for i in lo])
-    zones: list[list[tuple[float, int]]] = []
-    for p in points:
-        if zones and p[0] - np.mean([x[0] for x in zones[-1]]) <= 0.5 * atr:
-            zones[-1].append(p)
+    high, low, time = (data[c].to_numpy() for c in ("high", "low", "time"))
+    points = sorted([(float(high[i]), i) for i in hi] + [(float(low[i]), i) for i in lo])
+    zones: list[dict] = []  # suma, número y último índice de cada grupo
+    for price, i in points:
+        z = zones[-1] if zones else None
+        if z and price - z["sum"] / z["n"] <= 0.5 * atr:
+            z["sum"], z["n"], z["last"] = z["sum"] + price, z["n"] + 1, max(z["last"], i)
         else:
-            zones.append([p])
-    return [
-        {
-            "price": float(np.mean([x[0] for x in z])),
-            "touches": len(z),
-            "last_time": int(data["time"][max(x[1] for x in z)]),
-        }
-        for z in zones
-    ]
+            zones.append({"sum": price, "n": 1, "last": i})
+    return [{"price": z["sum"] / z["n"], "touches": z["n"], "last_time": int(time[z["last"]])} for z in zones]
 
 
 def split_levels(all_levels: list[dict], price: float, n: int = 3) -> tuple[list[dict], list[dict]]:

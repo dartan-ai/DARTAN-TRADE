@@ -69,7 +69,7 @@ export default function RiskPage() {
   const open = account.data?.positions.length ?? 0;
   return (
     <Page
-      title="Risk Management"
+      title="Límites de riesgo"
       intro="Toda orden pasa por estos límites. Si incumple uno, se rechaza y queda registrada."
       actions={<Button variant="danger" onClick={() => setConfirm(true)}><OctagonX className="size-4" aria-hidden /> Parada de emergencia</Button>}
     >

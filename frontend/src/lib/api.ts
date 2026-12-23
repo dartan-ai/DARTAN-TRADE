@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
-  Account, AlertEvent, AlertKind, AlertRule, Analysis, CandleData, Overview, Quote, Risk, Side, Signal, Status, Timeframe, Trades, WatchRow,
+  Account, AlertEvent, AlertKind, AlertRule, Analysis, BacktestDetail, InsightDetail, InsightRow, NewsRow, NewsSummary, BacktestRow, CandleData, Overview, Quote, Risk, Side, Signal, Status, StrategyInfo, Timeframe, Trades, WatchRow,
 } from "./types";
 
 export class ApiError extends Error {
@@ -45,11 +45,21 @@ export const query = (params: Record<string, string | number | null | undefined>
 };
 
 const s = 1000;
+const toSet = (names: string[]): ReadonlySet<string> => new Set(names);
 export const useMe = () =>
   useQuery({ queryKey: ["me"], queryFn: () => api<{ username: string }>("/auth/me"), staleTime: 60 * s, retry: false });
 export const useStatus = () => useQuery({ queryKey: ["status"], queryFn: () => api<Status>("/status"), refetchInterval: 10 * s });
 export const useOverview = () =>
-  useQuery({ queryKey: ["overview"], queryFn: () => api<Overview>("/market/overview"), refetchInterval: 60 * s });
+  useQuery({ queryKey: ["overview"], queryFn: () => api<Overview>("/market/overview"), refetchInterval: 5 * s });
+/** El servidor completa los logotipos durante sus primeros minutos. */
+export const useLogos = () =>
+  useQuery({
+    queryKey: ["logos"],
+    queryFn: () => api<string[]>("/market/logos"),
+    select: toSet,
+    staleTime: 60 * s,
+    refetchInterval: 60 * s,
+  });
 export const useWatchlist = (tf: Timeframe) =>
   useQuery({
     queryKey: ["watchlist", tf],
@@ -62,7 +72,7 @@ export const useMarkets = (search: string) =>
   useQuery({
     queryKey: ["markets", search],
     queryFn: () => api<{ total: number; rows: Quote[] }>(`/market/list${query({ search, limit: 200 })}`),
-    refetchInterval: 60 * s,
+    refetchInterval: 5 * s,
     placeholderData: (p) => p,
   });
 export const useSymbols = () =>
@@ -88,7 +98,7 @@ export const useAnalysis = (symbol: string, tf: Timeframe) =>
 export const useSignals = (f: { symbol?: string; timeframe?: string; direction?: Side | ""; limit?: number } = {}) =>
   useQuery({ queryKey: ["signals", f], queryFn: () => api<Signal[]>(`/signals${query(f)}`), refetchInterval: 60 * s });
 export const useAccount = () =>
-  useQuery({ queryKey: ["account"], queryFn: () => api<Account>("/paper/account"), refetchInterval: 5 * s });
+  useQuery({ queryKey: ["account"], queryFn: () => api<Account>("/paper/account"), refetchInterval: 2 * s });
 export const useEquity = () =>
   useQuery({
     queryKey: ["equity"],
@@ -107,6 +117,50 @@ export const useEvents = () =>
     queryFn: () => api<{ unread: number; events: AlertEvent[] }>("/alerts/events"),
     refetchInterval: 60 * s,
   });
+
+export const useStrategies = () =>
+  useQuery({ queryKey: ["strategies"], queryFn: () => api<StrategyInfo[]>("/strategies"), refetchInterval: 30 * s });
+export const useStrategyPositions = () =>
+  useQuery({ queryKey: ["strategy-positions"], queryFn: () => api<Record<string, number>>("/strategies/positions"), refetchInterval: 30 * s });
+export const useBacktests = () =>
+  useQuery({
+    queryKey: ["backtests"],
+    queryFn: () => api<BacktestRow[]>("/backtests"),
+    refetchInterval: (q) => (q.state.data?.some((r) => r.status === "running") ? 2 * s : false),
+  });
+export const useBacktest = (id: number | null) =>
+  useQuery({
+    queryKey: ["backtest", id],
+    enabled: id !== null,
+    queryFn: () => api<BacktestDetail>(`/backtests/${id}`),
+    refetchInterval: (q) => (q.state.data?.status === "running" ? 1 * s : false),
+  });
+
+export const useInsights = () =>
+  useQuery({
+    queryKey: ["insights"],
+    queryFn: () => api<InsightRow[]>("/intelligence"),
+    refetchInterval: (q) => (q.state.data?.some((r) => r.status === "running") ? 2 * s : false),
+  });
+export const useInsight = (id: number | null) =>
+  useQuery({
+    queryKey: ["insight", id],
+    enabled: id !== null,
+    queryFn: () => api<InsightDetail>(`/intelligence/${id}`),
+    refetchInterval: (q) => (q.state.data?.status === "running" ? 1 * s : false),
+  });
+export interface NewsFilter {
+  hours: number;
+  topic?: string;
+  asset?: string;
+  sentiment?: string;
+  events?: string;
+  limit?: number;
+}
+export const useNews = (f: NewsFilter) =>
+  useQuery({ queryKey: ["news", f], queryFn: () => api<NewsRow[]>(`/news${query({ ...f })}`), refetchInterval: 60 * s, placeholderData: (p) => p });
+export const useNewsSummary = () =>
+  useQuery({ queryKey: ["news-summary"], queryFn: () => api<NewsSummary>("/news/summary"), refetchInterval: (q) => (q.state.data?.sources.some((x) => x.ok === null) ? 5 * s : 60 * s) });
 
 /** Mutación que refresca las vistas afectadas al terminar bien. */
 export function useAction<V, R = unknown>(fn: (v: V) => Promise<R>, refresh: string[], onSuccess?: (r: R, v: V) => void) {

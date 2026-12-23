@@ -3,41 +3,80 @@
 import { LayoutPanelLeft } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { AccountStats, Positions } from "@/components/account";
+import { AssetName } from "@/components/asset-logo";
+import { Positions } from "@/components/account";
 import { ChartPanel } from "@/components/chart-panel";
 import { Watchlist } from "@/components/market";
-import { EvidenceScale } from "@/components/reading";
-import { cx, Empty, Notice, Panel, Result, SideTag, Stat, TrendTag } from "@/components/ui";
-import { useAccount, useAnalysis, useEvents, useOverview, useSignals, useTrades } from "@/lib/api";
+import { EvidenceScale, PointsTo } from "@/components/reading";
+import { cx, Empty, Notice, Panel, Result, Stat, TrendTag } from "@/components/ui";
+import { useAccount, useAnalysis, useEvents, useMe, useNews, useOverview, useSignals, useTrades } from "@/lib/api";
 import { ago, BASIS, base, compact, dateTime, money, pct, providerName, tone } from "@/lib/format";
 import { usePref } from "@/lib/prefs";
 import { useSelection } from "@/lib/selection";
 import type { Overview, Quote } from "@/lib/types";
 
-const PANELS = { market: "Resumen de mercado", watchlist: "Lista de seguimiento", reading: "Lectura del activo", movers: "Subidas y bajadas", account: "Cartera simulada", activity: "Actividad" } as const;
+const PANELS = { account: "Cuenta de práctica", market: "Cómo va el mercado", watchlist: "Tus criptomonedas", reading: "Lectura de la criptomoneda", movers: "Subidas y bajadas", activity: "Actividad" } as const;
 type PanelId = keyof typeof PANELS;
 const ALL = Object.keys(PANELS) as PanelId[];
+
+function Balance({ currency }: { currency: string }) {
+  const account = useAccount();
+  return (
+    <section aria-labelledby="saldo" className="flex min-w-0 flex-col rounded-2xl border border-line bg-panel p-5 lg:p-6">
+      <Result of={account}>
+        {(a) => (
+          <>
+            <h2 id="saldo" className="text-sm text-soft">Tu cuenta de práctica</h2>
+            <p className="figures mt-1 text-4xl font-bold tracking-tight lg:text-5xl">
+              {money(a.equity)} <span className="text-lg font-medium text-faint">{currency}</span>
+            </p>
+            <p className="mt-2 text-sm text-soft">
+              {Math.abs(a.total_pnl) < 0.005 ? (
+                <>Empezaste con {money(a.initial_capital)} y sigues igual.</>
+              ) : (
+                <>
+                  Has {a.total_pnl > 0 ? "ganado" : "perdido"}{" "}
+                  <strong className={cx("font-semibold", tone(a.total_pnl))}>{money(Math.abs(a.total_pnl))} ({pct(a.total_pnl_pct, true)})</strong> desde que empezaste.
+                </>
+              )}
+            </p>
+            <dl className="figures mt-5 grid grid-cols-3 gap-3 border-t border-line pt-4 text-sm">
+              <div><dt className="text-faint">Hoy</dt><dd className={cx("mt-0.5 font-semibold", tone(a.day_pnl))}>{money(a.day_pnl, true)}</dd></div>
+              <div><dt className="text-faint">Sin invertir</dt><dd className="mt-0.5 font-semibold">{money(a.cash)}</dd></div>
+              <div><dt className="text-faint">Invertido</dt><dd className="mt-0.5 font-semibold">{money(a.invested)}</dd></div>
+            </dl>
+            <div className="mt-5 flex flex-wrap gap-2">
+              <Link href="/paper-trading" className="inline-flex h-12 flex-1 items-center justify-center whitespace-nowrap rounded-sm bg-brand px-5 font-semibold text-on-brand transition-colors hover:bg-brand-hover active:opacity-75 sm:flex-none">Practicar una compra</Link>
+              <Link href="/portfolio" className="inline-flex h-12 flex-1 items-center justify-center whitespace-nowrap rounded-sm border border-line px-5 font-medium hover:bg-raised active:opacity-75 sm:flex-none">Ver mi cartera</Link>
+            </div>
+            <p className="mt-4 text-sm text-faint">Es dinero ficticio. Sirve para aprender sin arriesgar el tuyo.</p>
+          </>
+        )}
+      </Result>
+    </section>
+  );
+}
 
 function MarketStrip() {
   const o = useOverview();
   return (
-    <Panel flush>
+    <Panel title="Cómo va el mercado" flush>
       <Result of={o}>
         {(d) => (
-          <div className="grid grid-cols-2 gap-x-6 gap-y-4 px-4 py-3 md:grid-cols-4">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-5 p-4 lg:p-5">
             {d.global.available ? (
               <>
-                <Stat label="Capitalización total" value={`${compact(d.global.market_cap_usd)} USD`} sub={<span className={tone(d.global.market_cap_change_24h)}>{pct(d.global.market_cap_change_24h, true)} en 24 h</span>} />
-                <Stat label="Volumen global, 24 h" value={`${compact(d.global.volume_usd)} USD`} sub={d.global.source} />
-                <Stat label="Dominancia de Bitcoin" value={pct(d.global.btc_dominance, false, 1)} sub={d.global.source} />
+                <Stat label="Valor de todas las criptos" value={`${compact(d.global.market_cap_usd)} USD`} sub={<span className={tone(d.global.market_cap_change_24h)}>{pct(d.global.market_cap_change_24h, true)} en 24 h</span>} />
+                <Stat label="Negociado en 24 h" value={`${compact(d.global.volume_usd)} USD`} sub={d.global.source} />
+                <Stat label="Peso de Bitcoin" value={pct(d.global.btc_dominance, false, 1)} sub="del valor total" />
               </>
             ) : (
-              <div className="col-span-2 md:col-span-3">
-                <div className="text-xs text-faint">Capitalización, volumen global y dominancia</div>
+              <div className="col-span-2">
+                <div className="text-sm text-faint">Valor total del mercado y peso de Bitcoin</div>
                 <p className="mt-1 text-sm text-soft">Sin datos. {d.global.reason}.</p>
               </div>
             )}
-            <Stat label={`Volumen en ${providerName(d.provider)}, 24 h`} value={compact(d.provider_volume)} sub={`${d.markets} mercados con volumen`} />
+            <Stat label={`Negociado en ${providerName(d.provider)}, 24 h`} value={compact(d.provider_volume)} sub={`${d.markets} mercados`} />
           </div>
         )}
       </Result>
@@ -53,8 +92,8 @@ function MoverList({ title, rows, onSelect, volume }: { title: string; rows: Quo
       <ul className="figures pb-2 text-sm">
         {rows.slice(0, 5).map((q) => (
           <li key={q.symbol}>
-            <button type="button" onClick={() => onSelect(q.symbol)} className="flex w-full items-center justify-between gap-2 px-4 py-1 hover:bg-raised">
-              <span className="font-semibold">{base(q.symbol)}</span>
+            <button type="button" onClick={() => onSelect(q.symbol)} className="flex w-full items-center justify-between gap-2 px-4 py-2 hover:bg-raised">
+              <AssetName symbol={q.symbol} short />
               {volume ? <span className="whitespace-nowrap text-soft">{compact(q.quote_volume)}</span> : <span className={cx("whitespace-nowrap", tone(q.change_pct))}>{pct(q.change_pct, true)}</span>}
             </button>
           </li>
@@ -98,7 +137,7 @@ function Reading({ symbol, timeframe }: { symbol: string; timeframe: Parameters<
               </div>
               <EvidenceScale evidence={d.evaluation.evidence} score={d.evaluation.score} side={d.evaluation.side} />
               <div className="border-t border-line pt-3 text-sm">
-                <p className="font-medium">{d.evaluation.direction ? <SideTag side={d.evaluation.direction} /> : "Sin señal"}</p>
+                <p className="font-medium">{d.evaluation.direction ? <PointsTo side={d.evaluation.direction} /> : "Sin señal"}</p>
                 <p className="mt-1 text-xs text-soft">{d.evaluation.direction ? d.evaluation.summary : d.evaluation.blockers[0]}</p>
               </div>
             </div>
@@ -111,13 +150,14 @@ function Reading({ symbol, timeframe }: { symbol: string; timeframe: Parameters<
   );
 }
 
-const TABS = { signals: "Señales", trades: "Operaciones", alerts: "Alertas" } as const;
+const TABS = { signals: "Señales", trades: "Operaciones", alerts: "Avisos", news: "Noticias" } as const;
 
 function ActivityPanel() {
   const [tab, setTab] = useState<keyof typeof TABS>("signals");
   const signals = useSignals({ limit: 8 });
   const trades = useTrades();
   const events = useEvents();
+  const news = useNews({ hours: 24, events: "true", limit: 8 });
   const item = "flex items-baseline justify-between gap-3 border-b border-line/60 px-4 py-2 text-sm last:border-b-0";
   return (
     <Panel
@@ -136,8 +176,8 @@ function ActivityPanel() {
         <Result of={signals}>
           {(d) => d.length ? <ul>{d.map((s) => (
             <li key={s.id} className={item}>
-              <span><strong className="font-semibold">{s.symbol}</strong> <span className="text-faint">{s.timeframe}</span></span>
-              <SideTag side={s.direction} />
+              <span><AssetName symbol={s.symbol} short /> <span className="text-faint">{s.timeframe}</span></span>
+              <PointsTo side={s.direction} />
               <span className="figures text-soft">{s.score}</span>
               <span className="text-xs text-faint">{ago(s.closed_at)}</span>
             </li>))}</ul> : <Empty>Todavía no hay señales. El sistema revisa cada vela al cerrarse.</Empty>}
@@ -147,7 +187,7 @@ function ActivityPanel() {
         <Result of={trades}>
           {(d) => d.trades.length ? <ul>{d.trades.slice(0, 8).map((t) => (
             <li key={t.id} className={item}>
-              <strong className="font-semibold">{t.symbol}</strong>
+              <AssetName symbol={t.symbol} short />
               <span className="text-soft">{t.exit_label}</span>
               <span className={cx("figures", tone(t.pnl))}>{money(t.pnl, true)}</span>
               <span className="text-xs text-faint">{t.closed_at && dateTime(t.closed_at)}</span>
@@ -160,7 +200,16 @@ function ActivityPanel() {
             <li key={e.id} className={item}>
               <span className="min-w-0">{e.message}</span>
               <span className="shrink-0 text-xs text-faint">{ago(e.created_at)}</span>
-            </li>))}</ul> : <Empty>Todavía no ha saltado ninguna alerta.</Empty>}
+            </li>))}</ul> : <Empty>Todavía no ha saltado ningún aviso.</Empty>}
+        </Result>
+      )}
+      {tab === "news" && (
+        <Result of={news}>
+          {(d) => d.length ? <ul>{d.map((n) => (
+            <li key={n.id} className={item}>
+              <a href={n.url} target="_blank" rel="noopener noreferrer" className="min-w-0 hover:text-info">{n.title} <span className="text-xs text-faint">{n.source}</span></a>
+              <span className="shrink-0 text-xs text-faint">{ago(n.published_at)}</span>
+            </li>))}</ul> : <Empty action={<Link href="/news" className="text-info hover:underline">Ver todas las noticias</Link>}>Ninguna noticia de las últimas 24 horas apunta a un suceso que suela mover el mercado.</Empty>}
         </Result>
       )}
     </Panel>
@@ -171,53 +220,62 @@ export default function Dashboard() {
   const { symbol, setSymbol, timeframe, setTimeframe } = useSelection();
   const [visible, setVisible] = usePref<PanelId[]>("dashboard", ALL);
   const account = useAccount();
+  const me = useMe();
   const on = (p: PanelId) => visible.includes(p);
+  const currency = symbol.split("/")[1] ?? "USD";
   return (
-    <div className="space-y-3 p-3 lg:p-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-lg font-semibold">Dashboard</h1>
-        <details className="relative">
-          <summary className="flex h-8 list-none items-center gap-1.5 rounded-sm border border-line px-2.5 text-xs hover:bg-raised [&::-webkit-details-marker]:hidden">
-            <LayoutPanelLeft className="size-3.5" aria-hidden />
-            Paneles
+    <div className="mx-auto w-full max-w-[1600px] space-y-5 p-4 lg:p-8">
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="min-w-0 truncate text-2xl font-bold tracking-tight lg:text-3xl">Hola, {me.data?.username}</h1>
+        <details className="relative shrink-0" onKeyDown={(e) => e.key === "Escape" && e.currentTarget.removeAttribute("open")}>
+          <summary className="flex h-9 list-none items-center gap-2 rounded-sm border border-line px-3 text-sm text-soft hover:bg-raised hover:text-ink pointer-coarse:h-11 [&::-webkit-details-marker]:hidden">
+            <LayoutPanelLeft className="size-4" aria-hidden />
+            Personalizar
           </summary>
-          <div className="absolute right-0 z-20 mt-1 w-56 space-y-1.5 rounded border border-line bg-raised p-3 shadow-xl shadow-black/40">
+          <div className="absolute right-0 z-20 mt-1 w-64 rounded-xl border border-line bg-raised p-2 shadow-xl shadow-black/40">
             {ALL.map((p) => (
-              <label key={p} className="flex cursor-pointer items-center gap-2 text-sm">
-                <input type="checkbox" className="accent-(--color-info-deep)" checked={on(p)} onChange={() => setVisible(on(p) ? visible.filter((x) => x !== p) : [...visible, p])} />
+              <label key={p} className="flex min-h-10 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm hover:bg-panel">
+                <input type="checkbox" className="size-4 accent-(--color-brand)" checked={on(p)} onChange={() => setVisible(on(p) ? visible.filter((x) => x !== p) : [...visible, p])} />
                 {PANELS[p]}
               </label>
             ))}
           </div>
         </details>
       </div>
-      {on("market") && <MarketStrip />}
-      <div className={cx("grid gap-3", on("watchlist") && on("reading") ? "xl:grid-cols-[22rem_minmax(0,1fr)_19rem]" : on("watchlist") ? "xl:grid-cols-[22rem_minmax(0,1fr)]" : on("reading") && "xl:grid-cols-[minmax(0,1fr)_19rem]")}>
-        {on("watchlist") && (
-          <Panel title="Lista de seguimiento" flush aside={<Link href="/markets" className="text-info hover:underline">Añadir</Link>} className="order-2 xl:order-1">
-            <Watchlist timeframe={timeframe} selected={symbol} onSelect={setSymbol} dense />
-          </Panel>
-        )}
-        <div className="order-1 min-w-0 xl:order-2">
-          <ChartPanel symbol={symbol} timeframe={timeframe} onSymbol={setSymbol} onTimeframe={setTimeframe} />
+
+      {(on("account") || on("market")) && (
+        <div className={cx("grid gap-5", on("account") && on("market") && "lg:grid-cols-2")}>
+          {on("account") && <Balance currency={currency} />}
+          {on("market") && <MarketStrip />}
         </div>
-        {on("reading") && symbol && <div className="order-3 min-w-0"><Reading symbol={symbol} timeframe={timeframe} /></div>}
-      </div>
-      <div className="grid items-start gap-3 xl:grid-cols-3">
-        {on("account") && (
-          <Panel title="Cartera simulada" flush aside={<Link href="/paper-trading" className="text-info hover:underline">Operar</Link>}>
-            <Result of={account}>
-              {(a) => (
-                <>
-                  <AccountStats a={a} className="border-b border-line p-4" />
-                  <Positions positions={a.positions} compact />
-                </>
-              )}
-            </Result>
-          </Panel>
+      )}
+
+      <div className={cx("grid gap-5", (on("watchlist") || on("account")) && "items-start xl:grid-cols-[25rem_minmax(0,1fr)]")}>
+        {(on("watchlist") || on("account")) && (
+          <div className="flex min-w-0 flex-col gap-5">
+            {on("watchlist") && (
+              <Panel title="Tus criptomonedas" flush aside={<Link href="/markets" className="inline-flex min-h-9 items-center text-sm text-info hover:underline">Añadir</Link>}>
+                <Watchlist timeframe={timeframe} selected={symbol} onSelect={setSymbol} dense />
+              </Panel>
+            )}
+            {on("account") && (
+              <Panel title="Lo que tienes comprado" flush aside={<Link href="/portfolio" className="inline-flex min-h-9 items-center text-sm text-info hover:underline">Ver todo</Link>}>
+                <Result of={account}>{(a) => <Positions positions={a.positions} compact />}</Result>
+              </Panel>
+            )}
+          </div>
         )}
-        {on("activity") && <ActivityPanel />}
-        {on("movers") && <Movers onSelect={setSymbol} />}
+        <ChartPanel symbol={symbol} timeframe={timeframe} onSymbol={setSymbol} onTimeframe={setTimeframe} />
+      </div>
+
+      <div className={cx("grid items-start gap-5", on("reading") && symbol && (on("activity") || on("movers")) && "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]")}>
+        {on("reading") && symbol && <Reading symbol={symbol} timeframe={timeframe} />}
+        {(on("activity") || on("movers")) && (
+          <div className="flex min-w-0 flex-col gap-5">
+            {on("activity") && <ActivityPanel />}
+            {on("movers") && <Movers onSelect={setSymbol} />}
+          </div>
+        )}
       </div>
     </div>
   );

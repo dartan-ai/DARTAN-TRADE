@@ -194,3 +194,21 @@ async def test_simulated_market_is_consistent_and_labelled():
     assert quote.simulated and quote.last == pytest.approx(rows[-1][4])
     assert (await p.fetch_order_book("BTC/USD")).simulated
     assert time.time() > 0
+
+
+def test_live_price_is_the_midpoint_unless_the_book_is_unusable():
+    def mark(bid, ask):
+        return Quote("A/USD", "x", "A/USD", 100.0, bid, ask).mark
+
+    assert mark(100.2, 100.4) == pytest.approx(100.3)
+    assert mark(90.0, 110.0) == mark(None, 101.0) == mark(101.0, 99.0) == 100.0
+
+
+async def test_all_quotes_are_refreshed_every_few_seconds(provider):
+    now = [NOW]
+    m = MarketService([provider], clock=lambda: now[0])
+    await m.all_quotes()
+    provider.prices["BTC/USD"] = 1234.0
+    assert (await m.all_quotes())["BTC/USD"].last == 1000.0
+    now[0] += 5
+    assert (await m.all_quotes())["BTC/USD"].last == 1234.0

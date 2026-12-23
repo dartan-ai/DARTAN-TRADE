@@ -68,7 +68,7 @@ async def _own(db: Db, user_id: int, rule_id: int) -> AlertRule:
 
 @router.get("/kinds")
 async def kinds(_: CurrentUser) -> list[dict]:
-    return [{"kind": k, "label": v.label, "scope": v.scope, "threshold": v.threshold} for k, v in KINDS.items()]
+    return [{"kind": k, "label": v.label, "help": v.help, "scope": v.scope, "threshold": v.threshold} for k, v in KINDS.items()]
 
 
 @router.get("/rules")

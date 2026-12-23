@@ -164,6 +164,7 @@ async def trades_csv(
             "comision_salida",
             "resultado_neto",
             "motivo_salida",
+            "estrategia",
         ]
     )
     for p in found:
@@ -186,6 +187,7 @@ async def trades_csv(
                 p.exit_fee,
                 p.realized_pnl,
                 p.exit_reason,
+                p.strategy or "manual",
             ]
         )
     name = f"dartan-paper-{datetime.now(UTC):%Y%m%d}.csv"

@@ -1,8 +1,8 @@
 "use client";
 
 import { SymbolSelect } from "@/components/market";
-import { EvidenceScale, HigherTable, PlanTable } from "@/components/reading";
-import { cx, Empty, Notice, Page, Panel, Result, SideTag, TimeframePicker, TrendTag } from "@/components/ui";
+import { EvidenceScale, HigherTable, PlanTable, PointsTo } from "@/components/reading";
+import { cx, Empty, Notice, Page, Panel, Result, TimeframePicker, TrendTag } from "@/components/ui";
 import { useAnalysis } from "@/lib/api";
 import { compact, fullDateTime, num, pct, price, providerName } from "@/lib/format";
 import { useSelection } from "@/lib/selection";
@@ -46,7 +46,7 @@ export default function AnalysisPage() {
   const a = useAnalysis(symbol, timeframe);
   return (
     <Page
-      title="Technical Analysis"
+      title="Análisis técnico"
       intro="El análisis usa solo velas cerradas y cambia cuando cierra la siguiente."
       actions={<><div className="w-36"><SymbolSelect value={symbol} onChange={setSymbol} /></div><TimeframePicker value={timeframe} onChange={setTimeframe} /></>}
     >
@@ -81,12 +81,12 @@ export default function AnalysisPage() {
               </Panel>
               </div>
               <div className="min-w-0 space-y-4">
-              <Panel title="Confluencia de la señal">
+              <Panel title="Cuánto coinciden las pistas (confluencia)">
                 <EvidenceScale evidence={ev.evidence} score={ev.score} side={ev.side} />
                 <div className="mt-4 space-y-3 border-t border-line pt-4 text-sm">
                   {ev.direction ? (
                     <>
-                      <p className="font-semibold"><SideTag side={ev.direction} /></p>
+                      <p className="font-semibold"><PointsTo side={ev.direction} /></p>
                       <p className="text-soft">{ev.summary}</p>
                       {ev.plan && <PlanTable plan={ev.plan} symbol={d.symbol} side={ev.direction} />}
                     </>
@@ -98,7 +98,7 @@ export default function AnalysisPage() {
                   )}
                 </div>
               </Panel>
-              <Panel title="Temporalidades superiores"><HigherTable rows={ev.higher} /></Panel>
+              <Panel title="Qué hace el precio a más largo plazo"><HigherTable rows={ev.higher} /></Panel>
               </div>
               <div className="min-w-0 space-y-4">
               <Panel title="Condiciones detectadas">

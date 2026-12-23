@@ -2,6 +2,7 @@
 
 import { Download } from "lucide-react";
 import { useState } from "react";
+import { AssetName } from "@/components/asset-logo";
 import { SymbolSelect } from "@/components/market";
 import { cx, Empty, Page, Panel, Result, Stat } from "@/components/ui";
 import { query, useTrades } from "@/lib/api";
@@ -9,7 +10,7 @@ import { fullDateTime, money, num, pct, price, providerName, qty, tone } from "@
 import type { Group } from "@/lib/types";
 
 const PERIODS = { by_day: "Día", by_week: "Semana", by_month: "Mes" } as const;
-const REASONS: Record<string, string> = { manual: "Cierre manual", stop_loss: "Stop-loss", trailing_stop: "Trailing stop", take_profit: "Take-profit", emergency: "Parada de emergencia" };
+const REASONS: Record<string, string> = { manual: "Cierre manual", stop_loss: "Stop-loss", trailing_stop: "Trailing stop", take_profit: "Take-profit", emergency: "Parada de emergencia", strategy: "Regla de la estrategia" };
 
 function Breakdown({ rows, label }: { rows: Group[]; label: string }) {
   return (
@@ -29,21 +30,21 @@ export default function HistoryPage() {
   const trades = useTrades(filters);
   return (
     <Page
-      title="Trade History"
+      title="Historial"
       intro="Operaciones cerradas de la cuenta simulada actual. Los resultados son netos de comisiones y las fechas de los filtros, UTC."
       actions={
         <>
           <div className="w-40"><SymbolSelect value={symbol} onChange={setSymbol} optional="Todos los activos" /></div>
           <input type="date" aria-label="Desde" className="field w-auto!" value={start} max={end || undefined} onChange={(e) => setStart(e.target.value)} />
           <input type="date" aria-label="Hasta" className="field w-auto!" value={end} min={start || undefined} onChange={(e) => setEnd(e.target.value)} />
-          {!!trades.data?.total && <a href={`/api/paper/trades.csv${query(filters)}`} download className="inline-flex h-9 items-center gap-1.5 rounded-sm border border-line px-3.5 text-sm font-medium hover:bg-raised"><Download className="size-4" aria-hidden /> Exportar CSV</a>}
+          {!!trades.data?.total && <a href={`/api/paper/trades.csv${query(filters)}`} download className="inline-flex h-10 items-center gap-1.5 rounded-sm border pointer-coarse:h-12 border-line px-3.5 text-sm font-medium hover:bg-raised"><Download className="size-4" aria-hidden /> Exportar CSV</a>}
         </>
       }
     >
       <Result of={trades}>
         {({ stats: s, trades: rows, total }) =>
           total === 0 ? (
-            <Panel><Empty>{symbol || start || end ? "Ninguna operación coincide con los filtros." : "Todavía no hay operaciones cerradas. Aparecerán aquí al cerrar una posición en Paper Trading."}</Empty></Panel>
+            <Panel><Empty>{symbol || start || end ? "Ninguna operación coincide con los filtros." : "Todavía no hay operaciones cerradas. Aparecerán aquí al cerrar una posición en Practicar."}</Empty></Panel>
           ) : (
             <>
               <Panel>
@@ -59,21 +60,22 @@ export default function HistoryPage() {
                 </div>
                 {s.trades < 30 && <p className="mt-4 text-xs text-faint">Con {s.trades} {s.trades === 1 ? "operación" : "operaciones"} estas cifras no dicen nada fiable sobre una estrategia.</p>}
               </Panel>
-              <div className="grid items-start gap-4 lg:grid-cols-3">
+              <div className="grid items-start gap-4 lg:grid-cols-2 2xl:grid-cols-4">
                 <Panel title="Por periodo" flush aside={<select aria-label="Periodo" className="field h-7! w-auto! text-xs!" value={period} onChange={(e) => setPeriod(e.target.value as keyof typeof PERIODS)}>{Object.entries(PERIODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}><Breakdown rows={[...s[period]].reverse().slice(0, 31)} label={PERIODS[period]} /></Panel>
                 <Panel title="Por activo" flush><Breakdown rows={s.by_symbol} label="Activo" /></Panel>
+                <Panel title="Por estrategia" flush><Breakdown rows={s.by_strategy} label="Origen" /></Panel>
                 <Panel title="Por motivo de salida" flush><Breakdown rows={s.by_reason} label="Motivo" /></Panel>
               </div>
               <Panel title="Operaciones" aside={total > rows.length && `Se muestran las ${rows.length} últimas de ${total}. El CSV las incluye todas.`} flush>
                 <div className="overflow-x-auto">
                   <table className="grid-table">
-                    <thead><tr><th>Cerrada</th><th>Activo</th><th className="num">Cantidad</th><th className="num">Entrada</th><th className="num">Salida</th><th className="num">Comisiones</th><th className="num">Resultado</th><th className="num">R</th><th>Motivo</th><th>Datos</th></tr></thead>
+                    <thead><tr><th>Cerrada</th><th>Activo</th><th className="num">Cantidad</th><th className="num">Entrada</th><th className="num">Salida</th><th className="num">Comisiones</th><th className="num">Resultado</th><th className="num">R</th><th>Motivo</th><th>Origen</th><th>Datos</th></tr></thead>
                     <tbody>
                       {rows.map((t) => (
                         <tr key={t.id}>
-                          <td className="text-soft">{t.closed_at && fullDateTime(t.closed_at)}</td><td className="font-semibold">{t.symbol}</td><td className="num">{qty(t.qty)}</td>
+                          <td className="text-soft">{t.closed_at && fullDateTime(t.closed_at)}</td><td><AssetName symbol={t.symbol} /></td><td className="num">{qty(t.qty)}</td>
                           <td className="num">{price(t.entry_price)}</td><td className="num">{price(t.exit_price)}</td><td className="num text-soft">{money(t.entry_fee + (t.exit_fee ?? 0))}</td>
-                          <td className={cx("num", tone(t.pnl))}>{money(t.pnl, true)}</td><td className="num">{num(t.r_multiple)}</td><td>{t.exit_label}</td><td className="text-xs text-faint">{t.simulated_data ? "simulados" : providerName(t.provider)}</td>
+                          <td className={cx("num", tone(t.pnl))}>{money(t.pnl, true)}</td><td className="num">{num(t.r_multiple)}</td><td>{t.exit_label}</td><td className="text-soft">{t.strategy ?? "Manual"}</td><td className="text-xs text-faint">{t.simulated_data ? "simulados" : providerName(t.provider)}</td>
                         </tr>
                       ))}
                     </tbody>

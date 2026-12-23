@@ -107,10 +107,10 @@ function Ticket() {
       >
         <Field label="Activo">{(id) => <SymbolSelect id={id} value={symbol} onChange={pick} />}</Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Stop-loss" error={bad(stop, s)} hint="Obligatorio">
+          <Field label="Límite de pérdida" error={bad(stop, s)} hint="Stop-loss. Si el precio baja hasta aquí, se vende solo. Obligatorio.">
             {(id) => <input id={id} className="field" inputMode="decimal" value={stop} onChange={(e) => { setStop(e.target.value); setDone(null); }} />}
           </Field>
-          <Field label="Take-profit" error={bad(target, t)} hint="Opcional">
+          <Field label="Objetivo" error={bad(target, t)} hint="Take-profit. Si el precio sube hasta aquí, se vende solo. Opcional.">
             {(id) => <input id={id} className="field" inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} />}
           </Field>
         </div>
@@ -121,18 +121,19 @@ function Ticket() {
             setStop(editable(last - 2 * atr));
             setTarget(editable(last + 4 * atr));
           }}
+          title={`Límite a 2 ATR y objetivo a 4 ATR del gráfico de ${timeframe}`}
         >
-          Usar stop a 2 ATR de {timeframe} y objetivo a 4 ATR
+          Rellenar los dos precios por mí
         </Button>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Cantidad" error={bad(amount, q)} hint="Vacío: la calcula el motor de riesgo">
+          <Field label="Cantidad" error={bad(amount, q)} hint="Vacía, se calcula según tus límites de riesgo.">
             {(id) => <input id={id} className="field" inputMode="decimal" placeholder="Automática" value={amount} onChange={(e) => setAmount(e.target.value)} />}
           </Field>
-          <Field label="Trailing stop (%)" error={bad(trail, tr)} hint="Opcional">
+          <Field label="Límite que sube (%)" error={bad(trail, tr)} hint="Trailing stop. Sigue al precio cuando sube. Opcional.">
             {(id) => <input id={id} className="field" inputMode="decimal" value={trail} onChange={(e) => setTrail(e.target.value)} />}
           </Field>
         </div>
-        {!valid && <p className="text-sm text-soft">Indica un stop-loss para calcular la cantidad y comprobar los límites de riesgo.</p>}
+        {!valid && <p className="text-sm text-soft">Escribe un límite de pérdida, o pulsa «Rellenar los dos precios por mí», para ver cuánto comprarías y cuánto podrías perder.</p>}
         {valid && preview.error && <Notice kind="error">{preview.error.message}</Notice>}
         {valid && preview.isPending && <Loading label="Consultando el libro de órdenes" />}
         {p && (
@@ -145,8 +146,8 @@ function Ticket() {
                   ["Precio estimado", price(p.fill.price)],
                   ["Importe", money(p.fill.notional)],
                   ["Comisión de entrada", money(p.fill.fee)],
-                  ["Spread y deslizamiento", pct(p.fill.cost_pct, false, 3)],
-                  ["Pérdida si salta el stop", money(p.risk_amount)],
+                  ["Coste extra al comprar", pct(p.fill.cost_pct, false, 3)],
+                  ["Lo que perderías si llega al límite", money(p.risk_amount)],
                 ].map(([k, v]) => (
                   <div key={k} className="contents"><dt className="text-faint">{k}</dt><dd className="text-right font-medium">{v}</dd></div>
                 ))}
@@ -171,10 +172,10 @@ export default function PaperPage() {
   const status = useStatus();
   return (
     <Page
-      title="Paper Trading"
-      intro={`Capital virtual con ${status.data?.simulated ? "precios simulados" : "precios y libro de órdenes reales"}. Ninguna orden llega a un exchange. La cuenta opera al contado: solo compras, sin apalancamiento.`}
+      title="Practicar"
+      intro={`Compra y vende con dinero ficticio y ${status.data?.simulated ? "precios simulados" : "precios reales"}. Nada de lo que hagas aquí mueve dinero de verdad.`}
     >
-      <div className="grid items-start gap-4 xl:grid-cols-[24rem_minmax(0,1fr)]">
+      <div className="grid items-start gap-5 xl:grid-cols-[24rem_minmax(0,1fr)]">
         <Suspense fallback={<Loading />}><Ticket /></Suspense>
         <Result of={account}>
           {(a) => (

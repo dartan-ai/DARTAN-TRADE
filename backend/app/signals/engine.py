@@ -5,30 +5,16 @@ Una señal necesita tres cosas:
 2. Acuerdo de al menos tres familias de evidencia independientes.
 3. Que las temporalidades superiores no apunten en sentido contrario.
 
-La puntuación mide cuánta evidencia coincide. No es una probabilidad de acierto: ninguna
-de estas reglas se ha validado todavía con backtesting.
+La puntuación mide cuánta evidencia coincide. No es una probabilidad de acierto: en las pruebas
+de docs/FASE-2.md estas reglas no mostraron ventaja después de costes.
 """
 
 from dataclasses import dataclass, field
 
 from app.analysis.trend import MarketState, _n, price_text
+from app.signals import plain
+from app.signals.rules import MIN_FAMILIES, MIN_SCORE, TRIGGERS
 
-TRIGGERS = {
-    "long": {
-        "ema_cross_up": "Cruce alcista de EMA 9 y 21",
-        "macd_cross_up": "Cruce alcista de MACD",
-        "breakout_up": "Ruptura de resistencia",
-        "rsi_exit_oversold": "Salida de sobreventa",
-        "golden_cross_up": "Cruce alcista de EMA 50 y 200",
-    },
-    "short": {
-        "ema_cross_down": "Cruce bajista de EMA 9 y 21",
-        "macd_cross_down": "Cruce bajista de MACD",
-        "breakout_down": "Ruptura de soporte",
-        "rsi_exit_overbought": "Salida de sobrecompra",
-        "golden_cross_down": "Cruce bajista de EMA 50 y 200",
-    },
-}
 WEIGHTS = {"trend": 25, "higher": 25, "momentum": 20, "volume": 15, "structure": 15}
 FAMILY_LABEL = {
     "trend": "Tendencia",
@@ -37,8 +23,6 @@ FAMILY_LABEL = {
     "volume": "Volumen",
     "structure": "Estructura de precio",
 }
-MIN_FAMILIES = 3
-MIN_SCORE = 60
 
 
 @dataclass
@@ -150,23 +134,22 @@ def _risks(side: str, s: MarketState, plan: dict | None, fee_pct: float) -> list
     i, out = s.indicators, []
     if i["volatility_percentile"] >= 90:
         out.append(
-            "La volatilidad está en máximos recientes: el stop puede saltar por ruido y ejecutarse con peor precio."
+            "El precio se mueve mucho más de lo habitual: el límite de pérdida puede saltar por un vaivén y vender a peor precio."
         )
     if i["volatility_percentile"] <= 10:
-        out.append("La volatilidad es muy baja y puede expandirse de golpe en cualquier dirección.")
+        out.append("El precio lleva un tiempo casi quieto y puede moverse de golpe en cualquier dirección.")
     near = s.resistances if side == "long" else s.supports
     if near and plan and abs(near[0]["price"] - s.close) < abs(plan["take_profit"] - s.close):
-        kind = "resistencia" if side == "long" else "soporte"
-        out.append(f"Hay {kind} en {price_text(near[0]['price'])}, antes del objetivo.")
+        out.append(f"Antes del objetivo, en {price_text(near[0]['price'])}, hay un nivel en el que el precio ya se frenó.")
     if plan and 2 * fee_pct > 0.25 * plan["stop_pct"]:
         out.append(
-            f"Las comisiones de ida y vuelta ({_n(2 * fee_pct)} %) son grandes frente a un stop del {_n(plan['stop_pct'])} %."
+            f"Comprar y vender cuesta un {_n(2 * fee_pct)} % en comisiones, mucho frente a un límite de pérdida del {_n(plan['stop_pct'])} %."
         )
     if side == "short":
         out.append(
-            "La cuenta simulada opera al contado y no abre cortos: esta señal sirve para evitar compras o revisar posiciones."
+            "La cuenta simulada solo gana si el precio sube, así que este aviso no se puede operar. Sirve para pensarse una compra o revisar lo que ya tienes."
         )
-    out.append("Reglas sin validar con backtesting: no hay estadísticas de acierto.")
+    out.append("Estas reglas no han demostrado que ganen dinero al probarlas con datos del pasado (backtesting).")
     return out
 
 
@@ -185,21 +168,20 @@ def evaluate(s: MarketState, higher: dict[str, MarketState | None], fee_pct: flo
     favor = [e for e in ev if e["verdict"] == "for"]
     blockers = []
     if not fired[side]:
-        blockers.append("No hay cruce, ruptura ni salida de extremo en la última vela cerrada.")
+        blockers.append("En la última vela cerrada no ha ocurrido ninguno de los cambios que busca la aplicación.")
     if fired["long"] and fired["short"]:
-        blockers.append("Hay disparadores en las dos direcciones a la vez.")
+        blockers.append("Hay cambios hacia arriba y hacia abajo a la vez.")
     if len(favor) < MIN_FAMILIES:
-        blockers.append(f"Coinciden {len(favor)} de 5 familias de evidencia y hacen falta {MIN_FAMILIES}.")
+        blockers.append(f"Coinciden {len(favor)} de las 5 pistas y hacen falta {MIN_FAMILIES}.")
     if any(e["family"] == "higher" and e["verdict"] == "against" for e in ev):
-        blockers.append("Una temporalidad superior apunta en sentido contrario.")
+        blockers.append("En algún gráfico de plazo más largo el precio va en sentido contrario.")
     if score < MIN_SCORE:
-        blockers.append(f"La confluencia es {score} y el mínimo es {MIN_SCORE}.")
+        blockers.append(f"La coincidencia es de {score} puntos y el mínimo es {MIN_SCORE}.")
 
     plan = _plan(side, s)
     direction = None if blockers else side
     if direction:
-        names = ", ".join(e["label"].lower() for e in favor)
-        summary = f"{'Señal alcista' if side == 'long' else 'Señal bajista'} por {fired[side][0][0].lower() + fired[side][0][1:]}. A favor: {names}."
+        summary = f"{plain.signal_headline(side).capitalize()}. {plain.trigger_text(fired[side][0])}"
     else:
         summary = "Sin señal. " + blockers[0]
     return Evaluation(

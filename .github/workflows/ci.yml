@@ -33,6 +33,17 @@ jobs:
       - name: Migraciones al día
         env: { DARTAN_DATABASE_URL: "sqlite+aiosqlite:///./ci.db" }
         run: alembic upgrade head && alembic check
+  # La instalación sin Docker se usa en Windows, con SQLite y caché en memoria.
+  backend-windows:
+    runs-on: windows-latest
+    defaults: { run: { working-directory: backend } }
+    env: { PYTHONUTF8: "1" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13", cache: pip }
+      - run: pip install -r requirements.lock && pip install pytest pytest-asyncio
+      - run: pytest -q --ignore=tests/test_indicators.py
   frontend:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: frontend } }
@@ -44,3 +55,44 @@ jobs:
       - run: npm test
       - run: npm run typecheck
       - run: npm run build
+  # Lo mismo que hace una persona en su PC: iniciar.cmd, crear la cuenta y movil.cmd.
+  arranque-windows:
+    runs-on: windows-latest
+    defaults: { run: { shell: powershell } }
+    env: { DARTAN_DATA_PROVIDERS: simulated, DARTAN_NEWS_ENABLED: "false", DARTAN_COINGECKO_ENABLED: "false" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Sin cuenta, el acceso desde el móvil no arranca
+        run: |
+          Get-NetConnectionProfile | Set-NetConnectionProfile -NetworkCategory Private
+          powershell -File scripts/windows.ps1 iniciar -Movil -SinNavegador
+          if ($LASTEXITCODE -eq 0) { throw "Ha arrancado sin cuenta" } else { $global:LASTEXITCODE = 0 }
+      - name: Solo en este PC
+        run: |
+          powershell -File scripts/windows.ps1 iniciar -SinNavegador
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if ((Get-NetTCPConnection -LocalPort 55055 -State Listen).LocalAddress -ne "127.0.0.1") { throw "Escucha fuera de este PC" }
+          Invoke-RestMethod http://localhost:55055/api/auth/setup -Method Post -ContentType application/json -Body '{"username":"prueba","password":"clave-de-prueba-1"}'
+      - name: También desde el móvil
+        run: |
+          powershell -File scripts/windows.ps1 iniciar -Movil -SinNavegador
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $ip = @((Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway } | Select-Object -First 1).IPv4Address)[0].IPAddress
+          $url = "http://${ip}:55055"
+          Invoke-RestMethod $url/api/auth/login -Method Post -ContentType application/json -Headers @{ Origin = $url } -Body '{"username":"prueba","password":"clave-de-prueba-1"}' -SessionVariable s
+          if ((Invoke-RestMethod $url/api/status -WebSession $s).mobile_url -ne $url) { throw "Ajustes no muestra la dirección" }
+          powershell -File scripts/windows.ps1 parar
+  android:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: android } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.14.3" }
+      - run: gradle testReleaseUnitTest lintRelease assembleRelease

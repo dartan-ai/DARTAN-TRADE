@@ -19,8 +19,11 @@ from app.market.service import BACKGROUND, MarketService
 from app.paper.service import PaperService
 from app.providers.base import MarketDataProvider, ProviderError, Quote
 from app.services.analysis import AnalysisService
+from app.strategies.runner import StrategyRunner
 
 log = get_logger("live")
+
+VIEW_SECONDS = 90  # el gráfico abierto pide sus velas cada 20 s: al cerrarlo, su precio deja de seguirse
 
 
 class LiveService:
@@ -33,13 +36,16 @@ class LiveService:
         alerts: AlertService,
         bus: EventBus,
         settings: Settings,
+        strategies: StrategyRunner,
     ) -> None:
         self._sessions, self._market, self._analysis = sessions, market, analysis
         self._paper, self._alerts, self._bus, self._settings = paper, alerts, bus, settings
+        self._strategies = strategies
         self._tasks: list[asyncio.Task] = []
         self._streams: dict[str, tuple[frozenset[str], asyncio.Task]] = {}
         self.streaming: dict[str, bool] = {}
         self._pending: dict[str, Quote] = {}
+        self._viewed: dict[str, float] = {}
         self._scanned: dict[tuple[str, str], float] = {}
         self._retry: dict[tuple[str, str], float] = {}
         self.connected: bool | None = None
@@ -48,11 +54,12 @@ class LiveService:
 
     def start(self) -> None:
         loops = (
-            (self._stream_loop, 10.0),
+            (self._stream_loop, 2.0),
             (self._poll_loop, self._settings.ticker_poll_seconds),
             (self._flush_loop, 1.0),
             (self._paper_loop, 2.0),
             (self._scan_loop, 10.0),
+            (self._strategy_loop, 10.0),
         )
         self._tasks = [asyncio.create_task(self._forever(fn, every), name=fn.__name__) for fn, every in loops]
 
@@ -84,11 +91,27 @@ class LiveService:
         return sorted({*listed, *alerts})
 
     # ---- precios --------------------------------------------------------------
+    def view(self, symbol: str) -> None:
+        """El activo del gráfico abierto recibe precios en vivo aunque no esté en la lista de seguimiento."""
+        self._viewed[symbol] = time.time()
+
+    async def _followed(self) -> list[str]:
+        now = time.time()
+        self._viewed = {s: at for s, at in self._viewed.items() if now - at < VIEW_SECONDS}
+        return sorted({*await self.watched(), *self._viewed})
+
+    def _is_old(self, q: Quote | None) -> bool:
+        """Con el flujo caído se consulta en cada vuelta; con él activo, solo lo que lleve un rato callado."""
+        if q is None:
+            return True
+        poll = self._settings.ticker_poll_seconds
+        return time.time() - q.received_at > (poll * 2 if self.streaming.get(q.provider) else poll * 0.8)
+
     async def _assignment(self) -> dict[str, set[str]]:
         """Cada símbolo se sigue en el primer proveedor que lo ofrece; las posiciones, en el suyo."""
         offered = await self._market.symbols()
         out: dict[str, set[str]] = {}
-        for s in await self.watched():
+        for s in await self._followed():
             if names := offered.get(s):
                 out.setdefault(names[0], set()).add(s)
         active = {p.name for p in self._market.providers}
@@ -136,18 +159,11 @@ class LiveService:
                 self._pending[q.symbol] = q
 
     async def _poll_loop(self) -> None:
-        symbols, now = await self.watched(), time.time()
-        old = [
-            s
-            for s in symbols
-            if (q := self._market.cached_quote(s)) is None
-            or now - q.received_at > self._settings.ticker_poll_seconds * 2
-        ]
-        if old:
+        symbols = await self._followed()
+        if old := [s for s in symbols if self._is_old(self._market.cached_quote(s))]:
             self._accept(list((await self._market.refresh_quotes(old)).values()))
         for provider, s in await self._paper.open_symbols():
-            q = self._market.quotes.get((provider, s))
-            if q is None or now - q.received_at > self._settings.ticker_poll_seconds * 2:
+            if self._is_old(self._market.quotes.get((provider, s))):
                 try:
                     self._accept(list((await self._market.provider(provider).fetch_quotes([s])).values()))
                 except (ProviderError, DartanError) as exc:
@@ -160,7 +176,7 @@ class LiveService:
         alive = any(self._market.fresh(self._market.cached_quote(s)) for s in symbols)
         if alive:
             if self.connected is False:
-                await self._alerts.system("disconnect", "Los datos de mercado vuelven a llegar.", severity="info")
+                await self._alerts.system("disconnect", "Los precios vuelven a llegar. Todo funciona de nuevo.", severity="info")
             self.connected, self._down_since = True, None
             return
         self._down_since = self._down_since or time.time()
@@ -168,7 +184,7 @@ class LiveService:
             self.connected = False
             await self._alerts.system(
                 "disconnect",
-                "Sin datos de mercado: ningún proveedor responde. Las salidas de paper trading no se pueden vigilar.",
+                "No llegan precios: ningún proveedor responde. Hasta que vuelvan, la aplicación no puede cerrar sola tus operaciones simuladas.",
                 severity="critical",
             )
 
@@ -183,6 +199,10 @@ class LiveService:
     async def _paper_loop(self) -> None:
         for user_id in await self._paper.users():
             await self._paper.tick(user_id)
+
+    async def _strategy_loop(self) -> None:
+        BACKGROUND.set(True)
+        await self._strategies.step()
 
     # ---- velas -------------------------------------------------------------------
     async def _scan_loop(self) -> None:
@@ -238,11 +258,14 @@ class LiveService:
             self._bus.publish(
                 "signal", {"symbol": symbol, "timeframe": tf, "direction": ev.direction, "score": ev.score}
             )
-        await self._alerts.on_candle(
-            symbol, tf, state, signal and {"summary": ev.summary, "score": ev.score}, cs.simulated
-        )
+        await self._alerts.on_candle(symbol, tf, state, signal and alert_facts(ev), cs.simulated)
         self._scanned[(symbol, tf)] = state.candle_time
         return True
+
+
+def alert_facts(ev) -> dict:
+    agree = sum(e["verdict"] == "for" for e in ev.evidence)
+    return {"side": ev.direction, "trigger": ev.triggers[0], "agree": agree, "score": ev.score}
 
 
 def signal_detail(ev, state) -> dict:

@@ -4,17 +4,20 @@ Plataforma de análisis de mercado, señales explicables y simulación de operac
 
 > Herramienta de análisis y simulación. No es asesoramiento financiero, no promete rentabilidad y esta versión **no puede enviar órdenes reales**: no contiene ese código ni pide claves API.
 
-## Qué funciona en esta versión (fase 1)
+## Qué funciona en esta versión (fase 3)
 
 | Sección | Estado |
 |---|---|
-| Dashboard, Markets, Charts, Technical Analysis, Trading Signals | Funciona |
-| Paper Trading, Portfolio, Risk Management, Alerts, Trade History, Settings | Funciona |
-| Strategies, Backtesting | Pendiente, fase 2 |
-| AI Intelligence, News & Sentiment | Pendiente, fase 3 |
-| Live Trading | Pendiente, fase 4. Deshabilitado |
+| Inicio, Precios, Gráfico, Análisis técnico, Señales | Funciona |
+| Practicar, Mi cartera, Límites de riesgo, Avisos, Historial, Ajustes | Funciona |
+| Estrategias, Probar con el pasado | Funciona |
+| Análisis con IA, Noticias | Funciona |
+| App Android para usarla desde el móvil | Funciona en la misma wifi que el PC |
+| Trading real | Pendiente, fase 4. Deshabilitado |
 
-Los datos vienen de **Kraken**, con los datos públicos de **Binance** como respaldo. Ninguno necesita cuenta. La capitalización y la dominancia vienen de CoinGecko.
+Los datos vienen de **Kraken**, con los datos públicos de **Binance** como respaldo. Ninguno necesita cuenta. El histórico largo del backtesting sale de Binance (BTC/USDT, por ejemplo), porque Kraken solo publica las últimas 720 velas. La capitalización y la dominancia vienen de CoinGecko.
+
+Las noticias se leen de los canales RSS públicos de CoinDesk, Cointelegraph, Decrypt, la Reserva Federal, el Banco Central Europeo y la SEC. Para no consultarlos, pon `DARTAN_NEWS_ENABLED=false` en `.env`. Si vas a comercializar la aplicación, revisa antes las condiciones de uso de cada medio.
 
 ## Instalación con Docker (recomendada)
 
@@ -50,6 +53,16 @@ Necesitas Git, Python 3.12 o posterior y Node.js 22 o posterior. Clona el reposi
 - Los datos se guardan en `backend/dartan.db` y los registros en `.local`.
 - Para actualizar, ejecuta `git pull` y vuelve a abrir `iniciar.cmd`.
 
+## Usarla en el móvil Android
+
+El móvil muestra la aplicación que está en marcha en el PC. Los datos y los cálculos siguen en el PC, que tiene que estar encendido.
+
+1. En el PC, haz doble clic en `movil.cmd` en lugar de `iniciar.cmd`. La primera vez Windows pide permiso: pulsa **Sí**.
+2. Instala `dartan-trade.apk` en el móvil y conéctalo a la misma wifi.
+3. Abre la app y pulsa **Buscar mi PC**. Entra con tu usuario y tu contraseña de siempre.
+
+`iniciar.cmd` vuelve a dejarla solo para el PC. El APK se compila con `gradle assembleRelease` en `android/`.
+
 ## Instalación sin Docker (desarrollo)
 
 Necesitas Python 3.12 o posterior y Node.js 22. Usa SQLite y caché en memoria. Los comandos son para PowerShell.
@@ -77,7 +90,7 @@ En macOS o Linux, activa el entorno con `source .venv/bin/activate`. La API qued
 
 1. Crea un bot con [@BotFather](https://t.me/BotFather) y escríbele un mensaje desde tu cuenta.
 2. Pon el token en `DARTAN_TELEGRAM_BOT_TOKEN` y tu identificador de chat en `DARTAN_TELEGRAM_CHAT_ID`.
-3. Reinicia la API y pulsa **Enviar prueba** en Settings.
+3. Reinicia la API y pulsa **Enviar prueba** en Ajustes.
 
 ## Pruebas
 
@@ -93,7 +106,10 @@ Para ejecutar las del backend sobre PostgreSQL y Redis, define `DARTAN_TEST_DATA
 - La cuenta simulada opera al contado: solo compras. Las señales bajistas son informativas.
 - Los stops se vigilan cada 2 segundos y solo con el servidor encendido. Las órdenes son de mercado; no hay órdenes límite.
 - La API tiene que ejecutarse en un solo proceso, porque las tareas de vigilancia viven dentro de ella.
-- Las señales no se han validado con backtesting. La confluencia mide coincidencia de evidencias, no probabilidad de acierto.
+- Ni las señales ni las estrategias han demostrado ventaja después de costes: los resultados están en [docs/FASE-2.md](docs/FASE-2.md). La confluencia mide coincidencia de evidencias, no probabilidad de acierto.
+- **AI Intelligence no predice si el precio subirá o bajará:** en los siete casos medidos ningún modelo superó a la referencia. Sí mejora la estimación de cuánto puede moverse. Las cifras están en [docs/FASE-3.md](docs/FASE-3.md).
+- El sentimiento solo entiende titulares en inglés y acierta alrededor del 68 %. No interviene en las señales ni en las estrategias.
+- Una estrategia activada solo opera con el servidor encendido. Si una señal llega tarde, se descarta.
 - La comisión por defecto (0,80 %) es la tarifa taker del nivel más bajo de Kraken Pro en diciembre de 2026. Compruébala en [su página de tarifas](https://www.kraken.com/pro/fees).
 
-Más detalle en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md), [docs/FASE-1.md](docs/FASE-1.md) y [docs/SEGURIDAD.md](docs/SEGURIDAD.md).
+Más detalle en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md), [docs/FASE-1.md](docs/FASE-1.md), [docs/FASE-2.md](docs/FASE-2.md), [docs/FASE-3.md](docs/FASE-3.md) y [docs/SEGURIDAD.md](docs/SEGURIDAD.md).

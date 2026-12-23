@@ -1,11 +1,11 @@
 [project]
 name = "dartan-trade-backend"
-version = "0.1.0"
+version = "0.3.0"
 description = "DARTAN TRADE: motor de datos, análisis, riesgo y simulación"
 requires-python = ">=3.12"
 dependencies = [
   "ccxt>=4.5,<5",
-  "fastapi>=0.120,<1",
+  "fastapi>=0.2.0,<1",
   "uvicorn[standard]>=0.38,<1",
   "pydantic>=2.11,<3",
   "pydantic-settings>=2.11,<3",
@@ -16,6 +16,12 @@ dependencies = [
   "redis>=6,<9",
   "pandas>=2.3,<4",
   "numpy>=2.2,<3",
+  "scipy>=1.15,<2",
+  "scikit-learn>=1.10,<2",
+  # La variante normal arrastra en Linux bibliotecas de GPU que aquí no se usan.
+  "xgboost-cpu>=3.1,<4; sys_platform != 'darwin'",
+  "xgboost>=3.1,<4; sys_platform == 'darwin'",
+  "defusedxml>=0.7,<1",
   "argon2-cffi>=25,<26",
   "httpx>=0.28,<1",
   "structlog>=25",

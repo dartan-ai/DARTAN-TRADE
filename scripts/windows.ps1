@@ -1,5 +1,6 @@
 ﻿# Arranca o para DARTAN TRADE en Windows sin Docker, con SQLite y caché en memoria.
-param([ValidateSet("iniciar", "parar")][string]$Accion = "iniciar", [switch]$SinNavegador)
+# Con -Movil también se puede abrir desde los dispositivos de la misma red wifi.
+param([ValidateSet("iniciar", "parar")][string]$Accion = "iniciar", [switch]$SinNavegador, [switch]$Movil)
 
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
@@ -11,6 +12,7 @@ $Procesos = Join-Path $Estado "procesos.json"
 $PuertoWeb = 55055
 $PuertoApi = 55056
 $Url = "http://localhost:$PuertoWeb"
+$Regla = "DARTAN TRADE movil"
 
 function Invoke-Paso([string]$Texto, [scriptblock]$Orden) {
     Write-Host $Texto
@@ -64,6 +66,24 @@ function Get-Python {
     throw "Hace falta Python 3.12 o posterior: https://www.python.org/downloads/"
 }
 
+function Get-RedLocal {
+    $red = Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway -and $_.NetAdapter.Status -eq "Up" } | Select-Object -First 1
+    if (-not $red) { throw "Este PC no está conectado a ninguna red. Conéctalo a la misma wifi que el móvil." }
+    if ((Get-NetConnectionProfile -InterfaceIndex $red.InterfaceIndex).NetworkCategory -eq "Public") {
+        throw "Windows trata esta red como pública y no deja entrar al móvil. Si es la red de tu casa, abre Configuración > Red e Internet > Propiedades de la conexión, marca 'Red privada' y vuelve a abrir movil.cmd. No lo hagas en una wifi de un bar, un hotel o el trabajo."
+    }
+    @($red.IPv4Address)[0].IPAddress
+}
+
+# Solo permite este puerto, en redes privadas y a dispositivos de la misma red.
+function Enable-AccesoMovil {
+    if (Get-NetFirewallRule -DisplayName $Regla -ErrorAction SilentlyContinue) { return }
+    Write-Host "Windows va a pedir permiso para que el móvil pueda conectarse. Pulsa Sí."
+    $orden = "New-NetFirewallRule -DisplayName '$Regla' -Direction Inbound -Action Allow -Protocol TCP -LocalPort $PuertoWeb -Profile Private,Domain -RemoteAddress LocalSubnet"
+    try { Start-Process powershell.exe -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList "-NoProfile", "-Command", $orden } catch { }
+    if (-not (Get-NetFirewallRule -DisplayName $Regla -ErrorAction SilentlyContinue)) { throw "Sin ese permiso el móvil no puede conectarse. Vuelve a abrir movil.cmd y pulsa Sí." }
+}
+
 try {
     New-Item -ItemType Directory -Force $Estado | Out-Null
     Stop-Dartan
@@ -74,6 +94,15 @@ try {
         if (Get-NetTCPConnection -LocalPort $puerto -State Listen -ErrorAction SilentlyContinue) {
             throw "Otro programa ya usa el puerto $puerto."
         }
+    }
+
+    $escucha = "127.0.0.1"
+    if ($Movil) {
+        $urlMovil = "http://$(Get-RedLocal):$PuertoWeb"
+        Enable-AccesoMovil
+        $escucha = "0.0.0.0"
+        $env:DARTAN_ALLOWED_ORIGINS = "$Url,http://127.0.0.1:$PuertoWeb,$urlMovil"
+        $env:DARTAN_MOBILE_URL = $urlMovil
     }
 
     $env:PYTHONUTF8 = "1"
@@ -103,11 +132,25 @@ try {
     Write-Host "Arrancando..."
     $lista = @(Start-Servicio "api" $python @("-m", "uvicorn", "app.main:create_app", "--factory", "--host", "127.0.0.1", "--port", $PuertoApi) $Backend)
     ConvertTo-Json $lista | Set-Content $Procesos
-    $lista += Start-Servicio "web" (Get-Command node).Source @("node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", $PuertoWeb) $Frontend
+    if ($Movil) {
+        # Sin cuenta, cualquiera de la red podría crearla: se comprueba antes de abrir la web.
+        Wait-Respuesta "http://127.0.0.1:$PuertoApi/api/health"
+        if ((Invoke-RestMethod "http://127.0.0.1:$PuertoApi/api/auth/state").setup_required) {
+            Stop-Dartan
+            throw "Abre primero iniciar.cmd y crea tu cuenta. Después abre movil.cmd."
+        }
+    }
+    $lista += Start-Servicio "web" (Get-Command node).Source @("node_modules/next/dist/bin/next", "start", "-H", $escucha, "-p", $PuertoWeb) $Frontend
     ConvertTo-Json $lista | Set-Content $Procesos
 
     Wait-Respuesta "http://127.0.0.1:$PuertoWeb/api/health"
     Write-Host "DARTAN TRADE está en marcha en $Url"
+    if ($Movil) {
+        Write-Host ""
+        Write-Host "En el móvil, conectado a la misma wifi, escribe esta dirección:" -ForegroundColor Green
+        Write-Host "    $urlMovil" -ForegroundColor Green
+        Write-Host "También la tienes en Ajustes. Esta ventana se puede cerrar."
+    }
     if (-not $SinNavegador) { Start-Process $Url }
 } catch {
     Write-Host "ERROR: $($_.Exception.Message)" -ForegroundColor Red

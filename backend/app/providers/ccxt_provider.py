@@ -23,14 +23,20 @@ class ExchangeSpec:
     public_url: str | None = None
     stream_url: str | None = None
     rest_change_basis: str = "24h"
+    stream_params: dict = field(default_factory=dict)
     max_candles: int = 720
     depth: int = 50
+    long_history: bool = False
 
 
 SPECS = {
+    # Kraken solo publica las últimas 720 velas de cada temporalidad.
     # El ticker REST de Kraken da la apertura del día UTC, no la de hace 24 horas.
     # Su WebSocket v2 sí publica la variación de 24 horas.
-    "kraken": ExchangeSpec(id="kraken", label="Kraken", rest_change_basis="utc_day"),
+    # Por defecto el WebSocket solo avisa al cruzarse una operación; "bbo" avisa con cada cambio de compra o venta.
+    "kraken": ExchangeSpec(
+        id="kraken", label="Kraken", rest_change_basis="utc_day", stream_params={"event_trigger": "bbo"}
+    ),
     # Dominios de Binance dedicados a datos públicos: no requieren cuenta ni clave.
     "binance": ExchangeSpec(
         id="binance",
@@ -40,6 +46,7 @@ SPECS = {
         public_url="https://data-api.binance.vision/api/v3",
         stream_url="wss://data-stream.binance.vision/ws",
         max_candles=1000,
+        long_history=True,
     ),
 }
 
@@ -49,6 +56,7 @@ class CcxtProvider(MarketDataProvider):
         self.spec = spec
         self.name = spec.id
         self.label = spec.label
+        self.long_history = spec.long_history
         if client is None:
             client = getattr(ccxtpro, spec.id)(
                 {"enableRateLimit": True, "timeout": 15_000, "aiohttp_trust_env": True, **spec.config}
@@ -110,6 +118,15 @@ class CcxtProvider(MarketDataProvider):
         raw = await self._call(self._client.fetch_ohlcv(market, timeframe, limit=limit))
         return [[r[0] / 1000, *r[1:6]] for r in raw]
 
+    async def fetch_history(self, symbol: str, timeframe: str, start: int, end: int) -> list[Row]:
+        if not self.long_history:
+            return await super().fetch_history(symbol, timeframe, start, end)
+        market = await self._market(symbol)
+        raw = await self._call(
+            self._client.fetch_ohlcv(market, timeframe, since=start * 1000, limit=self.spec.max_candles)
+        )
+        return [[r[0] / 1000, *r[1:6]] for r in raw if r[0] < end * 1000]
+
     def _quote(self, t: dict, basis: str) -> Quote | None:
         symbol = self._reverse.get(t.get("symbol") or "")
         last = t.get("last")
@@ -156,9 +173,14 @@ class CcxtProvider(MarketDataProvider):
         markets = [available[s] for s in symbols if s in available]
         if not markets:
             raise ProviderError(f"{self.label}: ningún símbolo disponible para el flujo en tiempo real")
+        seen = {m: self._client.tickers.get(m) for m in markets}
         while True:
             # Un minuto sin un solo precio en toda la lista significa conexión muerta.
-            raw = await self._call(asyncio.wait_for(self._client.watch_tickers(markets), timeout=60))
-            quotes = [q for t in raw.values() if (q := self._quote(t, "24h"))]
+            raw = await self._call(asyncio.wait_for(self._client.watch_tickers(markets, self.spec.stream_params), timeout=60))
+            # Solo se avisa del primer mercado que cambia: los demás que hayan llegado a la vez se recogen aquí.
+            latest = {**raw, **{m: t for m in markets if (t := self._client.tickers.get(m))}}
+            changed = {m: t for m, t in latest.items() if t is not seen.get(m)}
+            seen |= changed
+            quotes = [q for t in changed.values() if (q := self._quote(t, "24h"))]
             if quotes:
                 yield quotes

@@ -90,6 +90,10 @@ function useLive() {
 
 export const useConnected = () => useLive().connected;
 
+/** El más reciente entre el precio en vivo y el que trae la tabla. */
+export const newest = (live: Quote | undefined, listed: Quote | null | undefined): Quote | undefined =>
+  live && listed ? (listed.received_at > live.received_at ? listed : live) : (live ?? listed ?? undefined);
+
 export function useQuote(symbol: string): Quote | undefined {
   const { store } = useLive();
   return useSyncExternalStore(

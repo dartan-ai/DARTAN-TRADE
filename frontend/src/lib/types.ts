@@ -6,6 +6,7 @@ export interface Quote {
   provider: string;
   market: string;
   last: number;
+  mark: number;
   bid: number | null;
   ask: number | null;
   change_pct: number | null;
@@ -84,6 +85,8 @@ export interface Evidence {
   verdict: "for" | "against" | "neutral";
   weight: number;
   detail: string;
+  plain_label: string;
+  plain: string;
 }
 
 export interface Plan {
@@ -164,6 +167,7 @@ export interface Signal {
   closed_at: number;
   created_at: string;
   summary: string;
+  plain: { headline: string; happened: string[]; score: string; note: string };
   triggers: string[];
   evidence: Evidence[];
   risks: string[];
@@ -189,6 +193,7 @@ export interface Position {
   trailing_pct: number | null;
   initial_risk: number;
   signal_id: number | null;
+  strategy: string | null;
   opened_at: string;
   pnl: number;
   pnl_pct: number;
@@ -266,6 +271,7 @@ export interface Trades {
     execution_cost: number;
     max_drawdown: number | null;
     by_symbol: Group[];
+    by_strategy: Group[];
     by_reason: Group[];
     by_day: Group[];
     by_week: Group[];
@@ -304,6 +310,7 @@ export interface AlertKind {
   label: string;
   scope: "price" | "candle" | "system";
   threshold: boolean;
+  help: string;
 }
 
 export interface AlertRule {
@@ -326,6 +333,7 @@ export interface AlertEvent {
   severity: "info" | "warning" | "critical";
   symbol: string | null;
   message: string;
+  detail: string;
   telegram_status: string | null;
   read: boolean;
   created_at: string;
@@ -354,4 +362,289 @@ export interface Status {
   database: string;
   store: string;
   telegram_configured: boolean;
+  mobile_url: string | null;
+}
+
+export type Params = Record<string, number>;
+
+export interface StrategyParam {
+  key: string;
+  label: string;
+  default: number;
+  min: number;
+  max: number;
+  step: number;
+  integer: boolean;
+  grid: number[];
+  hint: string;
+}
+
+export interface StrategyInfo {
+  key: string;
+  name: string;
+  summary: string;
+  entry: string;
+  exit: string;
+  fits: string;
+  timeframes: Timeframe[];
+  variants: number;
+  params: StrategyParam[];
+  config: {
+    params: Params;
+    timeframe: Timeframe;
+    symbols: string[];
+    enabled: boolean;
+    activity: Record<string, { candle: number; text: string; at: string }>;
+  } | null;
+}
+
+export type Method = "fixed" | "oos" | "walk_forward";
+
+export interface BacktestSummary {
+  name: string;
+  params: Params;
+  level: Verdict["level"];
+  title: string;
+  benchmark: number;
+  total_return: number;
+  sharpe: number | null;
+  max_drawdown: number;
+  trades: number;
+}
+
+export interface BacktestRow {
+  id: number;
+  symbol: string;
+  timeframe: Timeframe;
+  method: Method;
+  status: "running" | "done" | "failed" | "cancelled";
+  error: string | null;
+  progress: number | null;
+  phase: string | null;
+  created_at: string;
+  summary: Record<string, BacktestSummary> | null;
+  request: {
+    start: number;
+    end: number;
+    capital: number;
+    costs: { fee_pct: number; slippage_bps: number; spread_bps: number };
+    limits: RiskSettings;
+  };
+}
+
+export interface BacktestMetrics {
+  days: number;
+  final_equity: number;
+  total_return: number;
+  annual_return: number | null;
+  sharpe: number | null;
+  sortino: number | null;
+  max_drawdown: number;
+  trades: number;
+  win_rate: number | null;
+  profit_factor: number | null;
+  expectancy: number | null;
+  expectancy_r: number | null;
+  avg_win: number | null;
+  avg_loss: number | null;
+  fees: number;
+  slippage: number;
+  gross_pnl: number;
+  time_in_market: number;
+}
+
+export interface Verdict {
+  level: "insufficient" | "negative" | "inconclusive" | "unconfirmed" | "favorable";
+  title: string;
+  text: string;
+  trades: number;
+  trials: number;
+  mean_r: number | null;
+  low: number | null;
+  high: number | null;
+}
+
+export interface Fold {
+  from: number;
+  to: number;
+  params: Params;
+  chosen: boolean;
+  train_sharpe: number | null;
+  train_return: number;
+  sharpe: number | null;
+  return: number;
+  trades: number;
+}
+
+export interface StrategyResult {
+  name: string;
+  params: Params;
+  from: number;
+  to: number;
+  metrics: BacktestMetrics;
+  benchmark: BacktestMetrics;
+  in_sample: { sharpe: number | null; total_return: number | null } | null;
+  folds: Fold[];
+  variants: number;
+  verdict: Verdict;
+  histogram: { from: number; to: number; count: number }[];
+  curve: [number, number, number][];
+  trades: { entry_time: number; exit_time: number; entry: number; exit: number; qty: number; pnl: number; fees: number; slippage: number; r: number; reason: string }[];
+}
+
+export interface BacktestDetail extends BacktestRow {
+  result?: {
+    strategies: Record<string, StrategyResult>;
+    data: {
+      provider: string;
+      market: string;
+      simulated: boolean;
+      candles: number;
+      from: number;
+      to: number;
+      missing: number;
+      limited: boolean;
+      price_change: number;
+      exposure_pct: number;
+    };
+  };
+}
+
+export type Sentiment = "positive" | "neutral" | "negative";
+
+export interface NewsRow {
+  id: number;
+  title: string;
+  url: string;
+  summary: string;
+  source: string;
+  official: boolean;
+  published_at: string;
+  old: boolean;
+  topic: string;
+  assets: string[];
+  event: string | null;
+  sentiment: Sentiment | null;
+  score: number | null;
+  words: { text: string; weight: number }[];
+  repeated: boolean;
+}
+
+export interface Mood {
+  stories: number;
+  positive: number;
+  neutral: number;
+  negative: number;
+  balance: number | null;
+}
+
+export interface NewsSummary {
+  disabled: string | null;
+  mood: { overall: Mood; assets: (Mood & { asset: string })[]; stored: number; min_stories: number; hours: number };
+  sources: { key: string; name: string; official: boolean; ok: boolean | null; error: string | null; last_success: number | null; items: number; dropped: number }[];
+  topics: Record<string, string>;
+  model: {
+    labels_by: string;
+    train_headlines: number;
+    test: { headlines: number; accuracy: number; baseline_accuracy: number; opposite: number };
+    test_from: string;
+    test_until: string;
+  };
+}
+
+export interface InsightRow {
+  id: number;
+  symbol: string;
+  timeframe: Timeframe;
+  status: "running" | "done" | "failed" | "cancelled";
+  error: string | null;
+  created_at: string;
+  finished_at: string | null;
+  progress: number | null;
+  phase: string | null;
+}
+
+export type Compared = "better" | "worse" | "inconclusive" | "insufficient";
+type Maybe<T> = ({ available: true } & T) | { available: false; reason: string };
+
+export interface Regime {
+  id: number;
+  name: string;
+  side: Trend;
+  volatility: number;
+}
+
+export interface InsightResult {
+  span: string;
+  horizon: number;
+  valid_until: number;
+  fee_pct: number;
+  limits: string[];
+  report: { key: string; title: string; text: string }[];
+  data: { provider: string; market: string; simulated: boolean; candles: number; from: number; to: number; missing: number };
+  volatility: Maybe<{
+    publish: boolean;
+    reference: string;
+    error_model: number;
+    error_reference: number;
+    relative: number;
+    expected_pct: number;
+    current_pct: number;
+    percentile: number;
+    range: { price: number; low: number; high: number; coverage: number; measured: number };
+  }>;
+  direction: Maybe<{
+    models: { key: string; name: string; log_loss: number; auc: number | null; accuracy: number; level: Compared; relative: number }[];
+    best: string;
+    publish: boolean;
+    tested: number;
+    reference: { log_loss: number; accuracy: number; up_share: number };
+    missing: string[];
+    calibration: { from: number; to: number; predicted: number; observed: number; count: number }[];
+    importance: { name: string; loss: number }[];
+    prediction: { probability_up: number } | null;
+  }>;
+  regimes: Maybe<{
+    current: Regime & { probability: number; age: number };
+    groups: (Regime & { share: number; duration: number | null; move: number | null })[];
+    usual_move: number;
+    timeline: [number, number, number][];
+  }>;
+  anomalies: Maybe<{
+    now: boolean;
+    latest: { time: number; change_pct: number; causes: { name: string; z: number }[] }[];
+    measured_rate: number;
+    move_after: number | null;
+    usual_move: number;
+  }>;
+  signals: Maybe<{
+    tested: number;
+    level: Compared;
+    auc: number | null;
+    publish: boolean;
+    live: string[];
+    scores: { strategy: string; probability: number }[];
+    by_strategy: { name: string; trades: number; win_rate: number; mean_r: number }[];
+  }>;
+  patterns: {
+    rows: { key: string; name: string; bias: Bias; count: number; mean: number | null; low: number | null; high: number | null; level: "higher" | "lower" | "none" | "insufficient"; up_share: number | null; ago: number | null }[];
+    usual: number;
+    usual_up: number;
+  };
+  statistics: {
+    annual_volatility: number;
+    skew: number;
+    excess_kurtosis: number;
+    autocorrelation: number;
+    volatility_memory: number;
+    max_drawdown: number;
+    var_95: number;
+    shortfall_95: number;
+    best: number;
+    worst: number;
+  };
+}
+
+export interface InsightDetail extends InsightRow {
+  result: InsightResult | null;
 }
