@@ -370,7 +370,7 @@ export function EquityChart({ points, initial }: { points: { time: number; equit
           {local(shown.time, false)}: <strong className="text-ink">{money(shown.value)}</strong>
         </p>
       )}
-      <div ref={host} className="h-72" role="img" aria-label="Curva de capital de la cuenta simulada" />
+      <div ref={host} className="h-72" role="img" aria-label="Evolución del dinero ficticio" />
     </div>
   );
 }

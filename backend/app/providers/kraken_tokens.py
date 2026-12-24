@@ -12,6 +12,8 @@ from app.providers.base import MarketDataProvider, OrderBook, ProviderError, Quo
 URL = "https://api.kraken.com/0/public"
 ASSET = {"asset_class": "tokenized_asset", "assetVersion": "1"}
 POLL_SECONDS = 4.0
+REFRESH = 300.0  # cada cuánto se mira qué mercados están abiertos
+MAX_SPREAD = 0.05  # sin compraventas hoy, el precio es el punto medio si la oferta y la demanda están así de cerca
 GAP = 0.5  # segundos entre peticiones: el límite público de Kraken se comparte con las criptomonedas
 
 
@@ -52,14 +54,23 @@ class KrakenTokens(MarketDataProvider):
 
     async def symbols(self) -> dict[str, str]:
         async with self._loading:
-            if self._map and time.time() - self._loaded_at < 6 * 3600:
+            if self._map and time.time() - self._loaded_at < REFRESH:
                 return self._map
-            pairs = await self._get("AssetPairs", aclass_base="tokenized_asset", assetVersion="1")
+            try:
+                pairs = await self._get("AssetPairs", aclass_base="tokenized_asset", assetVersion="1")
+            except ProviderError:
+                if not self._map:
+                    raise
+                self._loaded_at = time.time() - REFRESH + 30  # se sigue con lo último sabido y se reintenta pronto
+                return self._map
             # El mismo activo aparece también con el sufijo SPV, que es otra forma de expresar su precio.
-            found = {n: n for n, p in pairs.items() if n.split("/")[0].endswith("x") and p.get("status") == "online"}
+            # Con la bolsa cerrada, Kraken deja el mercado en «post_only»: hay precio, pero no se puede comprar al momento.
+            state = {n: p.get("status") for n, p in pairs.items() if n.split("/")[0].endswith("x")}
+            found = {n: n for n, status in state.items() if status in ("online", "post_only", "limit_only")}
             if not found:
                 raise ProviderError(f"{self.label}: no devolvió ningún mercado")
             self._map, self._loaded_at = found, time.time()
+            self.closed = frozenset(n for n in found if state[n] != "online")
             return found
 
     async def _require(self, symbol: str) -> str:
@@ -85,11 +96,14 @@ class KrakenTokens(MarketDataProvider):
         for key, t in data.items():
             symbol = known.get(key.replace("/", ""))
             last, opened, volume = float(t["c"][0]), float(t["o"]), float(t["v"][1])
+            bid, ask = float(t["b"][0]), float(t["a"][0])
+            if last <= 0 < bid <= ask <= bid * (1 + MAX_SPREAD):
+                last = (bid + ask) / 2  # hoy nadie ha comprado ni vendido
             if symbol is None or last <= 0:
                 continue
             out[symbol] = Quote(
                 symbol=symbol, provider=self.name, market=symbol, last=last,
-                bid=float(t["b"][0]) or None, ask=float(t["a"][0]) or None,
+                bid=bid or None, ask=ask or None,
                 change_pct=(last / opened - 1) * 100 if opened > 0 else None, change_basis="utc_day",
                 high=float(t["h"][1]) or None, low=float(t["l"][1]) or None,
                 base_volume=volume, quote_volume=volume * float(t["p"][1]),

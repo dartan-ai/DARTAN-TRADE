@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSpeed } from "./prefs";
 import type {
-  Account, Asset, AssetGroup, AlertEvent, AlertKind, AlertRule, Analysis, BacktestDetail, Backups, DailyView, PracticeView, GoalView, InsightDetail, InsightRow, MovesView, NewsRow, NewsSummary, BacktestRow, CandleData, Overview, Quote, Risk, Side, Signal, Status, StrategyInfo, Timeframe, Trades, WatchRow, SocialPost, SocialView, TrainingView,
+  Account, Asset, AssetGroup, AlertEvent, AlertKind, AlertRule, Analysis, BacktestDetail, Backups, DailyView, PracticeView, GoalView, InsightDetail, InsightRow, MarketRow, MovesView, NewsRow, NewsSummary, BacktestRow, CandleData, Overview, Plan, PlanIdea, Risk, Side, Signal, Status, StrategyInfo, Timeframe, Trades, WatchRow, SocialPost, SocialView, TrainingView,
 } from "./types";
 
 export class ApiError extends Error {
@@ -70,13 +70,14 @@ export const useWatchlist = (tf: Timeframe) =>
     placeholderData: (p) => p,
   });
 /** Con texto de búsqueda se mira en todos los grupos: quien busca «Apple» no tiene por qué saber en cuál está. */
-export const useMarkets = (search: string, group: AssetGroup) =>
+export const useMarkets = (search: string, group: AssetGroup, theme = "", enabled = true) =>
   useQuery({
-    queryKey: ["markets", search, search ? null : group],
-    queryFn: () => api<{ total: number; rows: (Quote & { name: string | null })[] }>(`/market/list${query({ search, group: search ? undefined : group, limit: 200 })}`),
+    queryKey: ["markets", search, search ? null : group + theme],
+    enabled,
+    queryFn: () => api<{ total: number; rows: MarketRow[] }>(`/market/list${query({ search, group: search ? undefined : group, theme: search ? undefined : theme, limit: 200 })}`),
     refetchInterval: 5 * s,
     // Al cambiar de grupo no se dejan a la vista los precios del anterior.
-    placeholderData: (p, q) => (q?.queryKey[2] === (search ? null : group) ? p : undefined),
+    placeholderData: (p, q) => (q?.queryKey[2] === (search ? null : group + theme) ? p : undefined),
   });
 export const useSymbols = () =>
   useQuery({
@@ -110,6 +111,10 @@ export const useEquity = () =>
     queryFn: () => api<{ time: number; equity: number; cash: number }[]>("/paper/equity"),
     refetchInterval: 60 * s,
   });
+export const usePlans = () => useQuery({ queryKey: ["plans"], queryFn: () => api<Plan[]>("/plans"), refetchInterval: 10 * s });
+export const usePlanIdeas = () => useQuery({ queryKey: ["plan-ideas"], queryFn: () => api<PlanIdea[]>("/plans/ideas"), staleTime: 3600 * s });
+export const usePlanCurve = (id: number) =>
+  useQuery({ queryKey: ["plan-curve", id], queryFn: () => api<{ time: number; equity: number }[]>(`/plans/${id}/curve`), refetchInterval: 60 * s });
 export const useBackups = () => useQuery({ queryKey: ["backups"], queryFn: () => api<Backups>("/backups"), staleTime: 30 * s });
 export const useTrades = (f: { symbol?: string; strategy?: string; start?: string; end?: string } = {}) =>
   useQuery({ queryKey: ["trades", f], queryFn: () => api<Trades>(`/paper/trades${query(f)}`), placeholderData: (p) => p });

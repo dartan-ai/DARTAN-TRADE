@@ -28,6 +28,7 @@ from app.ml.training import TrainingService
 from app.moves.service import MoveService
 from app.news.service import NewsService
 from app.paper.service import PaperService
+from app.plans.service import PlanService
 from app.providers.base import MarketDataProvider
 from app.providers.registry import build_providers
 from app.services.analysis import AnalysisService
@@ -58,6 +59,7 @@ class Container:
         self.telegram = TelegramNotifier(settings)
         self.alerts = AlertService(self.sessions, self.bus, self.telegram)
         self.paper = PaperService(self.sessions, self.market, self.analysis, self.alerts, self.bus, settings)
+        self.plans = PlanService(self.sessions, self.market, settings.quote_currency.upper())
         self.strategies = StrategyRunner(self.sessions, self.market, self.analysis, self.paper)
         quote = settings.quote_currency.upper()
         self.eye = Eye(self.market, quote)

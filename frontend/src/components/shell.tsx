@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Activity, Bell, Bot, BotMessageSquare, BrainCircuit, CandlestickChart, ChartNoAxesCombined, FlaskConical, Gauge, GraduationCap, History, House, LogOut, Menu, MessagesSquare, Newspaper, PieChart,
+  Activity, Bell, Bot, BotMessageSquare, BrainCircuit, CandlestickChart, ChartNoAxesCombined, FlaskConical, Gauge, GraduationCap, History, House, Layers, LogOut, Menu, MessagesSquare, Newspaper, PieChart,
   Radio, Settings, ShieldCheck, Waypoints, X, Zap,
 } from "lucide-react";
 import Link from "next/link";
@@ -32,6 +32,7 @@ const NAV = [
     items: [
       { href: "/bot", label: "Bot automático", icon: BotMessageSquare },
       PRACTICE,
+      { href: "/plans", label: "Planes de inversión", icon: Layers },
       { href: "/portfolio", label: "Mi cartera", icon: PieChart },
       { href: "/history", label: "Historial", icon: History },
       { href: "/risk", label: "Límites de riesgo", icon: ShieldCheck },

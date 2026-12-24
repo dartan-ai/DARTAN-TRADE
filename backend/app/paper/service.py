@@ -300,6 +300,7 @@ class PaperService:
         if not req.symbol.endswith(f"/{currency}"):
             raise DartanError(f"La cuenta de práctica es en {currency}: solo admite activos con precio en {currency}")
         # Las consultas de red van antes de bloquear filas en la base de datos.
+        await self._market.require_open(req.symbol)
         book = await self._market.order_book(req.symbol)
         held = await self._open(db, await self._account(db, user_id))
         correlations = {
@@ -441,6 +442,7 @@ class PaperService:
                     raise NotFound("La posición no existe")
                 if p.status != "open":
                     raise Conflict("La posición ya está cerrada")
+                await self._market.require_open(p.symbol, p.provider)
                 book = await self._market.order_book(p.symbol, p.provider)
                 a = await self._account(db, user_id, lock=True)
                 if p.generation != a.generation:
@@ -603,8 +605,8 @@ class PaperService:
             a = await self._account(db, user_id)
             for p in await self._open(db, a):
                 mark, fresh = self._mark(p)
-                if not fresh:
-                    continue  # sin precio reciente no se decide nada: se avisa como desconexión
+                if not fresh or not await self._market.is_open(p.symbol, p.provider):
+                    continue  # sin precio reciente o con la bolsa cerrada no se puede vender
                 if p.trailing_pct:
                     p.high_water = max(p.high_water, mark)
                     trail = p.high_water * (1 - dec(p.trailing_pct) / 100)

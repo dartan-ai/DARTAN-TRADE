@@ -276,6 +276,22 @@ class GoalTrade(SimTrade, Base):
     )
 
 
+class InvestPlan(Base):
+    """Dinero ficticio repartido entre varios activos y guardado a largo plazo, aparte de la cuenta de práctica."""
+
+    __tablename__ = "invest_plans"
+    __table_args__ = (UniqueConstraint("user_id", "key"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    key: Mapped[str] = mapped_column(String(64))  # la misma petición repetida no compra dos veces
+    name: Mapped[str] = mapped_column(String(60))
+    amount: Mapped[Decimal] = mapped_column(Money)
+    items: Mapped[list] = mapped_column(JSON)  # por activo: proveedor, peso, cantidad, precio y comisión de compra y de venta
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    closed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    proceeds: Mapped[Decimal | None] = mapped_column(Money)  # lo que quedó al venderlo todo
+
+
 class Backtest(Base):
     __tablename__ = "backtests"
     __table_args__ = (Index("ix_backtests_user_id_symbol_timeframe", "user_id", "symbol", "timeframe"),)
