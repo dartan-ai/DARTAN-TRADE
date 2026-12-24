@@ -54,7 +54,7 @@ backend/
     exchange/    Órdenes reales en Kraken, sin conectar a la aplicación
     market/      Conmutación entre proveedores, control de calidad, datos globales
     news/        Lectura de RSS, clasificación, historias y sentimiento
-    social/      Comentarios de redes públicas, filtro de publicidad, tono y conclusiones diarias
+    social/      Comentarios de redes públicas, filtro de publicidad, tono, temas que crecen y conclusiones cada 4 horas
     paper/       Cuenta simulada, modelo de ejecución, estadísticas
     providers/   Contrato de proveedor, adaptador CCXT, acciones de Kraken, mercado simulado
     risk/        Límites, tamaño de posición y comprobación de órdenes
@@ -103,7 +103,7 @@ docker-compose.yml
 | `analyses` | Petición, estado y resultado de cada análisis de AI Intelligence |
 | `news` | Titulares con fuente, fecha de publicación, enlace, tema y sentimiento. Se borran a los 90 días |
 | `social_posts` | Comentarios públicos, con el autor sustituido por un código. Se borran a los 14 días |
-| `daily_digests` | Hechos y conclusiones de cada día |
+| `daily_digests`, `social_reviews` | Hechos de cada día y de cada 4 horas, de los que salen las conclusiones |
 | `trainings` | Resultado de cada repaso semanal de la IA del bot |
 | `alert_rules`, `alert_events` | Reglas y avisos |
 | `telegram_links` | Bot y chat conectados desde Ajustes, con el token cifrado |
@@ -139,7 +139,7 @@ El dinero usa `NUMERIC(28,10)`, nunca coma flotante. Las fechas son UTC en el se
 
 **Modo «solo análisis».** Es un límite más del motor de riesgo: bloquea cualquier compra, manual o automática, y no toca las salidas de lo ya comprado.
 
-**Decisiones de tipos.** Las fechas de la Reserva Federal y del BCE se copian a mano de sus calendarios en `news/calendar.py`, sin horas. Hay que ampliarlas cada año.
+**Decisiones de tipos.** Las fechas de la Reserva Federal, el BCE, la inflación y el empleo de Estados Unidos se copian a mano de sus calendarios en `news/calendar.py`. Hay que ampliarlas cada año.
 
 **La IA no opera.** Ni los modelos ni el sentimiento cambian las señales, las estrategias o el tamaño de una posición.
 
@@ -165,7 +165,7 @@ El dinero usa `NUMERIC(28,10)`, nunca coma flotante. Las fechas son UTC en el se
 - **Backtesting:** comparación, curva de capital, distribución, tramos de walk-forward, operaciones y exportación.
 - **AI Intelligence:** rango previsto, dirección, régimen, anomalías, patrones, calidad de las señales e informe descargable.
 - **News & Sentiment:** titulares con filtros, resumen de sentimiento, estado de cada fuente y método.
-- **Qué dice la gente:** conclusiones de cada día, comentarios con su tono, estado de las fuentes y si han servido para acertar.
+- **Qué dice la gente:** conclusiones cada 4 horas y de cada día, agenda de acontecimientos, temas que empiezan a crecer, comentarios con su tono, estado de las fuentes y si han servido para acertar.
 - **Live Trading:** cambia entre «Solo análisis» y «Práctica», y comprueba con datos de la cuenta los requisitos previos. No existe el modo real.
 
 ## Plan por fases

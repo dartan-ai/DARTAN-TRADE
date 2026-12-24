@@ -70,6 +70,8 @@ class Container:
         self.intelligence = IntelligenceService(self.sessions, history)
         self.news = NewsService(self.sessions, self.alerts, self.bus, settings.quote_currency, self._news_off())
         self.social = SocialService(self.sessions, self.market, self.bus, settings.quote_currency, self._social_off())
+        for b in (self.bot, self.leverage, self.practice, self.goal):
+            b.told = self.social.context
         self.training = TrainingService(
             self.sessions, history, settings.quote_currency, "Con precios simulados no hay nada que aprender." if self.market.simulated else None
         )

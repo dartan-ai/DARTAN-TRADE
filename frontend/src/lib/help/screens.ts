@@ -50,10 +50,11 @@ export const SCREENS: Record<string, ScreenHelp> = {
   },
   "/social": {
     name: "Qué dice la gente",
-    what: "Lee comentarios públicos sobre criptomonedas y cada día saca conclusiones en lenguaje sencillo.",
+    what: "Lee comentarios públicos sobre criptomonedas y cada 4 horas saca conclusiones en lenguaje sencillo. También avisa de los acontecimientos que vienen y de lo que empieza a comentarse.",
     steps: [
-      "Lee las conclusiones del día. Con el desplegable puedes ver las de días anteriores.",
+      "Lee las conclusiones de las últimas 4 horas. Con el desplegable puedes ver las anteriores y las de días enteros.",
       "Fíjate en si la gente y el precio van en el mismo sentido.",
+      "En «Lo que viene» tienes las fechas que pueden mover el mercado, y en «Empieza a comentarse», los temas que crecen.",
       "Más abajo tienes los comentarios, con el enlace al original.",
     ],
     careful: "Que mucha gente hable de una moneda no significa que vaya a subir. A veces es una campaña para vendértela cara.",

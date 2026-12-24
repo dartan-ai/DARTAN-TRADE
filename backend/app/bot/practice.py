@@ -239,11 +239,12 @@ class PracticeService(LeverageService):
             f"Cerrará si {'baja' if side > 0 else 'sube'} hasta {price_text(stop)}, y entonces perdería unos {_n(moved * (far + 2 * FEE_PCT / 100))} {self._currency}. "
             f"Por cómo le han salido las que veía igual de claras, apuesta {_n(size)} veces lo normal."
         )
+        context = await self._context(symbol)
         async with self._sessions() as db:
             db.add(
                 PracticeTrade(
                     user_id=c.user_id, run=c.run, key=self._key(c, symbol, candle), symbol=symbol, provider=book.provider, leverage=1, qty=qty, side=side,
-                    seen={"checks": checks, "move": r["move"], "momentum": r["momentum"], "close": r["close"], "size": size},
+                    seen={"checks": checks, "move": r["move"], "momentum": r["momentum"], "close": r["close"], "size": size, "context": context},
                     entry_price=fill.price, stop_loss=_dec(stop), fees=fill.fee, funding=Decimal(0), funded_at=int(self._market._clock()), why=text,
                     opened_at=datetime.fromtimestamp(self._market._clock(), UTC),
                 )

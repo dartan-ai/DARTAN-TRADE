@@ -19,12 +19,13 @@ from app.core.clock import utcnow
 from app.core.errors import DartanError
 from app.core.events import EventBus
 from app.core.logging import get_logger
-from app.db.models import DailyDigest, NewsItem, SocialPost
+from app.db.models import DailyDigest, NewsItem, SocialPost, SocialReview
 from app.db.session import upsert_ignore
 from app.market.service import BACKGROUND, MarketService
 from app.news import classify
+from app.news.calendar import agenda
 from app.news.service import balance as news_balance
-from app.social import digest, fear, quality
+from app.social import digest, fear, quality, trends
 from app.social.sources import NAMES, Post, SocialError, default_sources
 from app.social.tone import model
 
@@ -34,7 +35,16 @@ KEEP = timedelta(days=14)  # los comentarios se borran pronto; de cada día qued
 AGENT = "DartanTrade social reader"
 HISTORY = 400
 CLOSE_AFTER = timedelta(minutes=20)  # margen para que lleguen los últimos comentarios y la vela del día
+REVIEW = timedelta(hours=4)
+REVIEW_AFTER = timedelta(minutes=2)
+REVIEW_FLAT = 0.4  # % de Bitcoin en cuatro horas por debajo del cual se dice que apenas se movió
+ASSET_POSTS, ASSET_STORIES = 10, 3  # mínimos para dar el tono de una sola moneda
+PULSE_AGE = 3600
 CAMPAIGN = 8  # mensajes casi iguales sobre un mismo activo en un día
+
+
+def _tone(labels: list[str], least: int) -> float | None:
+    return round((labels.count("positive") - labels.count("negative")) / len(labels), 3) if len(labels) >= least else None
 
 
 @dataclass
@@ -63,6 +73,7 @@ class SocialService:
         self.health = {s.key: Health() for s in self._sources}
         self._fear: dict[str, dict] = {}  # por día
         self._fear_try = 0.0
+        self._pulse: dict | None = None  # lo último que se sabe, para apuntarlo en cada operación
         self._task: asyncio.Task | None = None
 
     def start(self) -> None:
@@ -80,6 +91,8 @@ class SocialService:
             try:
                 await self.refresh()
                 await self.close_days()
+                await self.take_pulse()
+                await self.review()
             except (SQLAlchemyError, DartanError, OSError) as exc:
                 log.warning("social_failed", error=str(exc)[:300])
             except Exception:
@@ -173,7 +186,13 @@ class SocialService:
     async def facts(self, day: date) -> dict:
         """Lo que pasó en un día UTC, contado. Vale también para el día en curso."""
         start = datetime(day.year, day.month, day.day, tzinfo=UTC)
-        end, p, n = start + timedelta(days=1), SocialPost, NewsItem
+        return {
+            "day": day.isoformat(), "next": (day + timedelta(days=1)).isoformat(), **await self._count(start, start + timedelta(days=1)),
+            "btc_pct": await self._change("BTC", int(start.timestamp())), "fear": self._fear.get(day.isoformat()),
+        }  # fmt: skip
+
+    async def _count(self, start: datetime, end: datetime) -> dict:
+        p, n = SocialPost, NewsItem
         async with self._sessions() as db:
             posts = (await db.execute(select(p.source, p.tone, p.assets, p.skipped, p.mark).where(p.published_at >= start, p.published_at < end))).all()
             first = await db.scalar(select(func.min(p.published_at)))
@@ -189,8 +208,7 @@ class SocialService:
             stories.setdefault(r.story_id or r.id, r)
         rated = [r for r in stories.values() if r.sentiment]
         return {
-            "day": day.isoformat(), "next": (day + timedelta(days=1)).isoformat(),
-            # Un día cuenta como completo si ya se leía desde su comienzo.
+            # Un periodo cuenta como completo si ya se leía desde su comienzo.
             "complete": bool(first and first <= start + timedelta(hours=1)) and utcnow() >= end,
             "social": {
                 "posts": len(good), "discarded": len(posts) - len(good), "sources": dict(Counter(r.source for r in good)),
@@ -203,17 +221,78 @@ class SocialService:
                 **news_balance(rated),
                 "events": [{"kind": classify.EVENTS[r.event], "title": r.title, "url": r.url} for r in stories.values() if r.event in classify.EVENTS][-5:],
             },
-            "btc_pct": await self._change("BTC", int(start.timestamp())), "fear": self._fear.get(day.isoformat()),
         }  # fmt: skip
 
-    async def _change(self, base: str, day: int) -> float | None:
+    async def _change(self, base: str, start: int, timeframe: str = "1d") -> float | None:
         try:
-            cs = await self._market.candles(f"{base}/{self._quote}", "1d")
+            cs = await self._market.candles(f"{base}/{self._quote}", timeframe)
         except DartanError:
             return None
         rows = {int(r[0]): r for r in cs.rows}
-        now, before = rows.get(day), rows.get(day - 86400)
+        now, before = rows.get(start), rows.get(start - (86400 if timeframe == "1d" else 14400))
         return (now[4] / before[4] - 1) * 100 if now and before and before[4] else None
+
+    # ---- lo que crece y lo que viene ---------------------------------------------------
+    async def take_pulse(self) -> None:
+        """Recuenta el último día frente a los anteriores. Solo cuando ha podido cambiar, cada diez minutos."""
+        now, p, n = utcnow(), SocialPost, NewsItem
+        if self._pulse and (now - self._pulse["at"]).total_seconds() < EVERY:
+            return
+        async with self._sessions() as db:
+            q = select(p.source, p.published_at, p.author, p.assets, p.text, p.url, p.tone).where(p.skipped.is_(None), p.published_at > now - (trends.USUAL_DAYS + 1) * trends.DAY)
+            rows = (await db.execute(q.where(p.published_at <= now).order_by(p.published_at))).all()
+            news = (await db.execute(select(n.id, n.story_id, n.assets, n.sentiment).where(n.published_at > now - trends.DAY, n.published_at <= now))).all()
+        today = [r for r in rows if r.published_at > now - trends.DAY]
+        # Se compara una red consigo misma: si otra falla unos días, el cambio de mezcla parecería un tema nuevo.
+        main = Counter(r.source for r in today).most_common(1)
+        seen = [trends.Seen(r.published_at, r.author, r.assets, r.text, r.url) for r in rows if main and r.source == main[0][0]]
+        stories = {r.story_id or r.id: r for r in news if r.sentiment}.values()
+        buzz, growing = await asyncio.to_thread(lambda: (trends.buzz(seen, now), trends.growing(seen, now)))
+        self._pulse = {
+            "at": now, "buzz": buzz, "growing": growing, "mood": _tone([r.tone for r in today], digest.MIN_POSTS),
+            "posts": Counter(a for r in today for a in r.assets),
+            "tone": {a: _tone([r.tone for r in today if a in r.assets], ASSET_POSTS) for a in {a for r in today for a in r.assets}},
+            "news": {a: _tone([r.sentiment for r in stories if a in r.assets], ASSET_STORIES) for a in {a for r in stories for a in r.assets}},
+        }  # fmt: skip
+
+    async def context(self, symbol: str) -> dict:
+        """Lo que se sabía de una moneda en este momento, para apuntarlo en una operación. No falla ni decide nada."""
+        try:
+            now, base, k = utcnow(), symbol.split("/")[0], self._pulse
+            out: dict = {
+                "events": [{"at": e["at"], "title": e["title"], "kind": e["kind"]} for e in agenda(now, 7) if e["asset"] in (None, base)]
+            }
+            if k and (now - k["at"]).total_seconds() < PULSE_AGE:
+                out |= {
+                    "tone": k["tone"].get(base), "posts": k["posts"][base], "tone_at": int(k["at"].timestamp()), "mood": k["mood"],
+                    "buzz": k["buzz"].get(base), "news": k["news"].get(base),
+                }  # fmt: skip
+            return out
+        except Exception:
+            log.exception("social_context_failed")
+            return {}
+
+    async def review(self) -> bool:
+        """Cada cuatro horas guarda qué se dice, qué crece y qué viene. Si el equipo estaba apagado, solo la última."""
+        now = utcnow()
+        end = datetime.fromtimestamp(now.timestamp() // REVIEW.total_seconds() * REVIEW.total_seconds(), UTC)
+        if now < end + REVIEW_AFTER or not self._pulse:
+            return False
+        async with self._sessions() as db:
+            if await db.get(SocialReview, end):
+                return False
+        f = {
+            "day": end.isoformat(), "next": (end + REVIEW).isoformat(), "from": int((end - REVIEW).timestamp()), "until": int(end.timestamp()),
+            **await self._count(end - REVIEW, end), "btc_pct": await self._change("BTC", int((end - REVIEW).timestamp()), "4h"),
+            "fear": self._fear.get(end.date().isoformat()), "growing": self._pulse["growing"], "agenda": agenda(end, 7),
+        }  # fmt: skip
+        if f["btc_pct"] is None and now < end + timedelta(minutes=15):
+            return False  # sin precio todavía: se reintenta
+        async with self._sessions() as db:
+            await db.execute(upsert_ignore(db, SocialReview, [{"at": end, "facts": f}]))
+            await db.commit()
+        self._bus.publish("social", {"review": f["until"]})
+        return True
 
     async def close_days(self) -> int:
         """Guarda las conclusiones de cada día terminado, también de los que se leyeron con el equipo encendido a ratos."""
@@ -241,10 +320,13 @@ class SocialService:
         today = await self.facts(utcnow().date())
         async with self._sessions() as db:
             saved = [r.facts for r in (await db.scalars(select(DailyDigest).order_by(DailyDigest.day.desc()).limit(HISTORY))).all()]
+            reviews = [r.facts for r in (await db.scalars(select(SocialReview).order_by(SocialReview.at.desc()).limit(HISTORY))).all()]
         days = [today, *(f for f in saved if f["day"] != today["day"])]
         shown = [{**f, "conclusions": digest.conclude(f, days[i + 1 : i + 15])} for i, f in enumerate(days[:30])]
         return {
             "disabled": self.disabled, "days": shown, "track": digest.track([f for f in reversed(days) if f["day"] != today["day"]]),
+            "reviews": [{**f, "conclusions": digest.conclude(f, reviews[i + 1 : i + 15])} for i, f in enumerate(reviews[:42])],
+            "review_track": digest.track(reviews[::-1], REVIEW_FLAT), "agenda": agenda(utcnow(), 30), "growing": self._pulse["growing"] if self._pulse else [],
             "sources": [
                 {"key": s.key, "name": s.name, "ok": h.ok, "error": h.error, "last_success": h.last_success}
                 for s in self._sources for h in [self.health[s.key]]
