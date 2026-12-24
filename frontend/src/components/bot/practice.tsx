@@ -109,6 +109,34 @@ export function Notebook({ groups }: { groups: LessonGroups }) {
           </div>
         </>
       )}
+<<<<<<< HEAD
+=======
+    </Panel>
+  );
+}
+
+function Learned({ b }: { b: PracticeView }) {
+  const { size, memory, saved, total } = b.lessons;
+  return (
+    <Panel title="Qué ha aprendido" flush>
+      <ul className="border-b border-line">
+        {size.map((s) => {
+          const change = Math.round((s.size - 1) * 100);
+          return (
+            <li key={s.checks} className="flex items-baseline justify-between gap-3 border-b border-line/60 px-4 py-3 last:border-b-0 lg:px-5">
+              <span>Cuando ve {s.checks} de 4 condiciones</span>
+              <span className="figures text-right font-semibold">{change === 0 ? "Apuesta lo normal" : `Apuesta un ${Math.abs(change)} % ${change > 0 ? "más" : "menos"}`}</span>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="space-y-2 p-4 text-sm text-soft lg:px-5">
+        <p>Antes de cada operación mira cómo acabaron las últimas {memory.total} que veía igual de claras. Si perdieron, apuesta menos; si ganaron, más. Nunca baja de la mitad ni pasa de una vez y media.</p>
+        <p>{memory.own === 0 ? `Ha empezado repasando ${memory.total} operaciones que habría hecho este último año. Las irá cambiando por las suyas.` : `De esas ${memory.total}, ${memory.own} ${memory.own === 1 ? "es suya" : "son suyas"}. ${memory.own < memory.total ? "Las demás las repasó con precios del último año." : ""}`}</p>
+        {total.trades > 0 && <p>En sus operaciones cerradas, lo aprendido le ha {saved < 0 ? "costado" : "ahorrado o sumado"} <span className="figures font-medium text-ink">{money(Math.abs(saved))} {b.currency}</span> frente a apostar siempre lo mismo.</p>}
+        <p>En las pruebas esto ayudó poco: mejoró tres de cuatro casos. Aprende cuánto apostar, no a adivinar el precio.</p>
+      </div>
+>>>>>>> origin/main
     </Panel>
   );
 }
@@ -214,7 +242,11 @@ export function Practice({ b }: { b: PracticeView }) {
         <Hero b={b} />
         <Panel title="Lo que tiene abierto" flush><OpenTrades b={b} /></Panel>
         <Learned b={b} />
+<<<<<<< HEAD
         <Notebook groups={b.lessons} />
+=======
+        <Notebook b={b} />
+>>>>>>> origin/main
       </div>
       <div className="min-w-0 space-y-5">
         <Watching b={b} title="Qué vio en la última hora" needed={b.needed} />

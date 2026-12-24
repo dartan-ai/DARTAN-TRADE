@@ -147,7 +147,10 @@ Para ejecutar las del backend sobre PostgreSQL y Redis, define `DARTAN_TEST_DATA
 - **AI Intelligence no predice si el precio subirá o bajará:** en los siete casos medidos ningún modelo superó a la referencia. Sí mejora la estimación de cuánto puede moverse. Las cifras están en [docs/FASE-3.md](docs/FASE-3.md).
 - **Ningún bot garantiza ganancias.** Los dos de velas diarias apuestan al alza y a la baja desde el 24/12/2026. Reglas y pruebas en [docs/BOT-DOS-SENTIDOS.md](docs/BOT-DOS-SENTIDOS.md); las de la versión anterior, en [docs/BOT.md](docs/BOT.md).
 - **El bot de prácticas opera para coger experiencia, no para ganar.** En las pruebas del último año dejó 200 en 116. Ajusta cuánto apuesta según sus resultados ([docs/BOT-APRENDE.md](docs/BOT-APRENDE.md)). Método en [docs/BOT-PRACTICAS.md](docs/BOT-PRACTICAS.md).
+<<<<<<< HEAD
 - **El bot «objetivo grande» casi siempre pierde.** Intenta pasar de 500 a 4.000 ficticios. En las pruebas desde 2024 llegó 10 veces de cada 100 y se quedó casi sin nada 82. Método y cifras en [docs/BOT-OBJETIVO.md](docs/BOT-OBJETIVO.md).
+=======
+>>>>>>> origin/main
 - **El bot apalancado puede perderlo todo.** Ningún nivel pasó la prueba de prudencia; empieza en x2, el más bajo. Cifras en [docs/BOT-APALANCADO.md](docs/BOT-APALANCADO.md) y, sobre comprar en cualquier minuto, en [docs/BOT-MINUTO.md](docs/BOT-MINUTO.md).
 - El sentimiento solo entiende titulares en inglés y acierta alrededor del 68 %. No interviene en las señales ni en las estrategias.
 - Una estrategia activada solo opera con el servidor encendido. Si una señal llega tarde, se descarta.
