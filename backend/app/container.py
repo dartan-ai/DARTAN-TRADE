@@ -8,6 +8,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.alerts.service import AlertService, TelegramNotifier
 from app.backtest.service import BacktestService
 from app.bot.eye import Eye
+from app.bot.fast import FastService
 from app.bot.goal import GoalService
 from app.bot.leverage import LeverageService, PlainService
 from app.bot.practice import PracticeService
@@ -68,11 +69,12 @@ class Container:
         self.practice = PracticeService(self.sessions, self.market, self.alerts, self.eye, quote)
         history = HistoryService(self.market, self.sessions)
         self.goal = GoalService(self.sessions, self.market, self.alerts, self.eye, quote, history)
+        self.fast = FastService(self.sessions, self.market, self.alerts, self.eye, quote)
         self.backtests = BacktestService(self.sessions, history)
         self.intelligence = IntelligenceService(self.sessions, history)
         self.news = NewsService(self.sessions, self.alerts, self.bus, settings.quote_currency, self._news_off())
         self.social = SocialService(self.sessions, self.market, self.bus, settings.quote_currency, self._social_off())
-        for b in (self.bot, self.leverage, self.practice, self.goal):
+        for b in (self.bot, self.leverage, self.practice, self.goal, self.fast):
             b.told = self.social.context
         self.training = TrainingService(
             self.sessions, history, settings.quote_currency, "Con precios simulados no hay nada que aprender." if self.market.simulated else None
@@ -80,7 +82,7 @@ class Container:
         self.moves = MoveService(self.sessions, self.market, self.alerts, settings.quote_currency.upper(), lambda: self.live.watched())
         self.live = LiveService(
             self.sessions, self.market, self.analysis, self.paper, self.alerts, self.bus, settings, self.strategies, self.bot,
-            self.leverage, self.practice, self.goal, self.eye, self.moves,
+            self.leverage, self.practice, self.goal, self.fast, self.eye, self.moves,
         )  # fmt: skip
 
     def _news_off(self) -> str | None:

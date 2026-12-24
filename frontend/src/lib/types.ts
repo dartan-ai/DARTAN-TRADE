@@ -893,6 +893,44 @@ export interface GoalView extends Omit<BotBase, "now" | "minute" | "both" | "rea
   evidence: { start: number; goal: number; ruin: number; groups: number; periods: { name: string; reach: number; ruin: number; days: number; ruin_days: number }[] };
 }
 
+export interface FastView {
+  enabled: boolean;
+  leverage: number;
+  levels: number[];
+  currency: string;
+  budget: number;
+  equity: number;
+  pnl: number;
+  moved: number;
+  margin: number;
+  fees: number;
+  funding: number;
+  ruin: number;
+  best: number;
+  liquidation_drop_pct: number | null;
+  attempt: number;
+  attempts: { number: number; result: "ruin" | "manual"; final: number; trades: number; wins: number; leverage: number; best: number; lasted: string; started: string; ended: string }[];
+  late_since: number | null;
+  checked_at: string | null;
+  headline: string | null;
+  market_open: boolean;
+  reopens: number | null;
+  spreads: { name: string; pct: number; leverage: number }[];
+  readings: { symbol: string; name: string; side: -1 | 0 | 1; checks: string[]; action: "hold" | "wait" | "none"; text: string; price: number | null }[];
+  open: LeverageTrade[];
+  closed: LeverageTrade[];
+  diary: { at: string; kind: string; symbol: string | null; text: string }[];
+  lessons: LessonGroups;
+  evidence: {
+    trades: number;
+    days: number;
+    per_day: number;
+    wins: number;
+    accounts: number;
+    levels: { leverage: number; lost: number; day: number; week: number; month: number; days: number; doubled: number; eightfold: number; best: number; top: number; trades: number }[];
+  };
+}
+
 export interface LessonGroups {
   total: Omit<LessonGroup, "name">;
   kind?: LessonGroup[];
