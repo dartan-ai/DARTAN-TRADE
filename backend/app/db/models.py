@@ -188,10 +188,9 @@ class BotConfig(Base):
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
-class LeverageBot(Base):
-    """Bot con apalancamiento simulado. Su dinero es ficticio y no sale de la cuenta de práctica."""
+class SimBot:
+    """Bot con cuentas propias. Su dinero es ficticio y no sale de la cuenta de práctica."""
 
-    __tablename__ = "leverage_bots"
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     enabled: Mapped[bool] = mapped_column(Boolean, default=False)
     budget: Mapped[Decimal] = mapped_column(Money, default=Decimal(200))
@@ -203,12 +202,8 @@ class LeverageBot(Base):
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
-class LeverageTrade(Base):
-    __tablename__ = "leverage_trades"
-    __table_args__ = (
-        UniqueConstraint("user_id", "key"),
-        Index("ix_leverage_trades_user_id_run_status", "user_id", "run", "status"),
-    )
+class SimTrade:
+    side = 1  # 1: gana si sube; -1: gana si baja
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     run: Mapped[int] = mapped_column(Integer)
@@ -229,6 +224,32 @@ class LeverageTrade(Base):
     exit_reason: Mapped[str | None] = mapped_column(String(20))
     pnl: Mapped[Decimal | None] = mapped_column(Money)
     closed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+
+class LeverageBot(SimBot, Base):
+    __tablename__ = "leverage_bots"
+
+
+class LeverageTrade(SimTrade, Base):
+    __tablename__ = "leverage_trades"
+    __table_args__ = (
+        UniqueConstraint("user_id", "key"),
+        Index("ix_leverage_trades_user_id_run_status", "user_id", "run", "status"),
+    )
+
+
+class PracticeBot(SimBot, Base):
+    __tablename__ = "practice_bots"
+
+
+class PracticeTrade(SimTrade, Base):
+    __tablename__ = "practice_trades"
+    __table_args__ = (
+        UniqueConstraint("user_id", "key"),
+        Index("ix_practice_trades_user_id_run_status", "user_id", "run", "status"),
+    )
+    side: Mapped[int] = mapped_column(Integer)
+    seen: Mapped[dict] = mapped_column(JSON)  # lo que vio al abrir: condiciones, previsión e impulso
 
 
 class Backtest(Base):

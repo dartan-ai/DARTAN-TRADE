@@ -1,0 +1,27 @@
+{
+ "budget": 200,
+ "last": {
+  "from": "2025-12-23",
+  "to": "2026-12-22",
+  "final": 112,
+  "drawdown_pct": 54,
+  "worst_day_pct": -4.6,
+  "trades_day": 2.7,
+  "win_pct": 20,
+  "fees": 18,
+  "up": -60,
+  "down": -29
+ },
+ "past": {
+  "from": "2020-01-01",
+  "to": "2025-12-22",
+  "final": 618,
+  "drawdown_pct": 48,
+  "worst_day_pct": -7.2,
+  "trades_day": 2.5,
+  "win_pct": 26,
+  "fees": 455,
+  "up": 891,
+  "down": -473
+ }
+}
