@@ -1,6 +1,6 @@
 # Bot automático: método, resultados y límites
 
-El bot compra y vende solo en la cuenta simulada, con precios reales y dinero ficticio. No puede enviar órdenes reales: ese código no existe.
+El bot compra y vende solo en la cuenta simulada, con precios reales y dinero ficticio. No puede enviar órdenes reales.
 
 **No está demostrado que gane dinero de forma estable.** Con 200, lo medido son céntimos al día, no cientos de euros.
 

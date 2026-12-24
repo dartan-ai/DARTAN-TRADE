@@ -44,4 +44,4 @@
 
 - Detrás del proxy de la web, la API ve una sola dirección, así que los límites por dirección son comunes a todos los clientes.
 - La política de contenido permite scripts en línea, que Next.js necesita sin una configuración con nonces.
-- Cifrado de claves de exchange: se hará con el módulo que las use. Hoy no se guarda ninguna.
+- Claves de exchange: se guardarán cifradas como el token de Telegram. Hoy no se pide ni se guarda ninguna. Ver [DINERO-REAL.md](DINERO-REAL.md).

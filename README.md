@@ -2,7 +2,7 @@
 
 Plataforma de análisis de mercado, señales explicables y simulación de operaciones con criptomonedas.
 
-> Herramienta de análisis y simulación. No es asesoramiento financiero, no promete rentabilidad y esta versión **no puede enviar órdenes reales**: no contiene ese código ni pide claves API.
+> Herramienta de análisis y simulación. No es asesoramiento financiero, no promete rentabilidad y esta versión **no puede enviar órdenes reales**: no pide claves y el envío a Kraken está sin conectar API.
 
 ## Qué funciona en esta versión
 
