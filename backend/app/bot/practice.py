@@ -121,6 +121,7 @@ class PracticeService(LeverageService):
                 continue
             clock, span = self._market._clock(), TF_SECONDS[self.TF]
             candle, found, failed = (int(clock) // span - 1) * span, None, []
+            self._look(c, trades, candle, clock)
             if c.state.get("seen") != candle and clock - self._tried.get(user_id, 0) >= EVERY and clock % span >= 5:
                 self._tried[user_id] = clock
                 found, failed = await self._hourly(candle)  # puede tardar: fuera del candado

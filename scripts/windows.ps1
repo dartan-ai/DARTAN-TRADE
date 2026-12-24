@@ -4,8 +4,9 @@
 # remoto: deja entrar desde fuera de casa a los dispositivos de tu cuenta de Tailscale. Con -Quitar, lo apaga.
 # contrasena: da un código para poner otra contraseña si se ha olvidado.
 # autoarranque: enciende o apaga el arranque al entrar en Windows.
+# vigilar: lo arranca iniciar. Vuelve a poner en marcha lo que se caiga y evita que el PC se suspenda solo.
 param(
-    [ValidateSet("iniciar", "parar", "restaurar", "actualizar", "remoto", "contrasena", "autoarranque")][string]$Accion = "iniciar",
+    [ValidateSet("iniciar", "parar", "restaurar", "actualizar", "remoto", "contrasena", "autoarranque", "vigilar")][string]$Accion = "iniciar",
     [switch]$SinNavegador, [switch]$Movil, [switch]$ComoAntes, [switch]$Quitar, [string]$Copia
 )
 
@@ -46,19 +47,59 @@ function Invoke-SiCambia([string]$Nombre, [string]$Valor, [scriptblock]$Paso) {
 function Stop-Dartan {
     if (-not (Test-Path $Procesos)) { return }
     foreach ($p in @(Get-Content $Procesos -Raw | ConvertFrom-Json | ForEach-Object { $_ })) {
-        $vivo = Get-Process -Id $p.id -ErrorAction SilentlyContinue
         # Windows reutiliza los identificadores: la hora de inicio confirma que es el nuestro.
-        if ($vivo -and $vivo.StartTime.Ticks.ToString() -eq $p.inicio) {
-            taskkill.exe /PID $p.id /T /F | Out-Null
-        }
+        if (Get-Vivo $p) { taskkill.exe /PID $p.id /T /F | Out-Null }
     }
     Remove-Item $Procesos
 }
 
 function Start-Servicio([string]$Nombre, [string]$Programa, [string[]]$Argumentos, [string]$Carpeta) {
+    # Windows vacía estos registros al arrancar: los de antes explican por qué se paró.
+    foreach ($r in $Nombre, "$Nombre-errores") {
+        if (Test-Path "$Estado\$r.log") { Copy-Item "$Estado\$r.log" "$Estado\$r-anterior.log" -Force }
+    }
     $p = Start-Process $Programa -ArgumentList $Argumentos -WorkingDirectory $Carpeta -WindowStyle Hidden -PassThru `
         -RedirectStandardOutput (Join-Path $Estado "$Nombre.log") -RedirectStandardError (Join-Path $Estado "$Nombre-errores.log")
-    [pscustomobject]@{ nombre = $Nombre; id = $p.Id; inicio = $p.StartTime.Ticks.ToString() }
+    [pscustomobject]@{ nombre = $Nombre; id = $p.Id; inicio = $p.StartTime.Ticks.ToString(); programa = $Programa; argumentos = $Argumentos; carpeta = $Carpeta }
+}
+
+function Get-Vivo($Servicio) {
+    $vivo = Get-Process -Id $Servicio.id -ErrorAction SilentlyContinue
+    if ($vivo -and $vivo.StartTime.Ticks.ToString() -eq $Servicio.inicio) { $vivo }
+}
+
+# Cada 30 segundos comprueba que todo sigue en marcha. Si la aplicación no contesta en unos 2 minutos, también la reinicia.
+function Watch-Dartan {
+    Add-Type -Namespace Dartan -Name Energia -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint f);'
+    [Dartan.Energia]::SetThreadExecutionState([uint32]"0x80000001") | Out-Null  # sin suspender el PC; la pantalla sí se apaga
+    $fallos = 0
+    $reinicios = @()
+    while ($true) {
+        Start-Sleep -Seconds 30
+        try {
+            $lista = @(Get-Content $Procesos -Raw | ConvertFrom-Json | ForEach-Object { $_ })
+            try {
+                Invoke-WebRequest "http://127.0.0.1:$PuertoApi/api/health" -UseBasicParsing -TimeoutSec 15 | Out-Null
+                $fallos = 0
+            } catch { $fallos++ }
+            $cambia = $false
+            for ($i = 0; $i -lt $lista.Count; $i++) {
+                $s = $lista[$i]
+                if ($s.nombre -eq "vigilante") { continue }
+                $vivo = Get-Vivo $s
+                if ($vivo -and -not ($s.nombre -eq "api" -and $fallos -ge 4)) { continue }
+                if ($vivo) { taskkill.exe /PID $s.id /T /F | Out-Null; Start-Sleep -Seconds 2 }
+                $reinicios = @($reinicios | Where-Object { $_ -gt (Get-Date).AddMinutes(-10) })
+                if ($reinicios.Count -ge 5) { Start-Sleep -Seconds 300 }  # algo la tumba siempre: sin insistir
+                $reinicios += Get-Date
+                $lista[$i] = Start-Servicio $s.nombre $s.programa @($s.argumentos) $s.carpeta
+                Write-Output "$(Get-Date -Format s) $($s.nombre) $(if ($vivo) { 'no contestaba' } else { 'se había parado' }): en marcha otra vez"
+                $fallos = 0
+                $cambia = $true
+            }
+            if ($cambia) { ConvertTo-Json $lista -Depth 4 | Set-Content $Procesos }
+        } catch { Write-Output "$(Get-Date -Format s) $($_.Exception.Message)" }
+    }
 }
 
 function Wait-Respuesta([string]$Direccion) {
@@ -204,6 +245,7 @@ function Switch-Autoarranque {
 
 try {
     New-Item -ItemType Directory -Force $Estado | Out-Null
+    if ($Accion -eq "vigilar") { Watch-Dartan }
     if ($Accion -eq "autoarranque") { Switch-Autoarranque; exit 0 }
     if ($Accion -eq "contrasena") {
         Set-Location $Backend
@@ -306,7 +348,7 @@ try {
 
     Write-Host "Arrancando..."
     $lista = @(Start-Servicio "api" $python @("-m", "uvicorn", "app.main:create_app", "--factory", "--host", "127.0.0.1", "--port", $PuertoApi) $Backend)
-    ConvertTo-Json $lista | Set-Content $Procesos
+    ConvertTo-Json $lista -Depth 4 | Set-Content $Procesos
     if ($Movil -or $urlRemota) {
         # Sin cuenta, cualquiera de la red podría crearla: se comprueba antes de abrir la web.
         Wait-Respuesta "http://127.0.0.1:$PuertoApi/api/health"
@@ -317,15 +359,18 @@ try {
         }
     }
     $lista += Start-Servicio "web" (Get-Command node).Source @("node_modules/next/dist/bin/next", "start", "-H", $escucha, "-p", $PuertoWeb) $Frontend
-    ConvertTo-Json $lista | Set-Content $Procesos
+    ConvertTo-Json $lista -Depth 4 | Set-Content $Procesos
 
     Wait-Respuesta "http://127.0.0.1:$PuertoWeb/api/health"
     if (Test-Path $ProgramaEnlace) {
         # Puede venir de antes, arrancado aparte: solo debe haber uno.
         Stop-Enlace
         $lista += Start-Servicio "enlace" $ProgramaEnlace @("-dir", "`"$Enlace`"", "-direccion", "`"$Remoto`"") $Enlace
-        ConvertTo-Json $lista | Set-Content $Procesos
+        ConvertTo-Json $lista -Depth 4 | Set-Content $Procesos
     }
+    # El primero de la lista: al parar, tiene que caer antes que lo que vigila.
+    $lista = @(Start-Servicio "vigilante" "powershell.exe" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "`"$Raiz\scripts\windows.ps1`"", "vigilar") $Raiz) + $lista
+    ConvertTo-Json $lista -Depth 4 | Set-Content $Procesos
     Set-Content $Modo $(if ($Movil) { "movil" } else { "pc" })
     Write-Host "DARTAN TRADE está en marcha en $Url"
     if ($Movil) {

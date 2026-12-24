@@ -32,6 +32,7 @@ from app.paper.execution import simulate_fill
 log = get_logger("leverage")
 D = Decimal
 KEY, DAY = "bot", TF_SECONDS["1d"]
+LATE = 300  # segundos sin mirar el mercado para avisar en pantalla
 EVERY = 60  # segundos entre intentos cuando falta algún dato
 DIARY = 60
 LEVELS = (2, 3, 5, 10)
@@ -84,6 +85,8 @@ class LeverageService:
         self._locks: dict[int, asyncio.Lock] = defaultdict(asyncio.Lock)
         self._tried: dict[int, float] = {}
         self._acted: dict[int, float] = {}
+        self._looked: dict[int, float] = {}
+        self._born = market._clock()
         self.told: Callable[[str], Awaitable[dict]] | None = None  # lo pone el contenedor: SocialService.context
 
     async def _context(self, symbol: str) -> dict:
@@ -148,11 +151,21 @@ class LeverageService:
             "enabled": c.enabled, "daily_loss_pct": c.daily_loss_pct, "leverage": c.leverage, "minute": c.minute, "both": c.both, "currency": self._currency, "run": c.run,
             **{k: v for k, v in m.items() if k not in ("fresh", "closed")}, "closed": m["closed"][::-1][:50],
             "day_pnl": m["equity"] - base if base else 0.0, "paused": bool(today and state.get("paused")), "liquidated": bool(state.get("liquidated")),
-            "checked_at": state.get("checked_at"), "next_check": (self._eye.today + 1) * DAY, "headline": state.get("headline"),
+            "late_since": self._late(c), "checked_at": state.get("checked_at"), "next_check": (self._eye.today + 1) * DAY, "headline": state.get("headline"),
             "readings": list(state.get("readings", {}).values()), "diary": state.get("diary", []), "now": self._eye.view(c.both), "needed": rules.ENTER,
             "risk_pct": rules.risk_pct(m["equity"], m["budget"]) * c.leverage, "fee_pct": FEE_PCT, "maintenance_pct": MAINTENANCE * 100,
             "limits": {"max_positions": rules.MAX_POSITIONS, "min_order": rules.MIN_ORDER}, "levels": self.LEVELS, "evidence": self.EVIDENCE,
         }  # fmt: skip
+
+    def _look(self, c: LeverageBot, trades: list[LeverageTrade], candle: int, at: float) -> None:
+        """Está al día si ya revisó la última vela y tiene precios recientes de lo que lleva abierto."""
+        if c.state.get("seen") == candle and self._money(c, trades)["fresh"]:
+            self._looked[c.user_id] = at
+
+    def _late(self, c: LeverageBot) -> float | None:
+        """Desde cuándo lleva sin mirar el mercado, si es demasiado."""
+        looked = self._looked.get(c.user_id, max(self._born, c.updated_at.timestamp() if c.updated_at else 0))
+        return looked if c.enabled and self._market._clock() - looked > LATE else None
 
     async def enabled(self) -> bool:
         async with self._sessions() as db:
@@ -346,6 +359,7 @@ class LeverageService:
             if not c.enabled and not any(t.status == "open" for t in trades):
                 continue
             clock, candle, seen = self._market._clock(), (self._eye.today - 1) * DAY, None
+            self._look(c, trades, candle, self._eye.at if c.minute else clock)
             if c.state.get("seen") != candle and clock - self._tried.get(user_id, 0) >= EVERY and clock % DAY >= 5:
                 self._tried[user_id] = clock
                 seen = await self._eye.closed()  # puede tardar: fuera del candado, para no frenar los límites de pérdida

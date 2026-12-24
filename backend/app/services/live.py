@@ -28,6 +28,7 @@ from app.strategies.runner import StrategyRunner
 
 log = get_logger("live")
 
+STUCK = 900  # segundos: una vuelta que tarda más se corta y se vuelve a empezar
 VIEW_SECONDS = 90  # el gráfico abierto pide sus velas cada 20 s: al cerrarlo, su precio deja de seguirse
 
 
@@ -87,7 +88,8 @@ class LiveService:
         """Un fallo en una vuelta se registra y no detiene el servicio."""
         while True:
             try:
-                await fn()
+                async with asyncio.timeout(STUCK):
+                    await fn()
             except (DartanError, ProviderError, SQLAlchemyError, OSError) as exc:
                 log.warning("loop_error", loop=fn.__name__, error=str(exc)[:300])
             except Exception:
@@ -213,8 +215,15 @@ class LiveService:
     async def _paper_loop(self) -> None:
         for user_id in await self._paper.users():
             await self._paper.tick(user_id)
+        await self._each("tick")
+
+    async def _each(self, turn: str) -> None:
+        """El fallo de un bot no deja sin su turno a los demás."""
         for bot in self._bots:
-            await bot.tick()
+            try:
+                await getattr(bot, turn)()
+            except Exception:
+                log.exception("bot_failed", bot=bot.NAME, turn=turn)
 
     async def _positions(self) -> list[tuple[str, str]]:
         own = [await s.open_symbols() for s in (self._paper, *self._bots)]
@@ -228,8 +237,7 @@ class LiveService:
         BACKGROUND.set(True)
         if self._eye.watching() or await self._bot.enabled() or await self._leverage.enabled():
             await self._eye.refresh()
-        for bot in self._bots:
-            await bot.step()
+        await self._each("step")
 
     async def _moves_loop(self) -> None:
         BACKGROUND.set(True)
