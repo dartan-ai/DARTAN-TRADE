@@ -50,7 +50,7 @@ backend/
     market/      Conmutación entre proveedores, control de calidad, datos globales
     news/        Lectura de RSS, clasificación, historias y sentimiento
     paper/       Cuenta simulada, modelo de ejecución, estadísticas
-    providers/   Contrato de proveedor, adaptador CCXT, mercado simulado
+    providers/   Contrato de proveedor, adaptador CCXT, acciones de Kraken, mercado simulado
     risk/        Límites, tamaño de posición y comprobación de órdenes
     services/    Análisis combinado y tareas en segundo plano
     strategies/  Catálogo de estrategias y su ejecución en simulación
@@ -112,6 +112,8 @@ El dinero usa `NUMERIC(28,10)`, nunca coma flotante. Las fechas son UTC en el se
 
 **Logotipos.** Los más conocidos van en `frontend/public/logos`. El resto los descarga el servidor de CoinGecko cuando hacen falta y los guarda en `DARTAN_CACHE_DIR`. `backend/app/market/logos.json` trae ya las direcciones comprobadas, y se completan una vez por semana. Como hay monedas distintas con las mismas siglas, solo se acepta un logotipo si también coincide el precio. Sin coincidencia se muestran las siglas.
 
+**Acciones, índices y divisas.** `providers/kraken_tokens.py` lee los tokens de acciones y fondos de Kraken, que CCXT todavía no admite. Conservan la `x` minúscula de Kraken (`AAPLx/USD`), así que no se confunden con una criptomoneda de siglas iguales. `market/groups.py` decide el grupo de cada activo y guarda los nombres comprobados. Sus precios se consultan cada 4 segundos, y solo de lo que se sigue. El resumen de mercado, los movimientos fuertes y los bots siguen usando solo criptomonedas, porque lo medido es de ellas. La cuenta de práctica rechaza lo que no se paga en su moneda.
+
 **Variación de 24 horas.** El ticker REST de Kraken compara con la apertura del día UTC; su WebSocket, con el precio de hace 24 horas. La interfaz indica cuál muestra.
 
 **Calidad antes que señal.** Cada serie se limpia y se mide: filas imposibles, huecos y retraso. Si está atrasada o incompleta se puede ver, pero no genera señales. Los huecos no se rellenan.
@@ -158,4 +160,4 @@ El dinero usa `NUMERIC(28,10)`, nunca coma flotante. Las fechas son UTC en el se
 2. **Estrategias y backtesting (hecha).** Las seis estrategias, histórico largo, métricas completas, pruebas fuera de muestra y walk-forward. Resultado: ninguna ha demostrado ventaja después de costes.
 3. **Inteligencia (esta versión).** Regímenes, anomalías y modelos con validación temporal; noticias y sentimiento. Resultado: se puede estimar cuánto se moverá el precio, no hacia dónde.
 4. **Ejecución real en Kraken.** Claves cifradas sin permiso de retirada, conciliación, segundo factor y periodo previo obligatorio en simulación. Antes hace falta una revisión legal y de seguridad.
-5. **Producto.** Varios usuarios, tareas separadas de la API, observabilidad, acciones y forex.
+5. **Producto.** Varios usuarios, tareas separadas de la API, observabilidad. Las acciones, los índices, los metales y las divisas ya están, como datos y en simulación.

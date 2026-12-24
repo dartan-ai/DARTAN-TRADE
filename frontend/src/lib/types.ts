@@ -21,6 +21,9 @@ export interface Quote {
   fresh?: boolean;
 }
 
+export type AssetGroup = "crypto" | "stock" | "fund" | "metal" | "forex";
+export interface Asset { symbol: string; providers: string[]; group: AssetGroup; name: string | null }
+
 export type Trend = "up" | "down" | "range";
 export type Bias = "bullish" | "bearish" | "neutral";
 export type Side = "long" | "short";

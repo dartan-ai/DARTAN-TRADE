@@ -4,9 +4,9 @@ import { X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { api, query, useAction, useSymbols, useWatchlist } from "@/lib/api";
-import { BASIS, base, compact, num, pct, price, providerName, tone } from "@/lib/format";
+import { BASIS, base, label, compact, num, pct, price, providerName, tone } from "@/lib/format";
 import { newest, useQuote } from "@/lib/live";
-import type { Quote, Timeframe, WatchRow } from "@/lib/types";
+import type { Asset, AssetGroup, Quote, Timeframe, WatchRow } from "@/lib/types";
 import { AssetLogo } from "./asset-logo";
 import { Button, cx, Empty, Result, TrendTag } from "./ui";
 
@@ -40,6 +40,16 @@ export function LiveChange({ symbol, fallback, showBasis }: { symbol: string; fa
   );
 }
 
+export const GROUP_NAMES: Record<AssetGroup, string> = { crypto: "Criptomonedas", stock: "Acciones", fund: "Índices y fondos", metal: "Oro y metales", forex: "Divisas" };
+const GROUP_IDS = Object.keys(GROUP_NAMES) as AssetGroup[];
+const option = (a: Asset) => (a.name ? `${label(a.symbol)}, ${a.name}` : label(a.symbol));
+
+/** Aclara qué se está viendo cuando el activo es un token que sigue a una acción o a un fondo. */
+export function TokenNote({ symbol }: { symbol: string }) {
+  if (!/x\//.test(symbol)) return null;
+  return <p className="text-xs text-faint">Es un token de Kraken que sigue el precio de {base(symbol)} y se negocia también cuando la bolsa está cerrada. Puede separarse un poco del precio oficial.</p>;
+}
+
 export function SymbolSelect({ id, value, onChange, optional }: { id?: string; value: string; onChange: (s: string) => void; optional?: string }) {
   const symbols = useSymbols();
   const known = symbols.data ?? [];
@@ -48,12 +58,11 @@ export function SymbolSelect({ id, value, onChange, optional }: { id?: string; v
       {value && <AssetLogo symbol={value} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2" />}
       <select id={id} aria-label={id ? undefined : "Activo"} className={cx("field", value && "pl-10!")} value={value} onChange={(e) => onChange(e.target.value)}>
         {optional && <option value="">{optional}</option>}
-        {value && !known.some((s) => s.symbol === value) && <option value={value}>{value}</option>}
-        {known.map((s) => (
-          <option key={s.symbol} value={s.symbol}>
-            {s.symbol}
-          </option>
-        ))}
+        {value && !known.some((s) => s.symbol === value) && <option value={value}>{label(value)}</option>}
+        {GROUP_IDS.map((g) => {
+          const found = known.filter((a) => a.group === g);
+          return found.length > 0 && <optgroup key={g} label={GROUP_NAMES[g]}>{found.map((a) => <option key={a.symbol} value={a.symbol}>{option(a)}</option>)}</optgroup>;
+        })}
       </select>
     </span>
   );
@@ -105,7 +114,7 @@ export function Watchlist({ timeframe, selected, onSelect, dense }: { timeframe:
                 {rows.map((r) => (
                   <tr key={r.symbol} className={cx("hover:bg-raised/60", r.symbol === selected && "bg-raised")}>
                     <td className={cx(r.symbol === selected && "shadow-[inset_2px_0_0_var(--color-info)]")}>
-                      <button type="button" onClick={() => onSelect(r.symbol)} className="inline-flex items-center gap-2 align-middle font-semibold hover:text-info" title={`Ver ${r.symbol}`}>
+                      <button type="button" onClick={() => onSelect(r.symbol)} className="inline-flex items-center gap-2 align-middle font-semibold hover:text-info" title={`Ver ${label(r.symbol)}`}>
                         <AssetLogo symbol={r.symbol} />
                         {base(r.symbol)}
                       </button>

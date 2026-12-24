@@ -8,6 +8,7 @@ from app.api.deps import Ctx, CurrentUser, Db
 from app.backtest.engine import Costs
 from app.core.errors import DartanError
 from app.db.models import PaperAccount
+from app.market.groups import SYMBOL
 from app.ml.report import render
 
 router = APIRouter(prefix="/intelligence", tags=["intelligence"])
@@ -15,7 +16,7 @@ SPREAD_BPS = 5.0  # el histórico no incluye el spread: el mismo supuesto que en
 
 
 class RunBody(BaseModel):
-    symbol: str = Field(pattern=r"^[A-Z0-9]{1,15}/[A-Z0-9]{2,6}$")
+    symbol: str = Field(pattern=SYMBOL)
     timeframe: Literal["15m", "1h", "4h", "1d"] = "4h"
 
 

@@ -62,7 +62,8 @@ function DataStatus() {
   const connected = useConnected();
   let dot = "bg-caution";
   let text = "Comprobando datos";
-  const main = data?.providers.find((p) => p.streaming) ?? data?.providers.find((p) => p.ok);
+  // Las acciones van por su propio canal: aquí se dice cómo llegan los precios principales.
+  const main = data?.providers.find((p) => p.streaming && p.name !== "kraken_tokens") ?? data?.providers.find((p) => p.ok);
   if (error) [dot, text] = ["bg-down", "Servidor sin respuesta"];
   else if (data?.simulated) [dot, text] = ["bg-caution", "Precios simulados"];
   else if (data?.connected === false) [dot, text] = ["bg-down", "Sin datos de mercado"];
