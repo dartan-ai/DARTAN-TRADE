@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { AssetName } from "@/components/asset-logo";
 import { Diary } from "@/components/bot/shared";
+import { LivePrice } from "@/components/market";
 import { Button, Confirm, cx, Empty, Field, Notice, Panel, Stat, Toggle } from "@/components/ui";
 import { api, useAction } from "@/lib/api";
 import { ago, dateTime, editable, money, num, parseDecimal, pct, price, shortDateTime, tone } from "@/lib/format";
@@ -68,7 +69,7 @@ function OpenTrades({ b }: { b: PracticeView }) {
             <span className={cx("figures font-semibold", tone(p.pnl))}>{money(p.pnl, true)}</span>
           </div>
           <p className="mt-2 max-w-[75ch] text-sm text-soft">{p.why}</p>
-          <p className="figures mt-1 text-xs text-faint">Abierta {ago(p.opened_at)} a {price(p.entry_price)}. Ahora está a {price(p.mark)}.</p>
+          <p className="figures mt-1 text-xs text-faint">Abierta {ago(p.opened_at)} a {price(p.entry_price)}. Ahora está a <LivePrice symbol={p.symbol} fallback={p.mark} />.</p>
         </li>
       ))}
     </ul>

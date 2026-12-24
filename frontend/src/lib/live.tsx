@@ -2,27 +2,10 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, type ReactNode, useContext, useEffect, useState, useSyncExternalStore } from "react";
+import { Feed, QuoteStore } from "./feed";
 import { notify } from "./notify";
+import { useSpeed } from "./prefs";
 import type { Quote } from "./types";
-
-/** Precios en memoria fuera de React: solo se vuelve a pintar lo que muestra el activo que cambia. */
-class QuoteStore {
-  private quotes = new Map<string, Quote>();
-  private listeners = new Map<string, Set<() => void>>();
-
-  put(list: Quote[]) {
-    for (const q of list) {
-      this.quotes.set(q.symbol, q);
-      this.listeners.get(q.symbol)?.forEach((f) => f());
-    }
-  }
-  get = (symbol: string) => this.quotes.get(symbol);
-  on(symbol: string, f: () => void) {
-    const set = this.listeners.get(symbol) ?? new Set();
-    this.listeners.set(symbol, set.add(f));
-    return () => void set.delete(f);
-  }
-}
 
 const Live = createContext<{ store: QuoteStore; connected: boolean } | null>(null);
 
@@ -31,53 +14,36 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   const [store] = useState(() => new QuoteStore());
   const [connected, setConnected] = useState(false);
 
-  useEffect(() => {
-    let ws: WebSocket | null = null;
-    let timer: ReturnType<typeof setTimeout>;
-    let watchdog: ReturnType<typeof setTimeout>;
-    let attempts = 0;
-    let stopped = false;
+  const [speed] = useSpeed();
+  useEffect(() => store.setSpeed(speed), [store, speed]);
 
-    // El servidor envía algo cada 20 s como máximo; más silencio es una conexión muerta.
-    const alive = () => {
-      clearTimeout(watchdog);
-      watchdog = setTimeout(() => ws?.close(), 45_000);
-    };
-    const open = () => {
-      const proto = location.protocol === "https:" ? "wss" : "ws";
-      ws = new WebSocket(`${proto}://${location.host}/api/ws`);
-      ws.onopen = () => {
-        attempts = 0;
-        setConnected(true);
-        alive();
-      };
-      ws.onmessage = (e) => {
-        alive();
-        const { topic, data } = JSON.parse(e.data);
-        if (topic === "quotes") store.put(data);
+  useEffect(() => {
+    const feed = new Feed(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/ws`, {
+      onState: setConnected,
+      onLost: () => qc.invalidateQueries({ queryKey: ["me"] }), // si la sesión ha caducado, lleva al inicio de sesión
+      onMessage: (topic, data) => {
+        if (topic === "quotes") store.put(data as Quote[]);
         else if (topic === "signal") {
           qc.invalidateQueries({ queryKey: ["signals"] });
           qc.invalidateQueries({ queryKey: ["watchlist"] });
         } else if (topic === "alert") {
+          const alert = data as { id: number; message: string; detail: string };
           qc.invalidateQueries({ queryKey: ["events"] });
           qc.invalidateQueries({ queryKey: ["rules"] });
-          notify(data.id, data.message, data.detail);
+          notify(alert.id, alert.message, alert.detail);
         } else if (topic === "account") for (const k of ["account", "trades", "equity", "risk"]) qc.invalidateQueries({ queryKey: [k] });
-      };
-      ws.onclose = () => {
-        clearTimeout(watchdog);
-        setConnected(false);
-        if (stopped) return;
-        timer = setTimeout(open, Math.min(30_000, 1000 * 2 ** attempts++));
-        qc.invalidateQueries({ queryKey: ["me"] }); // si la sesión ha caducado, lleva al inicio de sesión
-      };
-    };
-    open();
+      },
+    });
+    const visible = () => document.visibilityState === "visible" && feed.wake();
+    feed.open();
+    document.addEventListener("visibilitychange", visible);
+    window.addEventListener("pageshow", visible);
+    window.addEventListener("online", feed.wake);
     return () => {
-      stopped = true;
-      clearTimeout(timer);
-      clearTimeout(watchdog);
-      ws?.close();
+      document.removeEventListener("visibilitychange", visible);
+      window.removeEventListener("pageshow", visible);
+      window.removeEventListener("online", feed.wake);
+      feed.stop();
     };
   }, [qc, store]);
 
@@ -91,6 +57,19 @@ function useLive() {
 }
 
 export const useConnected = () => useLive().connected;
+
+/** Segundos desde el último precio nuevo, contados cada segundo. */
+export function useLastPrice(): number | null {
+  const { store } = useLive();
+  const [age, setAge] = useState<number | null>(null);
+  useEffect(() => {
+    const count = () => setAge(store.lastAt === null ? null : Math.max(0, Math.round((Date.now() - store.lastAt) / 1000)));
+    count();
+    const timer = setInterval(count, 1000);
+    return () => clearInterval(timer);
+  }, [store]);
+  return age;
+}
 
 /** El más reciente entre el precio en vivo y el que trae la tabla. */
 export const newest = (live: Quote | undefined, listed: Quote | null | undefined): Quote | undefined =>

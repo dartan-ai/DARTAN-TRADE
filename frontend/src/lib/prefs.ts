@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
+import { type Speed, toSpeed } from "./feed";
 
 const EVENT = "dartan-prefs";
 const cache = new Map<string, { raw: string | null; value: unknown }>();
@@ -51,4 +52,10 @@ export function usePref<T>(name: string, fallback: T): [T, (v: T) => void] {
     [key],
   );
   return [value, set];
+}
+
+/** Cada cuántos segundos cambian los precios en este dispositivo. */
+export function useSpeed(): [Speed, (v: Speed) => void] {
+  const [saved, save] = usePref<Speed>("speed", 1);
+  return [toSpeed(saved), save];
 }

@@ -104,7 +104,7 @@ class LiveService:
 
     # ---- precios --------------------------------------------------------------
     def view(self, symbol: str) -> None:
-        """El activo del gráfico abierto recibe precios en vivo aunque no esté en la lista de seguimiento."""
+        """Lo que hay en pantalla (el gráfico o el bot) recibe precios en vivo aunque no esté en la lista de seguimiento."""
         self._viewed[symbol] = time.time()
 
     async def _followed(self) -> list[str]:

@@ -5,6 +5,7 @@ import { AssetName } from "@/components/asset-logo";
 import { Diary, MinuteSwitch, Watching } from "@/components/bot/shared";
 import { Leveraged } from "@/components/bot/leveraged";
 import { Practice } from "@/components/bot/practice";
+import { LivePrice } from "@/components/market";
 import { Button, Confirm, cx, Empty, Field, Notice, Page, Panel, Result, Stat, Toggle } from "@/components/ui";
 import { api, useAction, useBot, useLeverage, usePractice } from "@/lib/api";
 import { ago, dateTime, day, editable, money, num, parseDecimal, pct, price, shortDateTime, tone } from "@/lib/format";
@@ -65,7 +66,7 @@ function OpenTrades({ b }: { b: BotView }) {
             <span className={cx("figures font-semibold", tone(p.pnl))}>{money(p.pnl, true)} ({pct(p.pnl_pct, true)})</span>
           </div>
           {p.why && <p className="mt-2 max-w-[75ch] text-sm text-soft">{p.why}</p>}
-          <p className="figures mt-1 text-xs text-faint">Comprada {ago(p.opened_at)} a {price(p.entry_price)}. Ahora está a {price(p.mark)} y vende si baja a {price(p.stop_loss)}.</p>
+          <p className="figures mt-1 text-xs text-faint">Comprada {ago(p.opened_at)} a {price(p.entry_price)}. Ahora está a <LivePrice symbol={p.symbol} fallback={p.mark} /> y vende si baja a {price(p.stop_loss)}.</p>
         </li>
       ))}
     </ul>
