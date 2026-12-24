@@ -1,6 +1,7 @@
 """Bot de prácticas: opera cada hora, al alza y a la baja, para coger experiencia con dinero ficticio.
 
-Guarda lo que vio en cada operación y cómo acabó. No está pensado para ganar: en las pruebas, operar así perdió.
+Guarda lo que vio en cada operación y cómo acabó, y con eso ajusta cuánto apuesta en la siguiente. No está pensado
+para ganar: en las pruebas, operar así perdió.
 Comparte las cuentas simuladas del bot apalancado, sin apalancar. No existe ninguna vía hacia dinero real.
 """
 
@@ -25,6 +26,9 @@ from app.strategies.base import Table
 
 HOUR = TF_SECONDS["1h"]
 ASSET_PCT = 12.0  # apuestas pequeñas: caben cinco a la vez
+MEMORY = 200  # últimas operaciones de las que aprende
+DOUBT = 20  # operaciones con nota cero que se añaden a cada grupo, para que unas pocas no pesen de más
+LEAST, MOST = 0.5, 1.5  # veces la apuesta normal
 TEXTS = {
     "supertrend": ("Sube con un límite detrás.", "Baja con un límite detrás."),
     "averages": ("Su precio medio reciente supera al de antes.", "Su precio medio reciente está por debajo del de antes."),
@@ -55,6 +59,21 @@ def order_value(equity: float, budget: float, margin: float, distance: float) ->
     return value if value >= rules.MIN_ORDER else 0.0
 
 
+def notes(trades: list[PracticeTrade]) -> list[tuple[int, float]]:
+    """(condiciones que cumplía, lo ganado entre lo que arriesgaba) de cada operación cerrada, de más antigua a más nueva."""
+    out = []
+    for t in sorted((t for t in trades if t.exit_reason != "manual"), key=lambda t: t.closed_at):
+        far = abs(float(t.stop_loss) / float(t.entry_price) - 1)
+        out.append((len(t.seen["checks"]), float(t.pnl) / (float(t.qty) * float(t.entry_price) * (far + 2 * FEE_PCT / 100))))
+    return out
+
+
+def bet_size(checks: int, seen: list[tuple[int, float]]) -> float:
+    """Cuántas veces la apuesta normal, según cómo acabaron las últimas operaciones que veía igual de claras."""
+    marks = [mark for n, mark in seen[-MEMORY:] if n == checks]
+    return min(MOST, max(LEAST, 1 + 2 * sum(marks) / (len(marks) + DOUBT)))
+
+
 class PracticeService(LeverageService):
     Bot, Trade = PracticeBot, PracticeTrade
     DAILY_LOSS = 5.0
@@ -64,14 +83,27 @@ class PracticeService(LeverageService):
     async def view(self, user_id: int) -> dict:
         out = await super().view(user_id)
         clock = self._market._clock()
-        async with self._sessions() as db:
-            every = list((await db.scalars(select(PracticeTrade).where(PracticeTrade.user_id == user_id, PracticeTrade.status != "open"))).all())
+        every = await self._ended(user_id)
         out["next_check"] = (int(clock) // HOUR + 1) * HOUR
         out["risk_pct"] = rules.risk_pct(out["equity"], out["budget"])
-        out["lessons"] = lessons(every)
+        memory = self._memory(every)
+        out["lessons"] = lessons(every) | {
+            "size": [{"checks": n, "size": bet_size(n, memory)} for n in range(rules.ENTER, len(rules.CHECKS) + 1)],
+            "memory": {"own": min(MEMORY, len(notes(every))), "total": len(memory[-MEMORY:])},
+            "saved": sum(float(t.pnl) * (1 - 1 / t.seen.get("size", 1)) for t in every),  # frente a apostar siempre lo normal
+        }
+        out["evidence"] = {k: v for k, v in self.EVIDENCE.items() if k != "school"}
         for k in ("now", "minute", "both", "levels", "liquidation_drop_pct"):
             out.pop(k)
         return out
+
+    async def _ended(self, user_id: int) -> list[PracticeTrade]:
+        async with self._sessions() as db:
+            return list((await db.scalars(select(PracticeTrade).where(PracticeTrade.user_id == user_id, PracticeTrade.status != "open"))).all())
+
+    def _memory(self, ended: list[PracticeTrade]) -> list[tuple[int, float]]:
+        """Empieza con las operaciones que habría hecho en el pasado y las va cambiando por las suyas."""
+        return [(n, mark) for n, mark in self.EVIDENCE["school"]] + notes(ended)
 
     async def _send(self, user_id: int, news: list[tuple[str, str | None, str]]) -> None:
         """Opera varias veces al día: sus operaciones van al diario y solo avisa si lo pierde todo."""
@@ -184,22 +216,25 @@ class PracticeService(LeverageService):
         value = order_value(m["equity"], m["budget"], m["margin"], far)
         if not value:
             return "no le queda dinero libre suficiente", ""
+        checks = r["up" if side > 0 else "down"]
+        size = bet_size(len(checks), self._memory(await self._ended(c.user_id)))
+        value = min(max(rules.MIN_ORDER, value * size), m["equity"] * rules.TOTAL_PCT / 100 - m["margin"])
         book = await self._market.order_book(symbol)
         best = float((book.asks if side > 0 else book.bids)[0][0])
         qty = _dec(value / best)
         fill = simulate_fill(book, "buy" if side > 0 else "sell", qty, FEE_PCT, SLIPPAGE_BPS)
         price = float(fill.price)
         moved, stop = price * float(qty), price * (1 - side * far)
-        checks = r["up" if side > 0 else "down"]
         text = (
             f"Abre {symbol} {WORDS[side]} con {_n(moved)} {self._currency}: ganará si {'sube' if side > 0 else 'baja'}. Cumple {len(checks)} de 4 condiciones. "
-            f"Cerrará si {'baja' if side > 0 else 'sube'} hasta {price_text(stop)}, y entonces perdería unos {_n(moved * (far + 2 * FEE_PCT / 100))} {self._currency}."
+            f"Cerrará si {'baja' if side > 0 else 'sube'} hasta {price_text(stop)}, y entonces perdería unos {_n(moved * (far + 2 * FEE_PCT / 100))} {self._currency}. "
+            f"Por cómo le han salido las que veía igual de claras, apuesta {_n(size)} veces lo normal."
         )
         async with self._sessions() as db:
             db.add(
                 PracticeTrade(
                     user_id=c.user_id, run=c.run, key=self._key(c, symbol, candle), symbol=symbol, provider=book.provider, leverage=1, qty=qty, side=side,
-                    seen={"checks": checks, "move": r["move"], "momentum": r["momentum"], "close": r["close"]},
+                    seen={"checks": checks, "move": r["move"], "momentum": r["momentum"], "close": r["close"], "size": size},
                     entry_price=fill.price, stop_loss=_dec(stop), fees=fill.fee, funding=Decimal(0), funded_at=int(self._market._clock()), why=text,
                     opened_at=datetime.fromtimestamp(self._market._clock(), UTC),
                 )
