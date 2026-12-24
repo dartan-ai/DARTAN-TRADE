@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Daily } from "@/components/bot/daily";
 import { Fast } from "@/components/bot/fast";
+import { ForecastTest } from "@/components/bot/forecast";
 import { Goal } from "@/components/bot/goal";
 import { InUse } from "@/components/bot/shared";
 import { Practice } from "@/components/bot/practice";
@@ -72,6 +73,7 @@ export default function BotPage() {
           <>
             <Late bots={[["Rápido", f], ["Objetivo grande", g], ["Sin apalancar", b], ["Apalancado", l], ["De prácticas", p]]} />
             <Compare fast={f} goal={g} plain={b} lev={l} practice={p} which={which} onChange={setWhich} />
+            <ForecastTest />
             {which === "fast" ? <Fast b={f} /> : which === "goal" ? <Goal b={g} /> : which === "practice" ? <Practice b={p} /> : <Daily key={which} b={which === "plain" ? b : l} />}
           </>
         )}

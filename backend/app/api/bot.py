@@ -122,6 +122,11 @@ class FastBody(BaseModel):
     leverage: int
 
 
+@router.get("/forecast")
+async def forecast_view(ctx: Ctx, _: CurrentUser) -> dict:
+    return await ctx.forecast.view()
+
+
 @router.get("/fast")
 async def fast_view(ctx: Ctx, user: CurrentUser) -> dict:
     return await ctx.fast.view(user.id)

@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSpeed } from "./prefs";
 import type {
-  Account, Asset, AssetGroup, AlertEvent, AlertKind, AlertRule, Analysis, BacktestDetail, Backups, DailyView, PracticeView, FastView, GoalView, InsightDetail, InsightRow, MarketRow, MovesView, NewsRow, NewsSummary, BacktestRow, CandleData, Overview, Plan, PlanIdea, Risk, Side, Signal, Status, StrategyInfo, Timeframe, Trades, WatchRow, SocialPost, SocialView, TrainingView,
+  Account, Asset, AssetGroup, AlertEvent, AlertKind, AlertRule, Analysis, BacktestDetail, Backups, DailyView, PracticeView, FastView, ForecastView, GoalView, InsightDetail, InsightRow, MarketRow, MovesView, NewsRow, NewsSummary, BacktestRow, CandleData, Overview, Plan, PlanIdea, Risk, Side, Signal, Status, StrategyInfo, Timeframe, Trades, WatchRow, SocialPost, SocialView, TrainingView,
 } from "./types";
 
 export class ApiError extends Error {
@@ -133,6 +133,7 @@ export const useLeverage = () => useQuery({ queryKey: ["leverage"], queryFn: () 
 export const usePractice = () => useQuery({ queryKey: ["practice"], queryFn: () => api<PracticeView>("/bot/practice"), refetchInterval: 5 * s });
 export const useGoal = () => useQuery({ queryKey: ["goal"], queryFn: () => api<GoalView>("/bot/goal"), refetchInterval: 5 * s });
 export const useFast = () => useQuery({ queryKey: ["fast"], queryFn: () => api<FastView>("/bot/fast"), refetchInterval: 2 * s });
+export const useForecast = () => useQuery({ queryKey: ["forecast"], queryFn: () => api<ForecastView>("/bot/forecast"), refetchInterval: 60 * s });
 export const useBot = () => useQuery({ queryKey: ["bot"], queryFn: () => api<DailyView>("/bot"), refetchInterval: 5 * s });
 export const useMoves = () => useQuery({ queryKey: ["moves"], queryFn: () => api<MovesView>("/moves"), refetchInterval: (q) => (q.state.data?.checked_at ? 30 * s : 5 * s) });
 export const useStrategies = () =>

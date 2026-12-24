@@ -56,6 +56,7 @@ class Bars:
     move: np.ndarray
     momentum: np.ndarray
     leader: int
+    symbols: tuple[str, ...] = ()
 
 
 def bars(series: dict[str, list], leader: str, end: int) -> Bars:
@@ -74,7 +75,7 @@ def bars(series: dict[str, list], leader: str, end: int) -> Bars:
         }  # fmt: skip
         for k, v in found.items():
             out[k][at[ok].astype(int), j] = v[ok]
-    return Bars(**out, leader=list(series).index(leader))
+    return Bars(**out, leader=list(series).index(leader), symbols=tuple(series))
 
 
 def replay(b: Bars, way: Way, first: int, last: int) -> tuple[float, int]:
