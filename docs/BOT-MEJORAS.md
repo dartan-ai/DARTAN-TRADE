@@ -121,19 +121,21 @@ Esta prueba no es a ciegas: la idea sale de haber visto el 19/05/2021 en estos m
 
 El último año no se ha mirado con apuestas a la baja, pero ya se sabe que casi todo cayó. Es el escenario más favorable para esta idea.
 
-**Resultado: no se acepta.** Costes de margen, 200 de partida:
+**Resultado: no se acepta.** Costes de margen, 200 de partida.
+
+**Corrección del 24/12/2026.** La primera medición tenía un error: la condición de Supertrend a la baja nunca se cumplía, así que en la práctica pedía 3 de 3. Se corrigió y se repitió todo. La conclusión no cambia. Antes ponía 1.317 y 371 de 2020 a 2025, y 201,5 y 200,9 en el último año.
 
 | | Las 12 del bot | Las que nunca había usado |
 |---|---|---|
 | 2020 a 2025, solo compras | 1.856 | 407 |
-| 2020 a 2025, también a la baja | 1.317 | 371 |
-| Peor bajada | 32,7 % a 40,3 % | 47,5 % a 47,0 % |
-| Apuestas a la baja que ganan | 15 % de 78 | 29 % de 79 |
-| El Sharpe mejora en | 1 % (hacía falta 80 %) | 28 % (hacía falta 95 %) |
+| 2020 a 2025, también a la baja | 1.250 | 339 |
+| Peor bajada | 32,7 % a 40,8 % | 47,5 % a 51,4 % |
+| Apuestas a la baja que ganan | 17 % de 81 | 25 % de 87 |
+| El Sharpe mejora en | 1 % (hacía falta 80 %) | 20 % (hacía falta 95 %) |
 | Último año, solo compras | 195,2 | 195,2 |
-| Último año, también a la baja | 201,5 | 200,9 |
+| Último año, también a la baja | 199,5 | 197,4 |
 
-- **Ni en el escenario más favorable compensa claramente.** En el último año el mercado cayó cerca de la mitad y apostar a la baja sumó unos 6. Esa ganancia viene de apuestas aún abiertas al final: las ya cerradas perdieron 14 y 6.
+- **Ni en el escenario más favorable compensa claramente.** En el último año el mercado cayó cerca de la mitad y apostar a la baja sumó entre 2 y 4. Esa ganancia viene de apuestas aún abiertas al final: las ya cerradas perdieron 11 y 7.
 - **Por qué falla:** las caídas de las criptomonedas tienen rebotes bruscos que hacen saltar el límite de pérdida, y mantener la apuesta cuesta un 0,12 % al día (0,06 % en Bitcoin).
-- **Con costes de futuros** tampoco pasaría la prueba: mejora en el 7 % y en el 59 % de las mezclas. En el último año acabaría en 231,7 y 212,3, sin contar la financiación.
+- **Con costes de futuros** tampoco pasaría la prueba: mejora en el 8 % y en el 38 % de las mezclas. En el último año acabaría en 230,2 y 214,8, sin contar la financiación.
 - **El grupo de confirmación favorece a esta idea,** porque incluye monedas que se hundieron y que en Kraken quizá no se puedan vender en corto.

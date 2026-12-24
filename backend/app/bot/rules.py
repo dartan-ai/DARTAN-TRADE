@@ -49,6 +49,23 @@ def conditions(t: Table) -> pd.DataFrame:
     return out & np.repeat(base.notna().to_numpy()[:, None], len(CHECKS), axis=1)
 
 
+def down_conditions(t: Table) -> pd.DataFrame:
+    """Las mismas cuatro, al revés: indican que el precio está cayendo."""
+    c, base = t.close, t.ema(200)
+    crossed = pd.Series(np.nan, index=c.index)
+    crossed[c < t.lowest(20)] = 1.0
+    crossed[c > t.highest(10)] = 0.0
+    out = pd.DataFrame(
+        {
+            "supertrend": (t.supertrend(3) == 0) & (c < base),
+            "averages": (t.ema(21) < t.ema(50)) & (c < base),
+            "breakout": crossed.ffill() == 1,
+            "long_mean": c < t.sma(100),
+        }
+    )
+    return out & np.repeat(base.notna().to_numpy()[:, None], len(CHECKS), axis=1)
+
+
 def _sizes(close: pd.Series) -> np.ndarray:
     """Logaritmo del movimiento de 1, 5 y 20 semanas, llevado a la escala de una semana."""
     r2 = np.log(close).diff() ** 2

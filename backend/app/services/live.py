@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.alerts.service import AlertService
 from app.bot.eye import Eye
 from app.bot.leverage import LeverageService
+from app.bot.practice import PracticeService
 from app.bot.service import BotService
 from app.core.clock import TF_SECONDS
 from app.core.config import Settings
@@ -43,12 +44,13 @@ class LiveService:
         strategies: StrategyRunner,
         bot: BotService,
         leverage: LeverageService,
+        practice: PracticeService,
         eye: Eye,
         moves: MoveService,
     ) -> None:
         self._sessions, self._market, self._analysis = sessions, market, analysis
         self._paper, self._alerts, self._bus, self._settings = paper, alerts, bus, settings
-        self._strategies, self._bot, self._leverage, self._eye, self._moves = strategies, bot, leverage, eye, moves
+        self._strategies, self._bot, self._leverage, self._practice, self._eye, self._moves = strategies, bot, leverage, practice, eye, moves
         self._tasks: list[asyncio.Task] = []
         self._streams: dict[str, tuple[frozenset[str], asyncio.Task]] = {}
         self.streaming: dict[str, bool] = {}
@@ -210,9 +212,11 @@ class LiveService:
         for user_id in await self._paper.users():
             await self._paper.tick(user_id)
         await self._leverage.tick()
+        await self._practice.tick()
 
     async def _positions(self) -> list[tuple[str, str]]:
-        return sorted({*await self._paper.open_symbols(), *await self._leverage.open_symbols()})
+        own = [await s.open_symbols() for s in (self._paper, self._leverage, self._practice)]
+        return sorted({pair for pairs in own for pair in pairs})
 
     async def _strategy_loop(self) -> None:
         BACKGROUND.set(True)
@@ -224,6 +228,7 @@ class LiveService:
             await self._eye.refresh()
         await self._bot.step()
         await self._leverage.step()
+        await self._practice.step()
 
     async def _moves_loop(self) -> None:
         BACKGROUND.set(True)
