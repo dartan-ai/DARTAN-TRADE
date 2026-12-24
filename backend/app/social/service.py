@@ -239,11 +239,13 @@ class SocialService:
         if self._pulse and (now - self._pulse["at"]).total_seconds() < EVERY:
             return
         async with self._sessions() as db:
-            q = select(p.published_at, p.author, p.assets, p.text, p.url, p.tone).where(p.skipped.is_(None), p.published_at > now - (trends.USUAL_DAYS + 1) * trends.DAY)
+            q = select(p.source, p.published_at, p.author, p.assets, p.text, p.url, p.tone).where(p.skipped.is_(None), p.published_at > now - (trends.USUAL_DAYS + 1) * trends.DAY)
             rows = (await db.execute(q.where(p.published_at <= now).order_by(p.published_at))).all()
             news = (await db.execute(select(n.id, n.story_id, n.assets, n.sentiment).where(n.published_at > now - trends.DAY, n.published_at <= now))).all()
-        seen = [trends.Seen(r.published_at, r.author, r.assets, r.text, r.url) for r in rows]
         today = [r for r in rows if r.published_at > now - trends.DAY]
+        # Se compara una red consigo misma: si otra falla unos días, el cambio de mezcla parecería un tema nuevo.
+        main = Counter(r.source for r in today).most_common(1)
+        seen = [trends.Seen(r.published_at, r.author, r.assets, r.text, r.url) for r in rows if main and r.source == main[0][0]]
         stories = {r.story_id or r.id: r for r in news if r.sentiment}.values()
         buzz, growing = await asyncio.to_thread(lambda: (trends.buzz(seen, now), trends.growing(seen, now)))
         self._pulse = {

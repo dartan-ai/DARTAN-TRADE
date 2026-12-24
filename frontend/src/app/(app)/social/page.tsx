@@ -187,11 +187,13 @@ export default function SocialPage() {
             <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
               <div className="space-y-4">
                 <Conclusions d={d} />
+                <div className="grid items-start gap-4 lg:grid-cols-2">
+                  <Ahead d={d} />
+                  <Rising d={d} />
+                </div>
                 <Comments today={d.days[0]!} />
               </div>
               <div className="space-y-4">
-                <Ahead d={d} />
-                <Rising d={d} />
                 <Worth d={d} />
                 <Sources d={d} />
                 <Panel title="Cómo aprende la IA"><p className="text-sm text-soft">Cada semana se repasa con todo el histórico y se comprueba si aprendería mejor de otra forma. <Link href="/ai-intelligence" className="text-info hover:underline">Ver el último repaso</Link></p></Panel>

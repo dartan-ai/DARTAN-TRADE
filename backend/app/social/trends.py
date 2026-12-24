@@ -29,7 +29,8 @@ _COMMON = frozenset(
     these they they're thing things think this those though thought three through time times today together told took toward tried
     trying turn under until upon used useful using usually very want wanted wasn't week well went were what what's when where whether
     which while whole will with within without won't work works world would wouldn't year years yesterday you'd you'll you're your
-    yourself bitcoin crypto cryptocurrency ethereum https http www""".split()
+    yourself account buying check click coin coins comments follow invest investing link live market markets money news post posts price
+    prices read selling share story today's trade trading update updates video watch yourself bitcoin crypto cryptocurrency ethereum https http www""".split()
 )
 
 
