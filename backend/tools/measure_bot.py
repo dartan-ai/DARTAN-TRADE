@@ -21,7 +21,7 @@ from app.strategies.base import Table
 
 DAY, BUDGET, FEE, SIDE, DAILY_LOSS = 86400, 200.0, 0.8, 7.5e-4, 2.0
 URL = "https://data-api.binance.vision/api/v3/klines?symbol={}USDT&interval=1d&startTime={}&limit=1000"
-OUT = Path(__file__).parents[1] / "app" / "bot" / "evidence.json"
+OUT = Path(__file__).with_suffix(".json")
 
 
 def candles(base: str, folder: Path | None) -> pd.DataFrame:

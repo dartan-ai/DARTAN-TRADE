@@ -734,29 +734,13 @@ export interface BotReading {
   text: string;
 }
 
-export interface BotPeriod {
-  name: string;
-  from: number;
-  to: number;
-  budget: number;
-  final: number;
-  return_pct: number;
-  drawdown_pct: number;
-  worst_day_pct: number;
-  per_day: number;
-  trades: number;
-  trades_month: number;
-  win_rate: number | null;
-  coins_pct: number;
-  coins: number;
-}
-
-/** Lo que tienen en común los dos bots. */
+/** Lo que tienen en común los bots. */
 export interface BotBase {
   enabled: boolean;
   budget: number;
   daily_loss_pct: number;
   minute: boolean;
+  both: boolean;
   currency: string;
   equity: number;
   pnl: number;
@@ -770,9 +754,9 @@ export interface BotBase {
   now: {
     at: number | null;
     every: number;
-    leader: number | null;
+    leader: { up: number; down: number } | null;
     leader_needed: number;
-    coins: { symbol: string; score: number; price: number; checks: BotReading["checks"] }[];
+    coins: { symbol: string; side: 1 | -1; score: number; price: number; checks: BotReading["checks"] }[];
   };
   open: { symbol: string }[];
   needed: number;
@@ -810,13 +794,12 @@ interface LevelResult {
   last_year: number;
 }
 
-interface MinuteResult {
-  own: [number, number];
-  new: [number, number];
-  new_drawdown: [number, number];
+interface LevelPair {
+  own: LevelResult;
+  new: LevelResult;
 }
 
-export interface LeverageView extends BotBase {
+export interface DailyView extends BotBase {
   leverage: number;
   run: number;
   moved: number;
@@ -833,8 +816,7 @@ export interface LeverageView extends BotBase {
   evidence: {
     budget: number;
     funding_day_pct: number;
-    levels: { leverage: number; own: LevelResult; new: LevelResult }[];
-    minute: { plain: MinuteResult; leveraged: MinuteResult };
+    levels: { leverage: number; both: LevelPair; up: LevelPair }[];
   };
 }
 
@@ -855,7 +837,7 @@ interface PracticePeriod {
   fees: number;
 }
 
-export interface PracticeView extends Omit<BotBase, "now" | "minute" | "readings"> {
+export interface PracticeView extends Omit<BotBase, "now" | "minute" | "both" | "readings"> {
   run: number;
   moved: number;
   fees: number;
@@ -867,14 +849,6 @@ export interface PracticeView extends Omit<BotBase, "now" | "minute" | "readings
   readings: { symbol: string; up: number; down: number; action: BotReading["action"]; text: string; price: number; checks: string[] }[];
   lessons: { total: Omit<LessonGroup, "name">; side: LessonGroup[]; clear: LessonGroup[]; coin: LessonGroup[] };
   evidence: { budget: number; last: PracticePeriod; past: PracticePeriod };
-}
-
-export interface BotView extends BotBase {
-  invested: number;
-  open: (Position & { why: string | null })[];
-  closed: (Position & { why: string | null })[];
-  evidence: { fee_pct: number; daily_loss_pct: number; periods: BotPeriod[] };
-  fee_pct: number;
 }
 
 export type MoveGroup = "up_strong" | "up_huge" | "down_strong" | "down_huge" | "usual";

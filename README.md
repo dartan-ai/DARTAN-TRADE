@@ -11,7 +11,7 @@ Plataforma de análisis de mercado, señales explicables y simulación de operac
 | Empieza aquí (guía, dudas y diccionario) y ayuda en cada pantalla | Funciona |
 | Inicio, Precios, Gráfico, Análisis técnico, Señales | Funciona |
 | Practicar, Mi cartera, Límites de riesgo, Avisos, Historial, Ajustes | Funciona |
-| Bot automático (compra y vende solo, con dinero ficticio) | Funciona. No está demostrado que gane |
+| Bots automáticos (operan solos al alza y a la baja, con dinero ficticio) | Funciona. No está demostrado que gane |
 | Estrategias (13), Probar con el pasado | Funciona |
 | Movimientos fuertes (avisa de subidas y bajadas grandes y dice qué ha solido pasar después) | Funciona. Solo informa: operarlos perdió dinero en las 10 pruebas |
 | Análisis con IA, Noticias | Funciona |
@@ -145,7 +145,7 @@ Para ejecutar las del backend sobre PostgreSQL y Redis, define `DARTAN_TEST_DATA
 - La API tiene que ejecutarse en un solo proceso, porque las tareas de vigilancia viven dentro de ella.
 - Ni las señales ni las estrategias han demostrado ventaja después de costes: los resultados están en [docs/FASE-2.md](docs/FASE-2.md). La confluencia mide coincidencia de evidencias, no probabilidad de acierto.
 - **AI Intelligence no predice si el precio subirá o bajará:** en los siete casos medidos ningún modelo superó a la referencia. Sí mejora la estimación de cuánto puede moverse. Las cifras están en [docs/FASE-3.md](docs/FASE-3.md).
-- **El bot automático no garantiza ganancias.** Con 200 habría perdido 4,78 en el último año y ganado 107,57 entre 2022 y 2025, con bajadas de hasta el 28 %. Método y cifras en [docs/BOT.md](docs/BOT.md).
+- **Ningún bot garantiza ganancias.** Los dos de velas diarias apuestan al alza y a la baja desde el 24/12/2026. Reglas y pruebas en [docs/BOT-DOS-SENTIDOS.md](docs/BOT-DOS-SENTIDOS.md); las de la versión anterior, en [docs/BOT.md](docs/BOT.md).
 - **El bot de prácticas opera para coger experiencia, no para ganar.** En las pruebas del último año dejó 200 en 112. Método en [docs/BOT-PRACTICAS.md](docs/BOT-PRACTICAS.md).
 - **El bot apalancado puede perderlo todo.** Ningún nivel pasó la prueba de prudencia; empieza en x2, el más bajo. Cifras en [docs/BOT-APALANCADO.md](docs/BOT-APALANCADO.md) y, sobre comprar en cualquier minuto, en [docs/BOT-MINUTO.md](docs/BOT-MINUTO.md).
 - El sentimiento solo entiende titulares en inglés y acierta alrededor del 68 %. No interviene en las señales ni en las estrategias.

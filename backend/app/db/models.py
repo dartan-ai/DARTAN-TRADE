@@ -176,7 +176,7 @@ class StrategyConfig(Base):
 
 
 class BotConfig(Base):
-    """Bot automático de un usuario. Su dinero es una parte de la cuenta simulada."""
+    """Configuración del primer bot antes de tener cuentas propias. Se conserva como historial: ahora usa `plain_bots`."""
 
     __tablename__ = "bot_configs"
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
@@ -197,13 +197,13 @@ class SimBot:
     daily_loss_pct: Mapped[float] = mapped_column(Float, default=2)
     leverage: Mapped[int] = mapped_column(Integer, default=2)
     minute: Mapped[bool] = mapped_column(Boolean, default=True)
+    both: Mapped[bool] = mapped_column(Boolean, default=True)  # también apuesta a la baja
     run: Mapped[int] = mapped_column(Integer, default=1)  # cada vez que empieza de nuevo; los intentos viejos se guardan
     state: Mapped[dict] = mapped_column(JSON, default=dict)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
 class SimTrade:
-    side = 1  # 1: gana si sube; -1: gana si baja
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     run: Mapped[int] = mapped_column(Integer)
@@ -212,6 +212,7 @@ class SimTrade:
     provider: Mapped[str] = mapped_column(String(20))
     status: Mapped[str] = mapped_column(String(8), default="open")
     leverage: Mapped[int] = mapped_column(Integer)
+    side: Mapped[int] = mapped_column(Integer, default=1)  # 1: gana si sube; -1: gana si baja
     qty: Mapped[Decimal] = mapped_column(Money)
     entry_price: Mapped[Decimal] = mapped_column(Money)
     stop_loss: Mapped[Decimal] = mapped_column(Money)
@@ -224,6 +225,18 @@ class SimTrade:
     exit_reason: Mapped[str | None] = mapped_column(String(20))
     pnl: Mapped[Decimal | None] = mapped_column(Money)
     closed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+
+class PlainBot(SimBot, Base):
+    __tablename__ = "plain_bots"
+
+
+class PlainTrade(SimTrade, Base):
+    __tablename__ = "plain_trades"
+    __table_args__ = (
+        UniqueConstraint("user_id", "key"),
+        Index("ix_plain_trades_user_id_run_status", "user_id", "run", "status"),
+    )
 
 
 class LeverageBot(SimBot, Base):
@@ -248,7 +261,6 @@ class PracticeTrade(SimTrade, Base):
         UniqueConstraint("user_id", "key"),
         Index("ix_practice_trades_user_id_run_status", "user_id", "run", "status"),
     )
-    side: Mapped[int] = mapped_column(Integer)
     seen: Mapped[dict] = mapped_column(JSON)  # lo que vio al abrir: condiciones, previsión e impulso
 
 

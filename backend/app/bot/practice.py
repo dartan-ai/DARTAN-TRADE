@@ -16,8 +16,7 @@ from sqlalchemy import select
 from app.analysis.indicators import frame
 from app.analysis.trend import _n, price_text
 from app.bot import rules
-from app.bot.leverage import FEE_PCT, SLIPPAGE_BPS, LeverageService, _dec, _tell, log
-from app.bot.service import EVERY, _pct
+from app.bot.leverage import EVERY, FEE_PCT, SLIPPAGE_BPS, WORDS, LeverageService, _dec, _tell, log
 from app.core.clock import TF_SECONDS, utcnow
 from app.core.errors import DartanError
 from app.db.models import PracticeBot, PracticeTrade, RiskSettings
@@ -32,7 +31,6 @@ TEXTS = {
     "breakout": ("Lo último que hizo fue superar su máximo de 20 horas.", "Lo último que hizo fue perder su mínimo de 20 horas."),
     "long_mean": ("Está más cara que su media de 100 horas.", "Está más barata que su media de 100 horas."),
 }
-WORDS = {1: "al alza", -1: "a la baja"}
 
 
 def look(rows: list) -> dict | None:
@@ -71,7 +69,7 @@ class PracticeService(LeverageService):
         out["next_check"] = (int(clock) // HOUR + 1) * HOUR
         out["risk_pct"] = rules.risk_pct(out["equity"], out["budget"])
         out["lessons"] = lessons(every)
-        for k in ("now", "minute", "levels", "liquidation_drop_pct"):
+        for k in ("now", "minute", "both", "levels", "liquidation_drop_pct"):
             out.pop(k)
         return out
 
@@ -113,14 +111,7 @@ class PracticeService(LeverageService):
         c, trades = await self._load(user_id)
         before = c.state
         state, news = json.loads(json.dumps(before)), []
-        m = self._money(c, trades)
-        if m["fresh"]:
-            if state.get("day") != self._eye.today:
-                state.update(day=self._eye.today, base=round(m["equity"], 4), paused=False)
-            lost = state["base"] - m["equity"]
-            if c.enabled and not state["paused"] and lost > 0 and lost >= state["base"] * c.daily_loss_pct / 100:
-                state["paused"] = True
-                news.append(("pause", None, f"Hoy pierde {_n(lost)} {self._currency} y llega a tu tope del {_pct(c.daily_loss_pct)}. No abrirá más hasta mañana."))
+        self._new_day(c, trades, state, news)
         if found:
             said = await self._close_ended(trades, found, news)
             said |= await self._open_new(c, state, candle, {s: r for s, r in found.items() if s not in said}, news)

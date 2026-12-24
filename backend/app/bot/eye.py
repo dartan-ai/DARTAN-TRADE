@@ -1,6 +1,6 @@
 """Lo que ven los bots: la lectura del último cierre diario y, cada minuto, la de hoy tal como va hasta ahora.
 
-La comparten el bot de siempre y el apalancado, para pedir cada precio una sola vez.
+La comparten el bot sin apalancar y el apalancado, para pedir cada precio una sola vez.
 """
 
 import asyncio
@@ -89,18 +89,28 @@ class Eye:
         clock = self._market._clock()
         return self.now if clock - self.at < OLD and int(self.at) // DAY == self.today else {}
 
-    def view(self) -> dict:
+    def view(self, both: bool) -> dict:
         self._seen_at = self._market._clock()
         now = self.current()
         top = now.get(self.leader)
+        coins = [(s, r, r.side(both)) for s, r in now.items()]
         return {
-            "at": int(self.at) if now else None, "every": EVERY, "leader": top.score if top else None, "leader_needed": rules.LEADER_MIN,
+            "at": int(self.at) if now else None, "every": EVERY, "leader_needed": rules.LEADER_MIN,
+            "leader": {"up": top.count(1), "down": top.count(-1)} if top else None,
             "coins": [
-                {"symbol": s, "score": r.score, "price": r.close, "checks": explained(r)}
-                for s, r in sorted(now.items(), key=lambda i: (-i[1].score, -i[1].momentum))
+                {"symbol": s, "side": side, "score": r.count(side), "price": r.close, "checks": explained(r, side)}
+                for s, r, side in sorted(coins, key=lambda i: strength(i[1], i[2]))
             ],
         }  # fmt: skip
 
 
-def explained(r: Reading | None) -> list[dict]:
-    return [{"key": k, "ok": ok, "text": rules.CHECKS[k][1 if ok else 2]} for k, ok in r.checks.items()] if r else []
+def strength(r: Reading, side: int) -> tuple[float, float]:
+    """Para ordenar de más fuerte a menos."""
+    return -r.count(side), -side * r.momentum
+
+
+def explained(r: Reading | None, side: int) -> list[dict]:
+    if r is None:
+        return []
+    names, checks = (rules.CHECKS, r.checks) if side > 0 else (rules.FALLS, r.falls)
+    return [{"key": k, "ok": ok, "text": names[k][1 if ok else 2]} for k, ok in checks.items()]

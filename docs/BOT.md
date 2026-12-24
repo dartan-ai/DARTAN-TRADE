@@ -4,6 +4,8 @@ El bot compra y vende solo en la cuenta simulada, con precios reales y dinero fi
 
 **No está demostrado que gane dinero de forma estable.** Con 200, lo medido son céntimos al día, no cientos de euros.
 
+> **Desde el 24/12/2026 apuesta también a la baja y lleva sus propias cuentas**: [BOT-DOS-SENTIDOS.md](BOT-DOS-SENTIDOS.md). Lo que sigue describe la versión anterior, solo al alza y en la cuenta de práctica, y sus mediciones.
+
 ## Qué hace
 
 Hay dos bots con las mismas reglas: este y otro [con apalancamiento](BOT-APALANCADO.md), cada uno con su dinero ficticio. Los dos miran el mercado cada minuto y lo enseñan en vivo. Este compra al cierre del día, salvo que se encienda «Comprar en cualquier minuto» ([medición](BOT-MINUTO.md)).
