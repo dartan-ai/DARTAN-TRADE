@@ -14,12 +14,12 @@ HORIZON = 7  # velas que abarca la previsión
 MOMENTUM = 28  # velas del impulso
 MIN_HISTORY = 280  # observaciones con las que aprende la previsión
 
-# condición: (al alza, a la baja), con velas de 4 horas
+# condición: (al alza, a la baja)
 CHECKS = {
     "supertrend": ("Sube con un límite detrás.", "Baja con un límite detrás."),
     "averages": ("Su precio medio reciente supera al de antes.", "Su precio medio reciente está por debajo del de antes."),
-    "breakout": ("Lo último que hizo fue superar su máximo de 3 días.", "Lo último que hizo fue perder su mínimo de 3 días."),
-    "long_mean": ("Está más cara que su media de 17 días.", "Está más barata que su media de 17 días."),
+    "breakout": ("Lo último que hizo fue superar su máximo de las últimas 20 velas.", "Lo último que hizo fue perder su mínimo de las últimas 20 velas."),
+    "long_mean": ("Está más cara que su media de 100 velas.", "Está más barata que su media de 100 velas."),
 }
 
 

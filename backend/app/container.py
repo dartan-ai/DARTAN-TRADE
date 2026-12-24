@@ -65,16 +65,16 @@ class Container:
         self.strategies = StrategyRunner(self.sessions, self.market, self.analysis, self.paper)
         quote = settings.quote_currency.upper()
         history = HistoryService(self.market, self.sessions)
-        self.sight = Sight(self.market, history, quote)
+        self.sights = {tf: Sight(self.market, quote, tf) for tf in ("15m", "1h")}
         self.bots = {
             b.ID: b
             for b in (
                 TurboService(self.sessions, self.market, self.alerts, quote),
-                *(kind(self.sessions, self.market, self.alerts, quote, self.sight) for kind in (GoalService, LeverageService, PlainService, PracticeService)),
+                *(kind(self.sessions, self.market, self.alerts, quote, self.sights[kind.PACE]) for kind in (GoalService, LeverageService, PlainService, PracticeService)),
                 GoldService(self.sessions, self.market, self.alerts, quote),
             )
         }
-        self.forecast = ForecastService(self.sessions, self.market, history, self.sight)
+        self.forecast = ForecastService(self.sessions, self.market, history, self.sights["1h"])
         self.backtests = BacktestService(self.sessions, history)
         self.intelligence = IntelligenceService(self.sessions, history)
         self.news = NewsService(self.sessions, self.alerts, self.bus, settings.quote_currency, self._news_off())
@@ -87,7 +87,7 @@ class Container:
         self.moves = MoveService(self.sessions, self.market, self.alerts, settings.quote_currency.upper(), lambda: self.live.watched())
         self.live = LiveService(
             self.sessions, self.market, self.analysis, self.paper, self.alerts, self.bus, settings, self.strategies,
-            tuple(self.bots.values()), self.sight, self.moves, self.forecast,
+            tuple(self.bots.values()), tuple(self.sights.values()), self.moves, self.forecast,
         )  # fmt: skip
 
     def _news_off(self) -> str | None:

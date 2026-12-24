@@ -1,20 +1,21 @@
-"""La IA de los bots: árboles entrenados con 91.372 operaciones pasadas de 104 criptomonedas. Está congelada.
+"""Los árboles de la IA: el de la medición, congelado, y los dos con los que operan los bots.
 
-Dice cuánto se ganó de media en ocasiones parecidas, después de costes. Se entrenó fuera de la aplicación; el método y
-las pruebas están en docs/BOT-IA-A-PRUEBA.md y docs/BOT-CAMBIO-DE-ESTRATEGIA.md.
+Dice cuánto se ganó de media en ocasiones parecidas, después de costes. Se entrenaron fuera de la aplicación. El método y
+las pruebas están en docs/BOT-IA-A-PRUEBA.md y docs/BOT-MAS-ACTIVOS.md.
 """
 
 import json
 from pathlib import Path
 
 MODEL = json.loads((Path(__file__).parent / "forecast.json").read_text(encoding="utf-8"))
+QUICK = json.loads((Path(__file__).parent / "quick.json").read_text(encoding="utf-8"))  # los de velas de 15 minutos y de una hora, con los que operan los bots
 LEAST = 2  # condiciones desde las que hay ocasión
 
 
-def predict(x: list[float]) -> float:
-    """Suma de los árboles del modelo congelado."""
-    total = MODEL["base"]
-    for t in MODEL["trees"]:
+def predict(x: list[float], model: dict = MODEL) -> float:
+    """Suma de los árboles de un modelo congelado."""
+    total = model["base"]
+    for t in model["trees"]:
         i = 0
         while (f := t["f"][i]) >= 0:
             i = t["l"][i] if x[f] <= t["t"][i] else t["r"][i]

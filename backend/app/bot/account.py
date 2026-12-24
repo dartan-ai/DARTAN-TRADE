@@ -12,11 +12,12 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import ClassVar
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.alerts.service import AlertService
 from app.analysis.trend import _n
+from app.bot import learn
 from app.bot.live import is_token
 from app.core.clock import TF_SECONDS, utcnow
 from app.core.errors import Conflict, DartanError
@@ -35,6 +36,7 @@ START, RUIN = 500, 50  # dinero ficticio de cada intento, y con cuánto se da po
 LATE = 300  # segundos sin mirar el mercado para avisar en pantalla
 PASS = 10  # segundos entre repasos completos si nada cambia
 DIARY = 60
+PAST = 60  # intentos anteriores que enseña
 CURVE = 300  # segundos de dinero que enseña en directo
 MIN_ORDER = 10.0  # por encima del mínimo de Kraken en estos activos, que ronda los 3 a 5 dólares
 FEE_PCT, SLIPPAGE_BPS = 0.05, 5.0  # comisión de Kraken Futures para quien compra al momento
@@ -67,11 +69,6 @@ def _note(state: dict, kind: str, symbol: str | None, text: str) -> None:
     state["diary"] = [entry, *state.get("diary", [])][:DIARY]
 
 
-def _tell(state: dict, news: list[tuple[str, str | None, str]]) -> None:
-    for kind, symbol, text in news:
-        _note(state, kind, symbol, text)
-
-
 def fee_of(symbol: str) -> float:
     return FEE_TOKENS if is_token(symbol) else FEE_PCT
 
@@ -96,6 +93,8 @@ class SimService:
         self._locks: dict[int, asyncio.Lock] = defaultdict(asyncio.Lock)
         self._acted: dict[int, tuple[tuple, float]] = {}
         self._looked: dict[int, float] = {}
+        self._closed: dict[int, tuple[int, int, list[SimTrade]]] = {}  # intento, cuántas cerradas y cuáles
+        self._olds: dict[int, tuple[tuple, list[dict]]] = {}
         self._curve: dict[int, deque[float]] = defaultdict(lambda: deque(maxlen=CURVE))
         self._born = market._clock()
         self.told: Callable[[str], Awaitable[dict]] | None = None  # lo pone el contenedor: SocialService.context
@@ -110,8 +109,14 @@ class SimService:
             c = await db.get(self.Bot, user_id)
             if c is None:
                 c = self._new(user_id)
-            q = select(self.Trade).where(self.Trade.user_id == user_id, self.Trade.run == c.run).order_by(self.Trade.id)
-            return c, list((await db.scalars(q)).all())
+            mine = (self.Trade.user_id == user_id, self.Trade.run == c.run)
+            opened = list((await db.scalars(select(self.Trade).where(*mine, self.Trade.status == "open"))).all())
+            count = await db.scalar(select(func.count()).select_from(self.Trade).where(*mine, self.Trade.status != "open"))
+            known = self._closed.get(user_id)
+            if known is None or known[:2] != (c.run, count):  # las cerradas ya no cambian: se vuelven a leer solo cuando hay una más
+                done = list((await db.scalars(select(self.Trade).where(*mine, self.Trade.status != "open"))).all())
+                known = self._closed[user_id] = (c.run, count, done)
+            return c, sorted((*known[2], *opened), key=lambda t: t.id)
 
     def _new(self, user_id: int) -> SimBot:
         return self.Bot(user_id=user_id, enabled=False, budget=D(START), daily_loss_pct=100.0, leverage=self.LEVELS[0], minute=True, both=True, run=1, state={})
@@ -183,50 +188,92 @@ class SimService:
         return {"closed": len(done), "wins": wins, "pnl": pnl, "costs": costs, "text": text}
 
     def _money(self, c: SimBot, trades: list[SimTrade]) -> dict:
-        items = [self._trade(t) for t in trades]
-        opened = [i for i in items if i["status"] == "open"]
-        equity = float(c.budget) + sum(i["pnl"] for i in items)
+        opened, closed = [self._trade(t) for t in trades if t.status == "open"], [t for t in trades if t.status != "open"]
+        equity = float(c.budget) + sum(i["pnl"] for i in opened) + float(sum(t.pnl for t in closed))
         moved, net = sum(i["value"] for i in opened), sum(i["side"] * i["value"] for i in opened)
         return {
             "budget": float(c.budget), "equity": equity, "pnl": equity - float(c.budget), "moved": moved,
             "margin": sum(i["value"] / i["leverage"] for i in opened), "fresh": all(i["mark_fresh"] for i in opened),
-            "fees": sum(i["fees"] for i in items), "funding": sum(i["funding"] for i in items),
+            "fees": sum(i["fees"] for i in opened) + float(sum(t.fees for t in closed)), "funding": sum(i["funding"] for i in opened) + float(sum(t.funding for t in closed)),
             # movimiento en contra de todo lo abierto a la vez con el que se liquidaría
             "liquidation_drop_pct": min(100.0, max(0.0, (equity - MAINTENANCE * moved) / (moved - MAINTENANCE * net) * 100)) if moved else None,
-            "open": opened, "closed": [i for i in items if i["status"] != "open"],
+            "open": opened,
         }  # fmt: skip
 
     async def view(self, user_id: int) -> dict:
         c, trades = await self._load(user_id)
-        m, past = self._money(c, trades), await self._ended(user_id)
+        m, book = self._money(c, trades), c.state.get("notebook", {})
         return {
             "id": self.ID, "enabled": c.enabled, "leverage": c.leverage, "levels": self.LEVELS, "currency": self._currency, "attempt": c.run,
-            **{k: v for k, v in m.items() if k not in ("fresh", "closed")}, "closed": sorted(m["closed"], key=lambda i: i["closed_at"], reverse=True)[:50], "day": await self._day(user_id, m),
+            **{k: v for k, v in m.items() if k != "fresh"},
+            "closed": [self._trade(t) for t in sorted((t for t in trades if t.status != "open"), key=lambda t: t.closed_at, reverse=True)[:50]], "day": await self._day(user_id, m),
             "late_since": self._late(c), "headline": self._headline(c, m), "curve": list(self._curve[user_id]), "diary": c.state.get("diary", []), "ruin": RUIN,
-            "past": self._past([t for t in past if t.run != c.run]), "lessons": lessons([t for t in past if t.seen.get("how") == self.HOW]),
+            "past": await self._past(user_id, c.run), "learned": self._learned(book),
             "fee_pct": FEE_PCT, "funding_day_pct": FUNDING_DAY * 100,
         }  # fmt: skip
 
     def _headline(self, c: SimBot, m: dict) -> str:
         raise NotImplementedError
 
-    async def _ended(self, user_id: int) -> list[SimTrade]:
+    async def _past(self, user_id: int, run: int) -> list[dict]:
+        """Los intentos anteriores, del más nuevo al más antiguo. No cambian mientras no empiece otro."""
+        if (known := self._olds.get(user_id)) and known[0] == run:
+            return known[1]
+        t = self.Trade
         async with self._sessions() as db:
-            q = select(self.Trade).where(self.Trade.user_id == user_id, self.Trade.status != "open").order_by(self.Trade.closed_at, self.Trade.id)
-            return list((await db.scalars(q)).all())
+            q = select(t.run, func.count(), func.max(t.id)).where(t.user_id == user_id, t.run != run, t.status != "open").group_by(t.run).order_by(t.run.desc()).limit(PAST)
+            out = []
+            for old, count, last in (await db.execute(q)).all():
+                rows = (await db.execute(select(t.pnl, t.fees, t.funding).where(t.user_id == user_id, t.run == old, t.status != "open"))).all()
+                end = await db.get(t, last)
+                out.append({
+                    "attempt": old, "trades": count, "wins": sum(r.pnl > 0 for r in rows), "pnl": float(sum(r.pnl for r in rows)), "costs": float(sum(r.fees + r.funding for r in rows)),
+                    "ended": end.closed_at.isoformat(), "same_rules": end.seen.get("how") == self.HOW,
+                })  # fmt: skip
+        self._olds[user_id] = (run, out)
+        return out
 
-    def _past(self, trades: list[SimTrade]) -> list[dict]:
-        """Los intentos anteriores, del más nuevo al más antiguo."""
-        runs: dict[int, list[SimTrade]] = {}
-        for t in trades:
-            runs.setdefault(t.run, []).append(t)
-        return [
-            {
-                "attempt": run, "trades": len(own), "wins": sum(t.pnl > 0 for t in own), "pnl": sum(float(t.pnl) for t in own),
-                "costs": sum(float(t.fees + t.funding) for t in own), "ended": own[-1].closed_at.isoformat(), "same_rules": own[-1].seen.get("how") == self.HOW,
-            }
-            for run, own in sorted(runs.items(), reverse=True)
-        ]  # fmt: skip
+    # ---- lo que aprende --------------------------------------------------------------------
+    def _groups(self, t: SimTrade) -> dict[str, float]:
+        """En qué grupos de su cuaderno cae la operación y cuánto recuerda cada uno. Vacío si no aprende de ella."""
+        return {}
+
+    def _group_name(self, key: str) -> str:
+        what, side = key.split("|")
+        return f"{what} condiciones {WORDS[int(side)]}" if what.isdigit() else f"{label(what)} {WORDS[int(side)]}"
+
+    def _learned(self, book: dict) -> dict:
+        groups = [
+            {"name": self._group_name(k), "trades": g["trades"], "wins": g["wins"], "pnl": g["pnl"], "change_pct": learn.correction(book, k) * 100} for k, g in book.get("groups", {}).items()
+        ]
+        return {
+            "trades": book.get("trades", 0), "wins": book.get("wins", 0), "pnl": book.get("pnl", 0.0), "groups": sorted(groups, key=lambda g: -abs(g["change_pct"])), "log": book.get("log", []),
+        }  # fmt: skip
+
+    def _lesson(self, t: SimTrade, before: float, after: float) -> str:
+        """Qué ha cambiado después de cerrar una operación."""
+        pnl, name = float(t.pnl), f"{label(t.symbol)} {WORDS[t.side]}"
+        did = f"{'Ha ganado' if pnl > 0 else 'Ha perdido'} {_n(abs(pnl))} con {name}"
+        if abs(after - before) < 0.00005:
+            return f"{did}, casi lo que esperaba. No cambia nada."
+        now = f"un {_pct(abs(after) * 100, 2)} {'más' if after > 0 else 'menos'}"
+        return f"{did}. Desde ahora espera {now} de lo que calcula la IA cuando vea algo así, y la elegirá {'antes' if after > before else 'menos'}."
+
+    async def _study(self, t: SimTrade) -> None:
+        keys = self._groups(t)
+        if not keys:
+            return
+        moved = float(t.qty * t.entry_price)
+        # en una liquidación se pierde también lo que quedaba: para aprender cuenta solo lo que hizo el precio
+        got = t.side * float(t.exit_price / t.entry_price - 1) - 2 * fee_of(t.symbol) / 100 if t.exit_reason == "liquidation" else float(t.pnl) / moved
+        async with self._sessions() as db:
+            row = await db.get(self.Bot, t.user_id)
+            state = json.loads(json.dumps(row.state))
+            book, pnl = state.setdefault("notebook", {}), float(t.pnl)
+            before, after = learn.learn(book, keys, got, t.seen.get("expected") or 0.0, pnl)
+            learn.write(book, utcnow().isoformat(), self._lesson(t, before, after))
+            row.state = state
+            await db.commit()
 
     def _late(self, c: SimBot) -> float | None:
         """Desde cuándo lleva sin mirar el mercado, si es demasiado."""
@@ -307,17 +354,14 @@ class SimService:
         """Apaga el bot y vende todo lo que tiene."""
         async with self._locks[user_id]:
             c, trades = await self._load(user_id)
-            state, failed = json.loads(json.dumps(c.state)), []
-            if c.enabled:
-                _note(state, "off", None, "Bot apagado a mano.")
-            await self._save(user_id, state, enabled=False)  # primero deja de comprar, después vende
+            failed = []
+            await self._write(user_id, [("off", None, "Bot apagado a mano.")] if c.enabled else [], enabled=False)  # primero deja de comprar, después vende
             for t in (t for t in trades if t.status == "open"):
                 try:
                     pnl = await self._sell(t, "manual")
-                    _note(state, "sell", t.symbol, f"Cierra {t.symbol} porque has pulsado «Vender todo y apagar». {self._result(pnl)}")
+                    await self._write(user_id, [("sell", t.symbol, f"Cierra {t.symbol} porque has pulsado «Vender todo y apagar». {self._result(pnl)}")])
                 except DartanError as exc:
                     failed.append(f"{t.symbol}: {exc.message}")
-            await self._save(user_id, state)
         if failed:
             raise DartanError("El bot está apagado, pero no se ha podido vender " + "; ".join(failed))
         return await self.view(user_id)
@@ -344,12 +388,16 @@ class SimService:
             await db.commit()
         self._acted.pop(c.user_id, None)
 
-    async def _save(self, user_id: int, state: dict, enabled: bool | None = None) -> None:
+    async def _write(self, user_id: int, news: list[tuple[str, str | None, str]], enabled: bool | None = None, **changes) -> None:
+        """Apunta en su diario y cambia datos sueltos. Lee lo último guardado para no pisar lo que acaba de aprender."""
         async with self._sessions() as db:
             row = await db.get(self.Bot, user_id)
             if row is None:
                 return
-            row.state = json.loads(json.dumps(state))
+            state = json.loads(json.dumps(row.state)) | changes
+            for kind, symbol, text in news:
+                _note(state, kind, symbol, text)
+            row.state = state
             if enabled is not None:
                 row.enabled = enabled
             await db.commit()
@@ -392,7 +440,8 @@ class SimService:
             done.status, done.exit_price, done.exit_reason, done.closed_at, done.funded_at = "closed", _dec(price), reason, datetime.fromtimestamp(now, UTC), now
             done.pnl = done.side * done.qty * (done.exit_price - done.entry_price) - done.fees - done.funding
             await db.commit()
-            return float(done.pnl)
+        await self._study(done)
+        return float(done.pnl)
 
     async def _add(self, t: SimTrade, value: float, mark: float) -> float:
         """Agranda una operación. Devuelve cuánto mueve después."""
@@ -467,9 +516,7 @@ class SimService:
                     row.funding, row.funded_at = _dec(self._funding(row, mark)), int(self._market._clock())
                     await db.commit()
         if news:
-            state = json.loads(json.dumps(c.state))
-            _tell(state, news)
-            await self._save(user_id, state)
+            await self._write(user_id, news)
             await self._send(user_id, news)
 
     async def _all(self, c: SimBot) -> list[SimTrade]:
@@ -482,10 +529,8 @@ class SimService:
             mark, _ = self._mark(t)
             await self._book(t.id, "liquidation", mark, left)  # lo que quedaba se pierde; si era negativo, no se debe
             left = 0.0
-        state = json.loads(json.dumps(c.state))
         news = [("liquidated", None, f"Liquidado. Movía {_n(m['moved'])} {self._currency} con {_n(m['budget'])} de presupuesto y la caída se ha llevado todo lo que quedaba.")]
-        _tell(state, news)
-        await self._save(c.user_id, state)
+        await self._write(c.user_id, news)
         await self._send(c.user_id, news)
 
     def _won(self, equity: float) -> bool:
@@ -512,9 +557,7 @@ class SimService:
         final = self._money(c, trades)["equity"]
         text = f"El intento {c.run} {'ha llegado a su objetivo' if won else 'se ha quedado casi sin nada'}: acaba con {_n(final)} {self._currency}."
         if won:
-            state = json.loads(json.dumps(c.state)) | {"reached": True}
-            _note(state, "goal", None, text)
-            await self._save(user_id, state, enabled=False)
+            await self._write(user_id, [("goal", None, text)], enabled=False, reached=True)
         else:
             await self._again(c, final, enabled=c.enabled)
         await self._alerts.system(KEY, f"{self.NAME}: {text}", user_id=user_id, severity="info" if won else "warning")
@@ -523,16 +566,3 @@ class SimService:
     def _sign(trades: list[SimTrade], seen: tuple) -> tuple:
         """Lo que puede cambiar una decisión: lo que ve y lo que tiene abierto."""
         return (*seen, *(t.id for t in trades if t.status == "open"))
-
-
-def lessons(trades: list[SimTrade]) -> dict:
-    """Su cuaderno: cómo le ha ido según la dirección y lo que operó."""
-
-    def group(items: list[SimTrade]) -> dict:
-        return {"trades": len(items), "wins": sum(t.pnl > 0 for t in items), "pnl": sum(float(t.pnl) for t in items)}
-
-    def split(name) -> list[dict]:
-        keys = sorted({name(t) for t in trades})
-        return sorted(({"name": k, **group([t for t in trades if name(t) == k])} for k in keys), key=lambda g: -g["pnl"])
-
-    return {"total": group(trades), "side": split(lambda t: "Al alza" if t.side > 0 else "A la baja"), "what": split(lambda t: label(t.symbol))}

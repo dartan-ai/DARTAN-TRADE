@@ -19,7 +19,7 @@ export const about = (b: AnyBot) => ({
   goal: `La IA mueve ${b.leverage} veces su dinero para intentar llegar a ${num(b.goal ?? 0, 0)}.`,
   leverage: `La IA mueve ${b.leverage} veces su dinero.`,
   plain: `La IA, sin dinero prestado, en ${b.slots} operaciones como mucho.`,
-  practice: `La IA, sin dinero prestado, en ${b.slots} apuestas más pequeñas. Es la que más experiencia coge.`,
+  practice: `La IA, sin dinero prestado, en ${b.slots} apuestas más pequeñas. Siempre está lleno: es el que más opera.`,
   turbo: `Jugadas de segundos moviendo ${b.leverage} veces su dinero, para pasar de 500 a ${num(b.goal ?? 0, 0)}.`,
   gold: "Sigue las subidas del oro y de diez acciones y fondos, sin dinero prestado.",
 })[b.id];

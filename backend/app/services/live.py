@@ -43,13 +43,13 @@ class LiveService:
         settings: Settings,
         strategies: StrategyRunner,
         bots: tuple[SimService, ...],
-        sight: Sight,
+        sights: tuple[Sight, ...],
         moves: MoveService,
         forecast: ForecastService,
     ) -> None:
         self._sessions, self._market, self._analysis = sessions, market, analysis
         self._paper, self._alerts, self._bus, self._settings = paper, alerts, bus, settings
-        self._strategies, self._bots, self._sight, self._moves = strategies, bots, sight, moves
+        self._strategies, self._bots, self._sights, self._moves = strategies, bots, sights, moves
         self._forecast = forecast
         self._tasks: list[asyncio.Task] = []
         self._streams: dict[str, tuple[frozenset[str], asyncio.Task]] = {}
@@ -237,7 +237,8 @@ class LiveService:
         await self._strategies.step()
 
     async def _look_loop(self) -> None:
-        self._sight.look()
+        for sight in self._sights:
+            sight.look()
 
     @staticmethod
     def _deciding(bot: SimService):
@@ -252,7 +253,8 @@ class LiveService:
     async def _prepare_loop(self) -> None:
         """Las velas nuevas y la medición de la IA, sin frenar las decisiones."""
         BACKGROUND.set(True)
-        await self._sight.refresh()
+        for sight in self._sights:
+            await sight.refresh()
         await self._each("prepare")
         await self._forecast.prepare()
 
