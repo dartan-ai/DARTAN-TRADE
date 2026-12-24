@@ -82,14 +82,8 @@ class PracticeService(LeverageService):
 
     async def view(self, user_id: int) -> dict:
         out = await super().view(user_id)
-<<<<<<< HEAD
         every = await self._ended(user_id)
         out["next_check"] = self._next()
-=======
-        clock = self._market._clock()
-        every = await self._ended(user_id)
-        out["next_check"] = (int(clock) // HOUR + 1) * HOUR
->>>>>>> origin/main
         out["risk_pct"] = rules.risk_pct(out["equity"], out["budget"])
         memory = self._memory(every)
         out["lessons"] = lessons(every) | {
@@ -102,7 +96,6 @@ class PracticeService(LeverageService):
             out.pop(k)
         return out
 
-<<<<<<< HEAD
     def _next(self) -> int:
         span = TF_SECONDS[self.TF]
         return (int(self._market._clock()) // span + 1) * span
@@ -110,11 +103,6 @@ class PracticeService(LeverageService):
     async def _ended(self, user_id: int) -> list[PracticeTrade]:
         async with self._sessions() as db:
             return list((await db.scalars(select(self.Trade).where(self.Trade.user_id == user_id, self.Trade.status != "open"))).all())
-=======
-    async def _ended(self, user_id: int) -> list[PracticeTrade]:
-        async with self._sessions() as db:
-            return list((await db.scalars(select(PracticeTrade).where(PracticeTrade.user_id == user_id, PracticeTrade.status != "open"))).all())
->>>>>>> origin/main
 
     def _memory(self, ended: list[PracticeTrade]) -> list[tuple[int, float]]:
         """Empieza con las operaciones que habría hecho en el pasado y las va cambiando por las suyas."""
