@@ -58,7 +58,7 @@ export function Watching({ b }: { b: BotBase }) {
   );
 }
 
-export function Diary({ b }: { b: BotBase }) {
+export function Diary({ b }: { b: Pick<BotBase, "diary"> }) {
   if (!b.diary.length) return <Empty>Aquí contará cada cosa que haga y por qué.</Empty>;
   return (
     <ul className="max-h-96 overflow-y-auto">

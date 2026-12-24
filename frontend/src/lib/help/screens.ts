@@ -167,15 +167,16 @@ export const SCREENS: Record<string, ScreenHelp> = {
   },
   "/bot": {
     name: "Bot automático",
-    what: "Dos programas que compran y venden solos, siempre con dinero ficticio. Los dos siguen las mismas reglas; el apalancado mueve más dinero del que pone.",
+    what: "Tres programas que operan solos, siempre con dinero ficticio. Los dos primeros siguen las mismas reglas y el apalancado mueve más dinero del que pone. El de prácticas opera cada hora, al alza y a la baja, para coger experiencia.",
     steps: [
       "Arriba eliges qué bot quieres ver y comparas cuánto dinero tiene cada uno.",
       "Enciéndelo con el interruptor. En «Ajustes» decides su dinero y su tope de pérdida diaria.",
       "En «Qué ve ahora mismo» tienes cada criptomoneda, revisada cada minuto, y cuántas condiciones le faltan. Que pasen días sin comprar es normal.",
       "En el apalancado, elige el nivel en «Cuánto apalancamiento». Debajo tienes lo que habría pasado con cada uno.",
+      "En el de prácticas, «Su cuaderno» resume cómo le sale cada tipo de operación.",
       "Para pararlo del todo, pulsa «Vender todo y apagar». Solo aparece si tiene algo comprado.",
     ],
-    careful: "No está demostrado que ninguno de los dos gane dinero, y el apalancado puede perderlo todo. El tope diario frena las compras, pero no vende lo que ya tienen. El PC tiene que estar encendido para que trabajen.",
+    careful: "No está demostrado que ninguno gane dinero, y el apalancado puede perderlo todo. El de prácticas perdió en las pruebas. El tope diario frena las compras, pero no vende lo que ya tienen. El PC tiene que estar encendido para que trabajen.",
     terms: ["estrategia", "apalancamiento", "liquidacion", "financiacion", "stop", "comision", "azar"],
   },
   "/strategies": {

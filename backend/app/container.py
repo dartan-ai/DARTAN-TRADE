@@ -9,6 +9,7 @@ from app.alerts.service import AlertService, TelegramNotifier
 from app.backtest.service import BacktestService
 from app.bot.eye import Eye
 from app.bot.leverage import LeverageService
+from app.bot.practice import PracticeService
 from app.bot.service import BotService
 from app.core.backup import BackupService
 from app.core.config import Settings
@@ -60,6 +61,7 @@ class Container:
         self.eye = Eye(self.market, quote)
         self.bot = BotService(self.sessions, self.market, self.paper, self.alerts, self.eye, quote)
         self.leverage = LeverageService(self.sessions, self.market, self.alerts, self.eye, quote)
+        self.practice = PracticeService(self.sessions, self.market, self.alerts, self.eye, quote)
         history = HistoryService(self.market, self.sessions)
         self.backtests = BacktestService(self.sessions, history)
         self.intelligence = IntelligenceService(self.sessions, history)
@@ -67,7 +69,7 @@ class Container:
         self.moves = MoveService(self.sessions, self.market, self.alerts, settings.quote_currency.upper(), lambda: self.live.watched())
         self.live = LiveService(
             self.sessions, self.market, self.analysis, self.paper, self.alerts, self.bus, settings, self.strategies, self.bot,
-            self.leverage, self.eye, self.moves,
+            self.leverage, self.practice, self.eye, self.moves,
         )  # fmt: skip
 
     def _news_off(self) -> str | None:
