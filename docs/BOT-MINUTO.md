@@ -1,5 +1,7 @@
 # Bot que mira el mercado cada minuto: protocolo y resultados
 
+> **Desde el 24/12/2026 los bots ya no operan así.** Las reglas actuales están en [BOT-CAMBIO-DE-ESTRATEGIA.md](BOT-CAMBIO-DE-ESTRATEGIA.md). Esto se conserva como historial.
+
 La persona pide que el bot revise el mercado cada minuto y no una vez al día. Mirarlo cada minuto y enseñarlo en vivo no cuesta nada. Lo que hay que medir es si conviene **comprar y vender** en cualquier minuto.
 
 ## Protocolo, escrito antes de medir (23/12/2026)

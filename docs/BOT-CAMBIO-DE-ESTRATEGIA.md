@@ -28,3 +28,46 @@ Todas con el mismo riesgo buscado (25 % al año), tope de 1 vez el dinero, y sol
 - **Tal como operarían en la aplicación.** Tendencia combinada con canales de cierres de 4 horas y precio de cada hora, compras desde 5 dólares y 500 de salida, con riesgo buscado del 25 % y del 50 % (tope: su propio dinero). «Las 3 más fuertes» moviendo hasta 2 veces, saliendo cuando Bitcoin pierde su media, con y sin límite de pérdida del 35 %. Oro y bolsa a medias.
 - **IA en cualquier momento, con más exigencia.** Cinco variantes para no entrar en falsos arranques: esperar ganar más de 0,5 o 1 %, que la ocasión dure 2 o 4 horas, o que la vela anterior ya la confirme. Se elige por 2021-2023, moviendo 2 veces el dinero, y se mira también x1 y x3.
 - **Cuántas a la vez.** Con la variante elegida («que dure 4 horas»), 3, 5 u 8 operaciones a la vez, para que dos bots con el mismo riesgo no sean copias. Y sin salir por señal hasta el cierre o saliendo en cualquier momento si la señal lleva 4 horas perdida.
+
+# Resultados (24/12/2026)
+
+Cuentas de 500 que duran un año o hasta donde hay precios, con todos los costes. Las cifras de 2026 son de cuentas más cortas. Los tres números son siempre 2021-2023 | 2024-2025 | 2026.
+
+**¿Aporta algo la IA?** Sin apalancar y con 5 operaciones a la vez, la cuenta de en medio acaba así:
+
+| Quién elige | 2021-2023 | 2024-2025 | 2026 |
+|---|---|---|---|
+| La IA | 624 | 565 | 629 |
+| Las reglas de antes (3 de 4, si Bitcoin acompaña) | 601 | 463 | 646 |
+| La IA barajada | 511 | 451 | 553 |
+| Al azar | 519 | 437 | 532 |
+
+Con otras tres semillas, y volviéndola a entrenar una vez al año, sigue ganando en los tres periodos con x1 y x2. Con x3 se queda alrededor de cero en 2021-2023. Operación a operación, la IA y las reglas de antes son casi iguales: la diferencia aparece en la cuenta entera.
+
+**En cualquier momento.** Decidir con la vela a medias y sin esperar empeora (x2: 480-544 | 445-511 | 780). Si la ocasión tiene que aguantar 4 horas, se recupera (x2: 626 | 538 | 906). Saliendo también en cualquier momento cuando la señal lleva 4 horas perdida: x1, 650 | 594 | 680. Es lo instalado.
+
+**Los bots de la IA**, en 6.600 cuentas:
+
+| Bot | Cuenta de en medio | Pierden dinero, de cada 100 | Llegan a 4.000, de cada 100 |
+|---|---|---|---|
+| Sin apalancar (x1, 5 a la vez) | 650, 594, 680 | 24, 38, 3 | ninguna |
+| De prácticas (x1, 8 a la vez) | 619, 592, 676 | 22, 36, 1 | ninguna |
+| Apalancado (x2, 8 a la vez) | 614, 564, 873 | 35, 44, 2 | 2, 0, 0 |
+| Apalancado con x5 | 162, 184, 1.383 | más de la mitad hasta 2025; 38, 39 y 3 se quedan casi sin nada | |
+| Objetivo grande (x3, 8 a la vez) | 495, 462, 1.057 | 50, 53, 4 | 5, 3, 0 |
+
+**Oro y bolsa**, en 6.240 cuentas: la de en medio acaba en 483 | 544 | 513 (2026, hasta marzo) y pierden 66, 9 y 15 de cada 100. No gana en 2021-2023, así que **no pasa entera**. Se instala porque se ha pedido cambiar «rápido», que perdía con cualquier apalancamiento, y es lo menos malo que se ha encontrado fuera de las criptomonedas.
+
+**Descartado:** la tendencia combinada en criptomonedas, que con 500 y compras desde 5 dólares usa un 8 % del dinero y acaba en unos 500; «las 3 más fuertes» (x2: 538 | 464 | 504, y ahora estaría parada); las divisas; las operaciones de minutos; comprar y mantener.
+
+**La aplicación frente a las pruebas.** Se han comparado 2.664 momentos al azar con lo que vería la aplicación: las condiciones coinciden en 99,96 % y la decisión de la IA en 99,0 %. Antes de corregirlo solo coincidía en 81 %, porque la previsión de cuánto se mueve cada moneda aprendía de 120 días y no de todo desde 2020. Ahora la aplicación descarga esas velas la primera vez.
+
+## Lo que hay que saber antes de fiarse
+
+- La ganancia depende de unas pocas operaciones muy buenas. Puede pasar meses sin ganar.
+- Se han probado muchas variantes con estos mismos años. Con precios nuevos lo normal es que salga algo peor.
+- Las pruebas miran una vez por hora y la aplicación cada segundo.
+- La medición con precios nuevos de [BOT-IA-A-PRUEBA](BOT-IA-A-PRUEBA.md) sigue aparte, con su modelo y sus reglas. Lleva muy pocas predicciones para saber si acierta.
+- No hay ninguna vía hacia dinero real.
+
+Al actualizar, cada bot cierra lo que abrió con las reglas de antes y empieza otro intento con 500. Las operaciones anteriores se conservan y se ven en «Intentos anteriores».

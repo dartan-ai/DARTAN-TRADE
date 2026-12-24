@@ -100,12 +100,12 @@ def follow(closes: list[float]) -> Trend | None:
     return Trend(tuple(tops), tuple(stops), tuple(on), vol)
 
 
-def weights(shares: dict[str, float], vols: dict[str, float]) -> dict[str, float]:
-    """Parte de su dinero que quiere en cada uno. La mitad es para el oro y la otra mitad para la bolsa."""
+def weights(shares: dict[str, float], vols: dict[str, float], among: int) -> dict[str, float]:
+    """Parte de su dinero que quiere en cada uno. La mitad es para el oro y la otra mitad para la bolsa, entre `among`."""
     stocks = [s for s in shares if not s.startswith(GOLD)]
     out = {}
     for s, share in shares.items():
-        full = min(RISK / vols[s], 1.0) if s not in stocks else RISK / vols[s] / len(stocks) * SPREAD
+        full = min(RISK / vols[s], 1.0) if s not in stocks else RISK / vols[s] / among * SPREAD
         out[s] = 0.5 * share * full
     for group in ([s for s in out if s not in stocks], stocks):  # ninguna mitad usa el dinero de la otra
         total = sum(out[s] for s in group)
@@ -235,7 +235,9 @@ class GoldService(SimService):
         # las acciones con la bolsa cerrada conservan su sitio en el reparto
         every = {s: t for s, (_, t) in self._trends.items() if t}
         shares = {s: sum(now[s][1] if s in now else self._seen[s].on if s in self._seen else ()) / len(WINDOWS) for s in every}
-        want, held, news = weights(shares, {s: t.vol for s, t in every.items()}), {t.symbol: t for t in trades if t.status == "open"}, []
+        # las que todavía no se han cargado también conservan su sitio: si no, al arrancar compraría de más en las primeras
+        among = sum(not s.startswith(GOLD) and self._trends.get(s, (0, True))[1] is not None for s in await self._offered())
+        want, held, news = weights(shares, {s: t.vol for s, t in every.items()}, among), {t.symbol: t for t in trades if t.status == "open"}, []
         for symbol in sorted(now, key=lambda s: want[s]):  # primero lo que se vende
             trend, on, price = now[symbol]
             t, goal = held.get(symbol), want[symbol] * m["equity"]

@@ -38,9 +38,9 @@ def test_each_period_follows_its_rule(seed):
 
 
 def test_half_goes_to_gold_and_half_to_stocks():
-    w = gold.weights({GOLD: 1.0, NVDA: 1.0, "SPYx/USD": 0.0}, {GOLD: 0.2, NVDA: 0.5, "SPYx/USD": 0.2})
+    w = gold.weights({GOLD: 1.0, NVDA: 1.0, "SPYx/USD": 0.0}, {GOLD: 0.2, NVDA: 0.5, "SPYx/USD": 0.2}, 2)
     assert w[GOLD] == pytest.approx(0.475) and w["SPYx/USD"] == 0 and w[NVDA] == pytest.approx(0.95 * 0.4)
-    wild = gold.weights({f"{b}/USD": 1.0 for b in (gold.GOLD, *gold.STOCKS)}, {f"{b}/USD": 0.1 for b in (gold.GOLD, *gold.STOCKS)})
+    wild = gold.weights({f"{b}/USD": 1.0 for b in (gold.GOLD, *gold.STOCKS)}, {f"{b}/USD": 0.1 for b in (gold.GOLD, *gold.STOCKS)}, 10)
     assert sum(wild.values()) == pytest.approx(0.95)
 
 
@@ -109,6 +109,19 @@ async def test_stocks_wait_while_the_market_is_closed_and_gold_does_not(client, 
     assert "bolsa está cerrada" in next(s["text"] for s in b["sees"] if s["symbol"] == NVDA)
     provider.closed = frozenset()
     assert len((await trend(1))["open"]) == 2
+
+
+async def test_what_is_still_loading_keeps_its_place(client, ctx, provider, trend, monkeypatch):
+    provider.prices["TSLAx/USD"] = 300.0  # de momento sin velas de ayer
+    provider.candles[("TSLAx/USD", "1d")] = provider.candles[(NVDA, "1d")][:-9]
+    seen, real = [], gold.weights
+    monkeypatch.setattr(gold, "weights", lambda shares, vols, among: seen.append((set(shares), among)) or real(shares, vols, among))
+    await client.put(URL, json={"enabled": True})
+    await trend()
+    assert seen[-1] == ({GOLD, NVDA}, 2)
+    ctx.bots["gold"]._trends["TSLAx/USD"] = (ctx.bots["gold"]._trends[NVDA][0], None)  # ya se sabe que no tiene historia
+    await trend(1)
+    assert seen[-1] == ({GOLD, NVDA}, 1)
 
 
 async def test_a_stock_that_is_dear_to_trade_is_left_alone(client, trend, monkeypatch):

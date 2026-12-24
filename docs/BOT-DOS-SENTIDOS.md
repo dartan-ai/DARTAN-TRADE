@@ -1,5 +1,7 @@
 # Bots que apuestan al alza y a la baja
 
+> **Desde el 24/12/2026 los bots ya no operan así.** Las reglas actuales están en [BOT-CAMBIO-DE-ESTRATEGIA.md](BOT-CAMBIO-DE-ESTRATEGIA.md). Esto se conserva como historial.
+
 Desde el 24/12/2026 los dos bots de velas diarias, el [sin apalancar](BOT.md) y el [apalancado](BOT-APALANCADO.md), abren operaciones que ganan si el precio sube y otras que ganan si baja. Lo decidió la persona conociendo las pruebas en contra: quería que operasen también cuando todo cae. Es dinero ficticio y se puede apagar en Ajustes.
 
 ## Reglas

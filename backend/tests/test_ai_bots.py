@@ -142,6 +142,18 @@ async def test_what_it_opened_with_the_old_rules_is_closed_and_kept_apart(client
         assert {t.exit_reason for t in (await db.scalars(select(GoalTrade))).all()} == {"rules"}
 
 
+async def test_an_attempt_that_only_has_old_closed_trades_also_starts_again(client, ctx, ai):  # noqa: F811
+    await turn_on(client)
+    await ai("plain", ETH=0.02)
+    await client.post("/api/bot/plain/stop")
+    async with ctx.sessions() as db:
+        (await db.scalar(select(PlainTrade))).seen = {}
+        await db.commit()
+    await ctx.bots["plain"].tick()
+    b = await view(client)
+    assert b["attempt"] == 2 and not b["enabled"] and b["equity"] == 500
+
+
 async def test_stop_sells_everything_and_restart_needs_it_empty(client, ctx, ai):  # noqa: F811
     await turn_on(client)
     assert (await client.post("/api/bot/plain/restart")).status_code == 409

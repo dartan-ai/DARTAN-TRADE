@@ -1,5 +1,7 @@
 # Bot a la baja: protocolo, resultados y límites
 
+> **Desde el 24/12/2026 los bots ya no operan así.** Las reglas actuales están en [BOT-CAMBIO-DE-ESTRATEGIA.md](BOT-CAMBIO-DE-ESTRATEGIA.md). Esto se conserva como historial.
+
 La persona pide por segunda vez que los bots sepan operar también cuando el mercado cae. El [tercer estudio](BOT-MEJORAS.md) ya midió añadir apuestas a la baja al bot de siempre y no se aceptó. Aquí se hace como un bot aparte, apagado al principio, con sus propios 200 ficticios. La persona decide si lo enciende, con el resultado a la vista.
 
 ## Protocolo, escrito antes de medir (23/12/2026)

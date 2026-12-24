@@ -1,5 +1,7 @@
 # Bot con apalancamiento: protocolo, resultados y límites
 
+> **Desde el 24/12/2026 los bots ya no operan así.** Las reglas actuales están en [BOT-CAMBIO-DE-ESTRATEGIA.md](BOT-CAMBIO-DE-ESTRATEGIA.md). Esto se conserva como historial.
+
 La persona pide un bot que use apalancamiento, con dinero ficticio. Será un segundo bot con su propio presupuesto, al lado del [primero](BOT.md), para poder compararlos.
 
 > **Desde el 24/12/2026 apuesta también a la baja.** Reglas y cifras nuevas en [BOT-DOS-SENTIDOS.md](BOT-DOS-SENTIDOS.md). Las de aquí son solo al alza.

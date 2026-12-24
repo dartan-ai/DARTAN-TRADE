@@ -1,5 +1,7 @@
 # ¿Sirven las reglas del bot para acciones y metales?
 
+> **Desde el 24/12/2026 los bots ya no operan así.** Las reglas actuales están en [BOT-CAMBIO-DE-ESTRATEGIA.md](BOT-CAMBIO-DE-ESTRATEGIA.md). Esto se conserva como historial.
+
 La persona quiere que los bots inviertan en casi todo: Nvidia, SpaceX, Wall Street, metales. Se empieza por el bot «objetivo grande»; los otros tres no cambian, para poder comparar.
 
 ## Protocolo, escrito antes de medir (24/12/2026)

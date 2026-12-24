@@ -1,5 +1,7 @@
 # Bot «rápido»: al estilo de MetaTrader (24/12/2026)
 
+> **Desde el 24/12/2026 los bots ya no operan así.** Las reglas actuales están en [BOT-CAMBIO-DE-ESTRATEGIA.md](BOT-CAMBIO-DE-ESTRATEGIA.md). Esto se conserva como historial.
+
 La persona pregunta por qué los bots no hacen lo que hace la gente que gana mucho en un momento con muy poco dinero. Este bot aparte lo imita con 500 ficticios: euro, libra, dólar australiano y oro, todos contra el dólar, con operaciones de 15 minutos como mucho y hasta x500.
 
 ## Qué hace

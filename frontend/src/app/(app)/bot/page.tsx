@@ -15,7 +15,7 @@ function Compare({ bots, which, onChange }: { bots: BotView[]; which: BotId; onC
       {bots.map((b) => (
         <button
           key={b.id} type="button" aria-pressed={which === b.id} onClick={() => onChange(b.id)}
-          className={cx("figures min-w-0 rounded-2xl border p-4 text-left transition-colors lg:p-5", which === b.id ? "border-brand bg-panel" : "border-line bg-panel/50 hover:bg-panel")}
+          className={cx("figures flex min-w-0 flex-col items-stretch justify-start rounded-2xl border p-4 text-left transition-colors lg:p-5", which === b.id ? "border-brand bg-panel" : "border-line bg-panel/50 hover:bg-panel")}
         >
           <span className="flex flex-wrap items-center justify-between gap-x-3">
             <span className="font-semibold">{NAMES[b.id]}{b.leverage > 1 && ` x${b.leverage}`}</span>

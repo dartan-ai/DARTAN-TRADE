@@ -1,5 +1,7 @@
 # Que aprendan mejor: protocolo escrito antes de medir (24/12/2026)
 
+> **Desde el 24/12/2026 los bots ya no operan así.** Las reglas actuales están en [BOT-CAMBIO-DE-ESTRATEGIA.md](BOT-CAMBIO-DE-ESTRATEGIA.md). Esto se conserva como historial.
+
 **Qué falló.** El repaso de «objetivo grande» simula una sola cuenta con x5 y 12 monedas durante 30 días. A las 11:08 daba 646 a una forma y seis horas después 435 a la misma: es casi todo azar.
 
 **Formas de aprender que se prueban, y ninguna más:**

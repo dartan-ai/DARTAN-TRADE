@@ -1,5 +1,7 @@
 # Bot automático: método, resultados y límites
 
+> **Desde el 24/12/2026 los bots ya no operan así.** Las reglas actuales están en [BOT-CAMBIO-DE-ESTRATEGIA.md](BOT-CAMBIO-DE-ESTRATEGIA.md). Esto se conserva como historial.
+
 El bot compra y vende solo en la cuenta simulada, con precios reales y dinero ficticio. No puede enviar órdenes reales.
 
 **No está demostrado que gane dinero de forma estable.** Con 200, lo medido son céntimos al día, no cientos de euros.

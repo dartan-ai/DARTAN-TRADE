@@ -409,7 +409,7 @@ class SimService:
     async def tick(self) -> None:
         """Cada segundo: liquidación, límites de pérdida y financiación."""
         async with self._sessions() as db:
-            users = list((await db.scalars(select(self.Trade.user_id).where(self.Trade.status == "open").distinct())).all())
+            users = list((await db.scalars(select(self.Bot.user_id))).all())
         for user_id in users:
             async with self._locks[user_id]:
                 if not await self._renew(user_id):
@@ -417,7 +417,7 @@ class SimService:
                     await self._over(user_id)
 
     async def _renew(self, user_id: int) -> bool:
-        """Si lo que tiene lo abrió con otras reglas, lo cierra y empieza otro intento: así las cifras no se mezclan."""
+        """Si este intento operó con otras reglas, cierra lo que quede y empieza otro: así las cifras no se mezclan."""
         c, trades = await self._load(user_id)
         if all(t.seen.get("how") == self.HOW for t in trades):
             return False
