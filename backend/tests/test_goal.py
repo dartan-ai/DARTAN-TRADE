@@ -172,3 +172,32 @@ async def test_emergency_stop_closes_it(client, ctx, bars4):
     assert b["open"] == [] and not b["enabled"] and len(b["learned"]) == 1
     b = (await client.post(f"{URL}/restart")).json()
     assert b["attempts"][0]["result"] == "manual" and b["attempt"] == 2
+
+
+async def test_it_says_when_it_has_not_looked_at_the_market(client, ctx, provider, bars4, market):  # noqa: F811
+    await client.put(URL, json={"enabled": True})
+    await bars4()
+    await ctx.goal.step()
+    assert (await view(client))["late_since"] is None
+    seen_at = market.now[0]
+    market.now[0] += 600  # diez minutos sin que nadie llame al bot
+    assert (await view(client))["late_since"] == seen_at
+    for s in ("BTC/USD", "ETH/USD"):
+        await set_price(ctx, provider, s, provider.prices[s])
+    await ctx.goal.step()
+    assert (await view(client))["late_since"] is None
+
+
+async def test_one_failing_bot_does_not_stop_the_others(ctx, monkeypatch):
+    done = []
+
+    async def bad():
+        raise RuntimeError("roto")
+
+    async def good():
+        done.append(1)
+
+    monkeypatch.setattr(ctx.bot, "step", bad)
+    monkeypatch.setattr(ctx.goal, "step", good)
+    await ctx.live._each("step")
+    assert done == [1]

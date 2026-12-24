@@ -77,6 +77,21 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           if ((Get-NetTCPConnection -LocalPort 55055 -State Listen).LocalAddress -ne "127.0.0.1") { throw "Escucha fuera de este PC" }
           Invoke-RestMethod http://localhost:55055/api/auth/setup -Method Post -ContentType application/json -Body '{"username":"prueba","password":"clave-de-prueba-1"}'
+      - name: Se recupera sola si se cae
+        run: |
+          foreach ($n in "api", "web") {
+            $p = Get-Content .local/procesos.json -Raw | ConvertFrom-Json | ForEach-Object { $_ } | Where-Object { $_.nombre -eq $n }
+            taskkill.exe /PID $p.id /T /F
+            for ($i = 0; $i -lt 90; $i++) {
+              Start-Sleep 1
+              $q = Get-Content .local/procesos.json -Raw | ConvertFrom-Json | ForEach-Object { $_ } | Where-Object { $_.nombre -eq $n }
+              if ($q.id -ne $p.id) { try { Invoke-RestMethod http://localhost:55055/api/health; break } catch { } }
+            }
+            if ($i -eq 90) { Get-Content .local/vigilante*.log; throw "No recupera: $n" }
+          }
+          powershell -File scripts/windows.ps1 parar
+          Start-Sleep 40
+          if (Get-NetTCPConnection -LocalPort 55055, 55056 -State Listen -ErrorAction SilentlyContinue) { throw "Vuelve a arrancar después de pararla" }
       - name: También desde el móvil
         run: |
           powershell -File scripts/windows.ps1 iniciar -Movil -SinNavegador

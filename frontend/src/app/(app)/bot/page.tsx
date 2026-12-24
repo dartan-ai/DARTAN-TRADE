@@ -4,9 +4,9 @@ import { useState } from "react";
 import { Daily } from "@/components/bot/daily";
 import { Goal } from "@/components/bot/goal";
 import { Practice } from "@/components/bot/practice";
-import { cx, Page, Result } from "@/components/ui";
+import { cx, Notice, Page, Result } from "@/components/ui";
 import { useBot, useGoal, useLeverage, usePractice } from "@/lib/api";
-import { money, num, pct, tone } from "@/lib/format";
+import { money, num, pct, shortDateTime, tone } from "@/lib/format";
 import type { DailyView, GoalView, PracticeView } from "@/lib/types";
 
 type Which = "goal" | "plain" | "leveraged" | "practice";
@@ -40,6 +40,20 @@ function Compare({ goal, plain, lev, practice, which, onChange }: { goal: GoalVi
   );
 }
 
+function Late({ bots }: { bots: [string, { late_since: number | null }][] }) {
+  const late = bots.filter(([, b]) => b.late_since !== null);
+  if (!late.length) return null;
+  const since = Math.min(...late.map(([, b]) => b.late_since!));
+  return (
+    <div className="mb-5">
+      <Notice kind="warning">
+        {late.length === 1 ? `El bot «${late[0]![0]}» lleva sin mirar el mercado` : "Hay bots que llevan sin mirar el mercado"} desde {shortDateTime(new Date(since * 1000).toISOString())}
+        {late.length > 1 && `: ${late.map(([n]) => n).join(", ")}`}. Suele ser un corte de Internet o de Kraken, y vuelve solo cuando se arregla. Si dura más de una hora, reinicia la aplicación en el PC.
+      </Notice>
+    </div>
+  );
+}
+
 export default function BotPage() {
   const goal = useGoal(), plain = useBot(), leverage = useLeverage(), practice = usePractice();
   const [which, setWhich] = useState<Which>("goal");
@@ -51,6 +65,7 @@ export default function BotPage() {
       <Result of={query}>
         {({ g, b, l, p }) => (
           <>
+            <Late bots={[["Objetivo grande", g], ["Sin apalancar", b], ["Apalancado", l], ["De prácticas", p]]} />
             <Compare goal={g} plain={b} lev={l} practice={p} which={which} onChange={setWhich} />
             {which === "goal" ? <Goal b={g} /> : which === "practice" ? <Practice b={p} /> : <Daily key={which} b={which === "plain" ? b : l} />}
           </>

@@ -782,6 +782,8 @@ export interface BotReading {
 
 /** Lo que tienen en común los bots. */
 export interface BotBase {
+  /** Segundos desde 1970 en que miró el mercado por última vez, si hace demasiado. */
+  late_since: number | null;
   enabled: boolean;
   budget: number;
   daily_loss_pct: number;
