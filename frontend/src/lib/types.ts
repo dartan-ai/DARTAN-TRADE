@@ -591,9 +591,36 @@ export interface DayFacts {
   conclusions: Conclusion[];
 }
 
+export interface Upcoming {
+  at: number;
+  kind: string;
+  title: string;
+  url: string | null;
+  asset: string | null;
+  sure: boolean;
+}
+
+export interface Growing {
+  kind: "asset" | "word";
+  name: string;
+  accounts: number;
+  times: number;
+  example?: string;
+  url?: string;
+}
+
+export interface SocialReview extends DayFacts {
+  from: number;
+  until: number;
+}
+
 export interface SocialView {
   disabled: string | null;
   days: DayFacts[];
+  reviews: SocialReview[];
+  review_track: SocialView["track"];
+  agenda: Upcoming[];
+  growing: Growing[];
   track: { days: number; hits: number; enough: boolean; needed: number };
   sources: { key: string; name: string; ok: boolean | null; error: string | null; last_success: number | null }[];
   model: { test: { accuracy: number; baseline_accuracy: number } };

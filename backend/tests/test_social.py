@@ -11,7 +11,8 @@ from sqlalchemy import select
 from app.core.clock import utcnow
 from app.db.models import DailyDigest, SocialPost
 from app.ml.training import CANDIDATES, study
-from app.social import digest, fear, quality
+from app.news.calendar import agenda
+from app.social import digest, fear, quality, trends
 from app.social.service import SocialService
 from app.social.sources import MAX_TEXT, Bluesky, HackerNews, around
 from app.social.tone import model
@@ -215,3 +216,73 @@ class History:
             raise MarketDataUnavailable("no hay")
         d = self.data[symbol]
         return type("H", (), {"rows": [[t, c, c, c, c, 1.0] for t, c in zip(d["time"], d["close"], strict=True)]})()
+
+
+# ---- lo que viene y lo que crece --------------------------------------------------------------
+def test_agenda_gives_local_hours_in_utc_and_only_what_is_near():
+    a = agenda(datetime(2027, 1, 20, tzinfo=UTC), 14)
+    got = {e["kind"]: datetime.fromtimestamp(e["at"], UTC) for e in a}
+    assert got["rates"] == datetime(2027, 1, 27, 19, tzinfo=UTC)  # 14:00 en Nueva York, en invierno
+    assert got["options"] == datetime(2027, 1, 29, 8, tzinfo=UTC)
+    assert [e["asset"] for e in a if not e["sure"]] == ["ETH"] and "jobs" not in got
+    summer = [e for e in agenda(datetime(2027, 7, 10, tzinfo=UTC), 7) if e["kind"] == "inflation"]
+    assert datetime.fromtimestamp(summer[0]["at"], UTC).hour == 12  # 8:30 en verano
+    assert [e["kind"] for e in agenda(datetime(2027, 12, 30, tzinfo=UTC), 7)] == ["options"]
+
+
+def crowd(now: datetime, extra: list[trends.Seen]) -> list[trends.Seen]:
+    usual = [
+        trends.Seen(now - timedelta(days=d, minutes=i), f"u{i}", ["BTC"] if i % 2 else ["ETH"], "people talk about prices", f"u/{d}/{i}")
+        for d in range(6) for i in range(60)
+    ]  # fmt: skip
+    return usual + extra
+
+
+def test_a_topic_grows_with_many_accounts_not_with_one():
+    now = datetime(2026, 12, 24, 12, tzinfo=UTC)
+    many = [trends.Seen(now - timedelta(minutes=i), f"n{i}", ["SOL"], "Validators halted again on mainnet", f"n/{i}") for i in range(12)]
+    found = trends.growing(crowd(now, many), now)
+    assert [(g["kind"], g["accounts"]) for g in found] == [("asset", 12), ("word", 12)] and found[0]["name"] == "SOL"
+    alone = [trends.Seen(p.at, "x", p.assets, p.text, p.url) for p in many]
+    assert trends.growing(crowd(now, alone), now) == []
+    assert trends.growing(many, now) == []  # sin días anteriores no se puede decir que crezca
+
+
+def test_growth_does_not_see_later_comments():
+    now = datetime(2026, 12, 24, 12, tzinfo=UTC)
+    later = [trends.Seen(now + timedelta(minutes=i + 1), f"n{i}", ["SOL"], "Validators halted again", f"n/{i}") for i in range(12)]
+    assert trends.growing(crowd(now, later), now) == [] and "SOL" not in trends.buzz(crowd(now, later), now)
+
+
+async def test_context_is_what_was_known_and_never_fails(ctx):
+    s = service(ctx, [sky(n, f"Bitcoin word {'abcdefghijklmnopqrstuvwxyz'[n] * 4} is a scam for criminals") for n in range(12)])
+    assert "tone" not in await s.context("BTC/USD")  # aún no ha leído nada
+    await s.refresh()
+    await s.take_pulse()
+    c = await s.context("BTC/USD")
+    assert c["posts"] == 12 and c["tone"] < 0 and c["buzz"] is None and json.dumps(c)
+    assert (await s.context("ADA/USD"))["posts"] == 0
+    s._pulse["at"] -= timedelta(hours=2)
+    assert "tone" not in await s.context("BTC/USD")
+    s._pulse = {"at": None}
+    assert await s.context("BTC/USD") == {}
+
+
+async def test_review_is_saved_once_every_four_hours(ctx, provider, client, monkeypatch):
+    end = datetime.fromtimestamp(utcnow().timestamp() // 14400 * 14400, UTC)
+    s = service(ctx, [sky(n, f"Bitcoin story number {'abcdefghijklmnopqrstuvwxyz'[n] * 4}", when=end - timedelta(minutes=30)) for n in range(5)])
+    await s.refresh()
+    assert not await s.review()  # antes hace falta el recuento
+    await s.take_pulse()
+    monkeypatch.setattr("app.social.service.utcnow", lambda: end + timedelta(minutes=16))
+    assert await s.review() and not await s.review()
+    ctx.social = s
+    v = (await client.get("/api/social")).json()
+    assert len(v["reviews"]) == 1 and v["reviews"][0]["social"]["posts"] == 5 and v["reviews"][0]["conclusions"]
+    assert v["review_track"]["days"] == 0 and isinstance(v["agenda"], list) and v["growing"] == []
+
+
+def test_conclusions_name_what_grows_and_what_comes():
+    f = facts() | {"until": 0, "growing": [{"kind": "asset", "name": "SOL", "accounts": 9, "times": 3.2}], "agenda": [{"at": 7200, "title": "Dato", "sure": False}]}
+    t = texts(f)
+    assert "SOL (3,2 veces más" in t["growing"] and "Dato (en 2 h, fecha sin confirmar)" in t["agenda"]

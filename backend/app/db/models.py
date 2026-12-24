@@ -344,6 +344,14 @@ class DailyDigest(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
+class SocialReview(Base):
+    """Recuento de cuatro horas: qué se decía, qué crecía y qué venía. No contiene la cuenta de nadie."""
+
+    __tablename__ = "social_reviews"
+    at: Mapped[datetime] = mapped_column(UTCDateTime, primary_key=True)  # final de las cuatro horas
+    facts: Mapped[dict] = mapped_column(JSON)
+
+
 class Training(Base):
     """Repaso de la IA con todo el histórico: qué se probó y si algo mejoró al modelo en uso."""
 

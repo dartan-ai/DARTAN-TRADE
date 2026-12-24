@@ -27,6 +27,11 @@ def _share(n: int, total: int) -> str:
     return f"{round(100 * n / total)} %"
 
 
+def _when(seconds: float) -> str:
+    days = seconds / 86400
+    return f"en {max(1, round(seconds / 3600))} h" if days < 2 else f"en {round(days)} días"
+
+
 def conclude(f: dict, usual: list[dict]) -> list[dict]:
     """`f` son los hechos del día y `usual` los de los días anteriores, del más reciente al más antiguo."""
     out: list[dict] = []
@@ -75,18 +80,25 @@ def conclude(f: dict, usual: list[dict]) -> list[dict]:
         if old is not None and abs(fear["value"] - old) >= 5:
             text += f" {'Sube' if fear['value'] > old else 'Baja'} desde {old}."
         say("fear", "Miedo y codicia", text + " Fuente: alternative.me.")
+    if f.get("growing"):
+        names = {"asset": "{}", "word": "«{}»"}
+        text = ", ".join(f"{names[g['kind']].format(g['name'])} ({_n(g['times'], 1)} veces más de lo normal)" for g in f["growing"][:4])
+        say("growing", "Empieza a comentarse", f"{text}. Que se hable más no dice hacia dónde irá el precio.")
+    if f.get("agenda"):
+        soon = [f"{e['title']} ({_when(e['at'] - f['until'])}{'' if e['sure'] else ', fecha sin confirmar'})" for e in f["agenda"][:3]]
+        say("agenda", "Qué viene", " · ".join(soon) + ".")
     if s["campaigns"]:
         names = ", ".join(s["campaigns"][:3])
         say("campaign", "Posible campaña", f"Muchos mensajes casi iguales sobre {names}. Puede ser un intento de inflar su precio: desconfía de quien te anime a comprarla.")
     return out
 
 
-def track(days: list[dict]) -> dict:
-    """¿Acertó el ánimo de un día el sentido de Bitcoin al día siguiente? `days` va del más antiguo al más reciente."""
+def track(days: list[dict], flat: float = FLAT) -> dict:
+    """¿Acertó el ánimo de un periodo el sentido de Bitcoin en el siguiente? `days` va del más antiguo al más reciente."""
     hits = total = 0
     for a, b in itertools.pairwise(days):
         mood, move = side(a["social"]["balance"]), b["btc_pct"]
-        if a["next"] != b["day"] or not a["complete"] or not mood or move is None or abs(move) < FLAT:
+        if a["next"] != b["day"] or not a["complete"] or not mood or move is None or abs(move) < flat:
             continue
         total += 1
         hits += (move > 0) == (mood > 0)
