@@ -72,6 +72,9 @@ async def test_stop_and_end_of_the_rise(client, ctx, provider, lev):
     b = await view(client)
     assert [t["exit_label"] for t in b["closed"]] == ["Límite de pérdida"] and -35 < b["closed"][0]["pnl"] < -25
     assert "límite de pérdida" in b["diary"][0]["text"]
+    t, d = b["closed"][0], b["day"]
+    assert t["story"].startswith("Apostó a que subiría y el precio bajó un ") and "falló y perdió" in t["story"] and t["moved"] == pytest.approx(t["qty"] * t["entry_price"])
+    assert (d["closed"], d["wins"]) == (1, 0) and d["pnl"] == pytest.approx(t["pnl"]) and d["costs"] == pytest.approx(t["fees"] + t["funding"]) and "ha ganado en 0" in d["text"]
     await ctx.leverage.step()
     assert (await view(client))["paused"]
     await lev(ETH=1, BTC=1)
@@ -90,7 +93,7 @@ async def test_liquidation_loses_everything_but_never_more(client, ctx, provider
     await ctx.leverage.tick()
     b = await view(client)
     assert b["equity"] == pytest.approx(0, abs=1e-6) and b["liquidated"] and not b["enabled"] and b["open"] == []
-    assert {t["exit_label"] for t in b["closed"]} == {"Liquidada"} and "Liquidado" in b["diary"][0]["text"]
+    assert {t["exit_label"] for t in b["closed"]} == {"Liquidada"} and "Liquidado" in b["diary"][0]["text"] and all("a la fuerza" in t["story"] for t in b["closed"])
     assert (await client.put(URL, json=ON)).status_code == 409
     b = (await client.post(f"{URL}/restart")).json()
     assert b["equity"] == 200 and b["run"] == 2 and b["closed"] == [] and not b["liquidated"]

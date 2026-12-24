@@ -71,6 +71,7 @@ async def test_a_fall_makes_the_short_win_and_the_notebook_keeps_it(client, ctx,
     await hours(ETH=(1, 1), BTC=(1, 0))
     b = await view(client)
     assert b["open"] == [] and {t["exit_label"] for t in b["closed"]} == {"La subida se ha acabado", "La bajada se ha acabado"}
+    assert all(len(t["saw"]) >= 3 and "de costes" in t["story"] for t in b["closed"]) and b["day"]["closed"] == len(b["closed"]) and "La mejor fue" in b["day"]["text"]
     eth = next(t for t in b["closed"] if t["symbol"] == "ETH/USD")
     assert eth["pnl"] == pytest.approx(eth["qty"] * (eth["entry_price"] - eth["exit_price"]) - eth["fees"]) and eth["pnl"] > 1.5
     side = {g["name"]: g for g in b["lessons"]["side"]}

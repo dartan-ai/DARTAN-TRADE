@@ -117,7 +117,7 @@ class Pace:
 
 class FastService(LeverageService):
     Bot, Trade = FastBot, FastTrade
-    LEVELS, BUDGET, NAME, AUDIT = LEVELS, START, "Bot «rápido»", "fast"
+    LEVELS, BUDGET, NAME, AUDIT, TEXTS = LEVELS, START, "Bot «rápido»", "fast", TEXTS
     EVIDENCE = json.loads((Path(__file__).parent / "fast.json").read_text(encoding="utf-8"))
 
     def __init__(self, sessions, market, alerts, eye, currency: str) -> None:
@@ -175,6 +175,9 @@ class FastService(LeverageService):
         return out
 
     # ---- lo que se ve ----------------------------------------------------------------------
+    def _called(self, symbol: str) -> str:
+        return NAMES.get(symbol.split("/")[0], symbol)
+
     async def view(self, user_id: int) -> dict:
         c, trades = await self._load(user_id)
         m, state, now = self._money(c, trades), c.state, self._market._clock()
@@ -187,7 +190,7 @@ class FastService(LeverageService):
         book["coin"] = [g | {"name": NAMES.get(g["name"].split("/")[0], g["name"])} for g in book["coin"]]
         return {
             "enabled": c.enabled, "leverage": c.leverage, "levels": LEVELS, "currency": self._currency, "run": c.run, "ruin": RUIN,
-            **{k: v for k, v in m.items() if k not in ("fresh", "closed")}, "closed": m["closed"][::-1][:50],
+            **{k: v for k, v in m.items() if k not in ("fresh", "closed")}, "closed": m["closed"][::-1][:50], "day": await self._day(user_id, m),
             "attempt": len(attempts) + 1, "attempts": attempts[::-1], "best": max(state.get("best", START), m["equity"]),
             "late_since": self._late(c), "checked_at": state.get("checked_at"), "headline": state.get("headline"), "readings": list(state.get("readings", {}).values()),
             "diary": state.get("diary", []), "market_open": opened, "reopens": None if opened else reopens(now),

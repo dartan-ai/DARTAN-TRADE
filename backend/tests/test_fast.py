@@ -98,6 +98,7 @@ async def test_it_opens_big_and_closes_by_itself(client, ctx, market, eur):  # n
     await ctx.fast.tick()
     b = await view(client)
     assert b["closed"][0]["exit_label"] == "Ganancia buscada" and b["closed"][0]["pnl"] == pytest.approx(14250 * 0.0031 - 1.57, rel=0.02)
+    assert "acertó y ganó" in b["closed"][0]["story"] and b["closed"][0]["saw"] and "ha ganado en 1" in b["day"]["text"]
     balance(b)
     await ctx.fast._decide(1, {EUR: seen(-1)}, {EUR: seen(-1, ("minute", "room"))})
     assert (await view(client))["margin"] == pytest.approx(b["equity"] * 0.6, rel=0.01)

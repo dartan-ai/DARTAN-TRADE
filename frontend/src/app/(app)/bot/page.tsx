@@ -17,11 +17,11 @@ const sides = (b: DailyView) => (b.both ? ", al alza y a la baja" : ", solo al a
 
 function Compare({ fast, goal, plain, lev, practice, which, onChange }: { fast: FastView; goal: GoalView; plain: DailyView; lev: DailyView; practice: PracticeView; which: Which; onChange: (w: Which) => void }) {
   const cards = [
-    { id: "fast" as const, name: `Rápido x${fast.leverage}`, b: fast, text: `Divisas y oro, en operaciones de minutos. Va por el intento ${fast.attempt}.` },
-    { id: "goal" as const, name: "Objetivo grande", b: goal, text: `Quiere llegar a ${num(goal.goal, 0)}. Va por el intento ${goal.attempt}.` },
-    { id: "plain" as const, name: "Sin apalancar", b: plain, text: `Mueve solo lo que pone${sides(plain)}.` },
-    { id: "leveraged" as const, name: `Apalancado x${lev.leverage}`, b: lev, text: `Mueve ${lev.leverage} veces lo que pone${sides(lev)}.` },
-    { id: "practice" as const, name: "De prácticas", b: practice, text: "Hace apuestas pequeñas, al alza y a la baja." },
+    { id: "fast" as const, name: `Rápido x${fast.leverage}`, b: fast, text: `Divisas y oro, en operaciones de minutos. Va por el intento ${fast.attempt}. No aprende todavía.` },
+    { id: "goal" as const, name: "Objetivo grande", b: goal, text: `Quiere llegar a ${num(goal.goal, 0)}. Va por el intento ${goal.attempt}. Aprende cómo entrar.` },
+    { id: "plain" as const, name: "Sin apalancar", b: plain, text: `Mueve solo lo que pone${sides(plain)}. No aprende.` },
+    { id: "leveraged" as const, name: `Apalancado x${lev.leverage}`, b: lev, text: `Mueve ${lev.leverage} veces lo que pone${sides(lev)}. No aprende.` },
+    { id: "practice" as const, name: "De prácticas", b: practice, text: "Hace apuestas pequeñas, al alza y a la baja. Aprende cuánto apostar." },
   ];
   return (
     <div role="group" aria-label="Elige qué bot quieres ver" className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">

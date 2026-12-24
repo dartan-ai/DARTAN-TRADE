@@ -56,7 +56,7 @@ def bet_size(checks: int, seen: list[tuple[int, float]]) -> float:
 
 class PracticeService(LeverageService):
     Bot, Trade = PracticeBot, PracticeTrade
-    TF = "1h"
+    TF, TEXTS = "1h", TEXTS
     LEVELS, NAME, AUDIT = (1,), "Bot de prácticas", "practice"
     EVIDENCE = json.loads((Path(__file__).parent / "practice.json").read_text(encoding="utf-8"))
 

@@ -52,7 +52,7 @@ def label(symbol: str) -> str:
 
 
 class GoalService(PracticeService):
-    Bot, Trade, TF = GoalBot, GoalTrade, "4h"
+    Bot, Trade, TF, TEXTS = GoalBot, GoalTrade, "4h", TEXTS
     BUDGET, LEVELS = START, (ways.LEVERAGE,)
     NAME, AUDIT = "Bot «objetivo grande»", "goal"
     EVIDENCE = json.loads((Path(__file__).parent / "goal.json").read_text(encoding="utf-8"))
@@ -62,6 +62,9 @@ class GoalService(PracticeService):
         self._history, self._studied = history, {}
 
     # ---- lo que se ve -------------------------------------------------------------------
+    def _called(self, symbol: str) -> str:
+        return label(symbol)
+
     async def view(self, user_id: int) -> dict:
         out = await LeverageService.view(self, user_id)
         c, _ = await self._load(user_id)
