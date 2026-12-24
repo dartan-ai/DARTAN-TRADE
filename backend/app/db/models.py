@@ -276,6 +276,30 @@ class GoalTrade(SimTrade, Base):
     )
 
 
+class Forecast(Base):
+    """Lo que la IA esperaba de cada ocasión y cómo acabó. Nadie opera con esto."""
+
+    __tablename__ = "forecasts"
+    __table_args__ = (UniqueConstraint("bar", "symbol", "side"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    bar: Mapped[int] = mapped_column(BigInteger)  # apertura de la vela en la que habría entrado
+    symbol: Mapped[str] = mapped_column(String(30))
+    side: Mapped[int] = mapped_column(Integer)
+    checks: Mapped[int] = mapped_column(Integer)
+    seen: Mapped[list] = mapped_column(JSON)
+    stop: Mapped[float] = mapped_column(Float)
+    expected: Mapped[float] = mapped_column(Float)  # en tanto por uno, sin apalancar y con costes
+    way: Mapped[bool] = mapped_column(Boolean)  # si la forma de entrar de entonces también habría entrado
+    late: Mapped[bool] = mapped_column(Boolean)  # calculada después, porque el PC estaba apagado
+    status: Mapped[str] = mapped_column(String(8), default="open")
+    entry: Mapped[float | None] = mapped_column(Float)
+    exit: Mapped[float | None] = mapped_column(Float)
+    reason: Mapped[str | None] = mapped_column(String(20))
+    result: Mapped[float | None] = mapped_column(Float)
+    closed_bar: Mapped[int | None] = mapped_column(BigInteger)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
 class FastBot(SimBot, Base):
     __tablename__ = "fast_bots"
 

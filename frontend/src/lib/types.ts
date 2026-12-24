@@ -836,6 +836,28 @@ export interface LeverageTrade {
   saw?: string[];
 }
 
+interface ForecastSide {
+  trades: number;
+  wins: number;
+  mean_pct: number;
+}
+
+/** La IA a prueba: predice y no opera. */
+export interface ForecastView {
+  needed: number;
+  closed: number;
+  open: number;
+  since: number | null;
+  over: boolean;
+  passed: boolean;
+  headline: string;
+  ai: ForecastSide | null;
+  way: ForecastSide | null;
+  diff_pct: number | null;
+  error_pct: number | null;
+  recent: { id: number; symbol: string; side: 1 | -1; at: number; expected_pct: number; ai: boolean; way: boolean; late: boolean; result_pct: number | null }[];
+}
+
 /** Lo cerrado en las últimas 24 horas. */
 export interface BotDay {
   closed: number;
