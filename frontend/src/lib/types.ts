@@ -21,6 +21,9 @@ export interface Quote {
   fresh?: boolean;
 }
 
+export type AssetGroup = "crypto" | "stock" | "fund" | "metal" | "forex";
+export interface Asset { symbol: string; providers: string[]; group: AssetGroup; name: string | null }
+
 export type Trend = "up" | "down" | "range";
 export type Bias = "bullish" | "bearish" | "neutral";
 export type Side = "long" | "short";
@@ -780,6 +783,7 @@ export interface BotBase {
 export interface LeverageTrade {
   id: number;
   symbol: string;
+  side: 1 | -1;
   status: "open" | "closed";
   leverage: number;
   qty: number;
@@ -832,6 +836,37 @@ export interface LeverageView extends BotBase {
     levels: { leverage: number; own: LevelResult; new: LevelResult }[];
     minute: { plain: MinuteResult; leveraged: MinuteResult };
   };
+}
+
+export interface LessonGroup {
+  name: string;
+  trades: number;
+  wins: number;
+  pnl: number;
+  fees: number;
+}
+
+interface PracticePeriod {
+  final: number;
+  drawdown_pct: number;
+  worst_day_pct: number;
+  trades_day: number;
+  win_pct: number;
+  fees: number;
+}
+
+export interface PracticeView extends Omit<BotBase, "now" | "minute" | "readings"> {
+  run: number;
+  moved: number;
+  fees: number;
+  funding: number;
+  liquidated: boolean;
+  open: LeverageTrade[];
+  closed: LeverageTrade[];
+  fee_pct: number;
+  readings: { symbol: string; up: number; down: number; action: BotReading["action"]; text: string; price: number; checks: string[] }[];
+  lessons: { total: Omit<LessonGroup, "name">; side: LessonGroup[]; clear: LessonGroup[]; coin: LessonGroup[] };
+  evidence: { budget: number; last: PracticePeriod; past: PracticePeriod };
 }
 
 export interface BotView extends BotBase {

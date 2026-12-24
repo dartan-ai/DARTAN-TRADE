@@ -2,7 +2,7 @@
 
 Plataforma de análisis de mercado, señales explicables y simulación de operaciones con criptomonedas.
 
-> Herramienta de análisis y simulación. No es asesoramiento financiero, no promete rentabilidad y esta versión **no puede enviar órdenes reales**: no contiene ese código ni pide claves API.
+> Herramienta de análisis y simulación. No es asesoramiento financiero, no promete rentabilidad y esta versión **no puede enviar órdenes reales**: no pide claves API y el envío a Kraken está sin conectar.
 
 ## Qué funciona en esta versión
 
@@ -15,7 +15,7 @@ Plataforma de análisis de mercado, señales explicables y simulación de operac
 | Estrategias (13), Probar con el pasado | Funciona |
 | Movimientos fuertes (avisa de subidas y bajadas grandes y dice qué ha solido pasar después) | Funciona. Solo informa: operarlos perdió dinero en las 10 pruebas |
 | Análisis con IA, Noticias | Funciona |
-| Qué dice la gente (lee Bluesky y Hacker News y saca conclusiones cada día) | La lectura en directo está sin comprobar. Solo informa: en las pruebas no hizo ganar más al bot |
+| Qué dice la gente (lee Bluesky y Hacker News y saca conclusiones cada día) | Funciona. Solo informa: en las pruebas no hizo ganar más al bot |
 | Repaso semanal de la IA del bot con todo el histórico | Funciona. Solo informa: no cambia el bot por su cuenta |
 | App Android para usarla desde el móvil | Funciona en la misma wifi que el PC |
 | Avisos por Telegram, conectados desde Ajustes | Funciona contra un servidor de prueba. Falta comprobarlo con una cuenta real |
@@ -23,6 +23,8 @@ Plataforma de análisis de mercado, señales explicables y simulación de operac
 | Trading real | Solo el modo de trabajo y la lista de requisitos. No puede enviar órdenes |
 
 Los datos vienen de **Kraken**, con los datos públicos de **Binance** como respaldo. Ninguno necesita cuenta. El histórico largo del backtesting sale de Binance (BTC/USDT, por ejemplo), porque Kraken solo publica las últimas 720 velas. La capitalización y la dominancia vienen de CoinGecko.
+
+También hay **acciones, índices, metales y divisas**, con los precios públicos de Kraken. Las acciones y los fondos son tokens que siguen el precio del original (xStocks): se negocian con la bolsa cerrada, muchos tienen poco volumen y pueden separarse algo del precio oficial. Las divisas son el euro, la libra y el dólar australiano frente al dólar.
 
 Las noticias se leen de los canales RSS públicos de CoinDesk, Cointelegraph, Decrypt, la Reserva Federal, el Banco Central Europeo y la SEC. Para no consultarlos, pon `DARTAN_NEWS_ENABLED=false` en `.env`. Si vas a comercializar la aplicación, revisa antes las condiciones de uso de cada medio.
 
@@ -144,6 +146,7 @@ Para ejecutar las del backend sobre PostgreSQL y Redis, define `DARTAN_TEST_DATA
 - Ni las señales ni las estrategias han demostrado ventaja después de costes: los resultados están en [docs/FASE-2.md](docs/FASE-2.md). La confluencia mide coincidencia de evidencias, no probabilidad de acierto.
 - **AI Intelligence no predice si el precio subirá o bajará:** en los siete casos medidos ningún modelo superó a la referencia. Sí mejora la estimación de cuánto puede moverse. Las cifras están en [docs/FASE-3.md](docs/FASE-3.md).
 - **El bot automático no garantiza ganancias.** Con 200 habría perdido 4,78 en el último año y ganado 107,57 entre 2022 y 2025, con bajadas de hasta el 28 %. Método y cifras en [docs/BOT.md](docs/BOT.md).
+- **El bot de prácticas opera para coger experiencia, no para ganar.** En las pruebas del último año dejó 200 en 112. Método en [docs/BOT-PRACTICAS.md](docs/BOT-PRACTICAS.md).
 - **El bot apalancado puede perderlo todo.** Ningún nivel pasó la prueba de prudencia; empieza en x2, el más bajo. Cifras en [docs/BOT-APALANCADO.md](docs/BOT-APALANCADO.md) y, sobre comprar en cualquier minuto, en [docs/BOT-MINUTO.md](docs/BOT-MINUTO.md).
 - El sentimiento solo entiende titulares en inglés y acierta alrededor del 68 %. No interviene en las señales ni en las estrategias.
 - Una estrategia activada solo opera con el servidor encendido. Si una señal llega tarde, se descarta.

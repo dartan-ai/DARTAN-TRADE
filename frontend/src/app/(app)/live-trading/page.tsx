@@ -30,7 +30,7 @@ function Modes() {
         ))}
         <li className="rounded-xl border border-dashed border-line p-4">
           <p className="font-semibold text-soft">Dinero real <span className="ml-1 text-xs font-medium text-caution">No disponible</span></p>
-          <p className="mt-0.5 text-sm text-soft">La aplicación no contiene código para enviar órdenes a un exchange ni te pide claves. Nada de lo que pulses aquí mueve dinero de verdad.</p>
+          <p className="mt-0.5 text-sm text-soft">La conexión con Kraken se está construyendo y solo se ha probado contra un Kraken de mentira. La aplicación no la usa ni te pide claves, así que nada de lo que pulses aquí mueve dinero de verdad.</p>
         </li>
       </ul>
       {set.error && <div className="mt-3"><Notice kind="error">{set.error.message}</Notice></div>}

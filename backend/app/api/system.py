@@ -94,6 +94,9 @@ async def backup_file(name: str, ctx: Ctx, user: CurrentUser, db: Db) -> FileRes
     return FileResponse(path, filename=name, media_type="application/octet-stream")
 
 
+PING_SECONDS = 5  # el navegador da la conexión por muerta tras 15 s sin noticias
+
+
 @router.websocket("/ws")
 async def stream(ws: WebSocket) -> None:
     ctx = ws.app.state.container
@@ -114,7 +117,7 @@ async def stream(ws: WebSocket) -> None:
             await ws.send_json({"topic": "quotes", "data": [q.as_dict() for q in ctx.market.quotes.values()]})
             while True:
                 try:
-                    msg = await asyncio.wait_for(queue.get(), timeout=20)
+                    msg = await asyncio.wait_for(queue.get(), timeout=PING_SECONDS)
                 except TimeoutError:
                     async with ctx.sessions() as db:
                         if await user_from_token(db, token) is None:

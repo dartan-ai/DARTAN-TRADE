@@ -12,6 +12,7 @@ from app.backtest.report import render
 from app.core.clock import utcnow
 from app.core.errors import DartanError
 from app.db.models import Backtest, PaperAccount, RiskSettings
+from app.market.groups import SYMBOL
 from app.paper.service import PaperService
 from app.strategies.library import STRATEGIES
 
@@ -19,7 +20,7 @@ router = APIRouter(prefix="/backtests", tags=["backtests"])
 
 
 class RunBody(BaseModel):
-    symbol: str = Field(pattern=r"^[A-Z0-9]{1,15}/[A-Z0-9]{2,6}$")
+    symbol: str = Field(pattern=SYMBOL)
     timeframe: Literal["15m", "30m", "1h", "4h", "1d"]
     method: Literal["fixed", "oos", "walk_forward"] = "walk_forward"
     start: date

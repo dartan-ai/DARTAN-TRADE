@@ -8,6 +8,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field, model_validator
 
 from app.api.deps import Ctx, CurrentUser, Db
+from app.market.groups import SYMBOL
 from app.paper.service import OrderRequest, Prepared
 from app.paper.stats import max_drawdown, trade_stats
 
@@ -17,7 +18,7 @@ Positive = Field(gt=0, le=Decimal("1e12"), allow_inf_nan=False)
 
 class OrderBody(BaseModel):
     client_order_id: str = Field(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9-]+$")
-    symbol: str = Field(pattern=r"^[A-Z0-9]{1,15}/[A-Z0-9]{2,6}$")
+    symbol: str = Field(pattern=SYMBOL)
     stop_loss: Decimal = Positive
     take_profit: Decimal | None = Field(default=None, gt=0, le=Decimal("1e12"))
     trailing_pct: float | None = Field(default=None, ge=0.1, le=50)

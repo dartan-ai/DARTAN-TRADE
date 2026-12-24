@@ -3,8 +3,9 @@
 import { Check, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { AssetName } from "@/components/asset-logo";
+import { LivePrice } from "@/components/market";
 import { cx, Empty, Notice, Panel, Toggle } from "@/components/ui";
-import { ago, pct, price, shortDateTime } from "@/lib/format";
+import { ago, pct, shortDateTime } from "@/lib/format";
 import type { BotBase } from "@/lib/types";
 
 function Coin({ b, c, calm }: { b: BotBase; c: BotBase["now"]["coins"][number]; calm: boolean }) {
@@ -22,7 +23,7 @@ function Coin({ b, c, calm }: { b: BotBase; c: BotBase["now"]["coins"][number]; 
           </span>
           <span className="figures ml-auto text-right">
             <span className={cx("block text-sm font-medium", cls)}>{text}</span>
-            <span className="block text-xs text-faint">{price(c.price)}</span>
+            <span className="block text-xs text-faint"><LivePrice symbol={c.symbol} fallback={c.price} /></span>
           </span>
         </summary>
         <div className="space-y-2 px-4 pb-4 text-sm lg:px-5">
@@ -58,7 +59,7 @@ export function Watching({ b }: { b: BotBase }) {
   );
 }
 
-export function Diary({ b }: { b: BotBase }) {
+export function Diary({ b }: { b: Pick<BotBase, "diary"> }) {
   if (!b.diary.length) return <Empty>Aquí contará cada cosa que haga y por qué.</Empty>;
   return (
     <ul className="max-h-96 overflow-y-auto">

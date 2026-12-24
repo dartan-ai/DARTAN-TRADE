@@ -11,6 +11,8 @@ const define = <K extends string>(t: Record<K, Term>) => t;
 
 export const TERMS = define({
   cripto: { name: "Criptomoneda", aka: "activo, moneda, BTC, ETH", text: "Dinero digital cuyo precio cambia a todas horas, también de noche y en fin de semana. Bitcoin (BTC) y Ethereum (ETH) son las más conocidas." },
+  accion: { name: "Acción tokenizada", aka: "acciones, bolsa, xStocks, fondo, índice, Apple, Tesla, S&P 500", text: "Un token de Kraken que sigue el precio de una acción o de un fondo. No es la acción en sí, y puede separarse un poco de su precio oficial, sobre todo con la bolsa cerrada." },
+  divisa: { name: "Divisa", aka: "forex, euro, libra, dólar", text: "La moneda de un país. EUR/USD dice cuántos dólares cuesta un euro. Se mueve mucho menos que una criptomoneda." },
   par: { name: "BTC/USD", aka: "par, mercado", text: "Cuántos dólares cuesta un bitcoin. La primera parte es lo que compras y la segunda, con qué lo pagas." },
   variacion: { name: "Variación", aka: "var., 24 h", text: "Cuánto ha subido o bajado el precio en un tiempo. Verde con + es que ha subido; rojo con −, que ha bajado." },
   volumen: { name: "Volumen", aka: "negociado", text: "Cuánto dinero se ha comprado y vendido. Un movimiento con mucho volumen lo respalda más gente." },
@@ -73,7 +75,7 @@ export const TERMS = define({
 export type TermId = keyof typeof TERMS;
 
 export const GROUPS: { title: string; terms: TermId[] }[] = [
-  { title: "Lo básico", terms: ["cripto", "par", "variacion", "volumen", "capitalizacion", "exchange", "volatilidad"] },
+  { title: "Lo básico", terms: ["cripto", "accion", "divisa", "par", "variacion", "volumen", "capitalizacion", "exchange", "volatilidad"] },
   { title: "Comprar y vender", terms: ["ficticio", "posicion", "cerrar", "stop", "objetivo", "trailing", "comision", "spread", "deslizamiento", "r"] },
   { title: "Cuidar el dinero", terms: ["riesgo", "exposicion", "correlacion", "drawdown", "breaker", "apalancamiento", "liquidacion", "financiacion"] },
   { title: "Leer el gráfico", terms: ["vela", "temporalidad", "tendencia", "soporte", "ema", "rsi", "macd", "bollinger", "vwap", "atr", "adx", "obv", "fibonacci"] },

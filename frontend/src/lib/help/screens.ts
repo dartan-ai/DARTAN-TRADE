@@ -26,20 +26,20 @@ export const SCREENS: Record<string, ScreenHelp> = {
   },
   "/markets": {
     name: "Precios",
-    what: "Los precios de todas las criptomonedas y tu lista de favoritas, que es la que vigila la aplicación.",
+    what: "Los precios de criptomonedas, acciones, índices, metales y divisas, y tu lista de favoritos, que es la que vigila la aplicación.",
     steps: [
-      "Escribe un nombre en el buscador, por ejemplo BTC.",
-      "Pulsa «Añadir» para ponerla en tu lista. Caben 30.",
+      "Elige un grupo, como «Acciones», o escribe un nombre en el buscador, por ejemplo BTC o Apple.",
+      "Pulsa «Añadir» para ponerlo en tu lista. Caben 30.",
       "Pulsa su nombre para abrir el gráfico.",
     ],
     careful: "Las monedas con poco volumen son más difíciles de vender a buen precio. Para aprender, empieza con BTC o ETH.",
-    terms: ["par", "variacion", "volumen", "spread", "temporalidad", "tendencia"],
+    terms: ["accion", "divisa", "par", "variacion", "volumen", "spread", "temporalidad", "tendencia"],
   },
   "/charts": {
     name: "Gráfico",
     what: "La historia del precio en un dibujo. Hacia la derecha pasa el tiempo; hacia arriba, sube el precio.",
     steps: [
-      "Elige la criptomoneda arriba a la izquierda.",
+      "Elige el activo arriba a la izquierda.",
       "Elige cuánto dura cada vela. Para empezar, 4h o 1d se leen mejor que 1m.",
       "Mira primero el rumbo general: si sube, baja o va de lado.",
       "Añade líneas en «Indicadores», de una en una. Más líneas no aciertan más.",
@@ -100,7 +100,7 @@ export const SCREENS: Record<string, ScreenHelp> = {
     name: "Practicar",
     what: "Aquí compras y vendes con dinero ficticio, para aprender sin perder el tuyo.",
     steps: [
-      "Elige una criptomoneda, por ejemplo BTC.",
+      "Elige qué comprar, por ejemplo BTC. También hay acciones, índices, metales y divisas.",
       "Pulsa «Rellenar los dos precios por mí»: pone el límite de pérdida y el objetivo.",
       "Deja vacío «Dinero que quieres gastar» y se calcula solo para no arriesgar de más. Si prefieres decidirlo tú, escribe un importe.",
       "Lee lo que perderías si llega al límite y lo que ganarías si llega al objetivo. Si te avisa de que el objetivo está demasiado cerca, súbelo. Si te parece bien, pulsa «Comprar en simulación».",
@@ -178,15 +178,16 @@ export const SCREENS: Record<string, ScreenHelp> = {
   },
   "/bot": {
     name: "Bot automático",
-    what: "Dos programas que compran y venden solos, siempre con dinero ficticio. Los dos siguen las mismas reglas; el apalancado mueve más dinero del que pone.",
+    what: "Tres programas que operan solos, siempre con dinero ficticio. Los dos primeros siguen las mismas reglas y el apalancado mueve más dinero del que pone. El de prácticas opera cada hora, al alza y a la baja, para coger experiencia.",
     steps: [
       "Arriba eliges qué bot quieres ver y comparas cuánto dinero tiene cada uno.",
       "Enciéndelo con el interruptor. En «Ajustes» decides su dinero y su tope de pérdida diaria.",
       "En «Qué ve ahora mismo» tienes cada criptomoneda, revisada cada minuto, y cuántas condiciones le faltan. Que pasen días sin comprar es normal.",
       "En el apalancado, elige el nivel en «Cuánto apalancamiento». Debajo tienes lo que habría pasado con cada uno.",
+      "En el de prácticas, «Su cuaderno» resume cómo le sale cada tipo de operación.",
       "Para pararlo del todo, pulsa «Vender todo y apagar». Solo aparece si tiene algo comprado.",
     ],
-    careful: "No está demostrado que ninguno de los dos gane dinero, y el apalancado puede perderlo todo. El tope diario frena las compras, pero no vende lo que ya tienen. El PC tiene que estar encendido para que trabajen.",
+    careful: "No está demostrado que ninguno gane dinero, y el apalancado puede perderlo todo. El de prácticas perdió en las pruebas. El tope diario frena las compras, pero no vende lo que ya tienen. El PC tiene que estar encendido para que trabajen.",
     terms: ["estrategia", "apalancamiento", "liquidacion", "financiacion", "stop", "comision", "azar"],
   },
   "/strategies": {

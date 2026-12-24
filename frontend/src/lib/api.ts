@@ -1,8 +1,9 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSpeed } from "./prefs";
 import type {
-  Account, AlertEvent, AlertKind, AlertRule, Analysis, BacktestDetail, Backups, BotView, LeverageView, InsightDetail, InsightRow, MovesView, NewsRow, NewsSummary, BacktestRow, CandleData, Overview, Quote, Risk, Side, Signal, SocialPost, SocialView, Status, StrategyInfo, Timeframe, Trades, TrainingView, WatchRow,
+  Account, Asset, AssetGroup, AlertEvent, AlertKind, AlertRule, Analysis, BacktestDetail, Backups, BotView, LeverageView, PracticeView, InsightDetail, InsightRow, MovesView, NewsRow, NewsSummary, BacktestRow, CandleData, Overview, Quote, Risk, Side, Signal, Status, StrategyInfo, Timeframe, Trades, WatchRow, SocialPost, SocialView, TrainingView,
 } from "./types";
 
 export class ApiError extends Error {
@@ -68,17 +69,19 @@ export const useWatchlist = (tf: Timeframe) =>
     refetchInterval: (q) => (q.state.data?.some((r) => !r.trend && !r.error) ? 3 * s : 30 * s),
     placeholderData: (p) => p,
   });
-export const useMarkets = (search: string) =>
+/** Con texto de búsqueda se mira en todos los grupos: quien busca «Apple» no tiene por qué saber en cuál está. */
+export const useMarkets = (search: string, group: AssetGroup) =>
   useQuery({
-    queryKey: ["markets", search],
-    queryFn: () => api<{ total: number; rows: Quote[] }>(`/market/list${query({ search, limit: 200 })}`),
+    queryKey: ["markets", search, search ? null : group],
+    queryFn: () => api<{ total: number; rows: (Quote & { name: string | null })[] }>(`/market/list${query({ search, group: search ? undefined : group, limit: 200 })}`),
     refetchInterval: 5 * s,
-    placeholderData: (p) => p,
+    // Al cambiar de grupo no se dejan a la vista los precios del anterior.
+    placeholderData: (p, q) => (q?.queryKey[2] === (search ? null : group) ? p : undefined),
   });
 export const useSymbols = () =>
   useQuery({
     queryKey: ["symbols"],
-    queryFn: () => api<{ symbol: string; providers: string[] }[]>("/market/symbols"),
+    queryFn: () => api<Asset[]>("/market/symbols"),
     staleTime: 3600 * s,
   });
 export const useCandles = (symbol: string, tf: Timeframe) =>
@@ -97,8 +100,10 @@ export const useAnalysis = (symbol: string, tf: Timeframe) =>
   });
 export const useSignals = (f: { symbol?: string; timeframe?: string; direction?: Side | ""; limit?: number } = {}) =>
   useQuery({ queryKey: ["signals", f], queryFn: () => api<Signal[]>(`/signals${query(f)}`), refetchInterval: 60 * s });
-export const useAccount = () =>
-  useQuery({ queryKey: ["account"], queryFn: () => api<Account>("/paper/account"), refetchInterval: 2 * s });
+export function useAccount() {
+  const [speed] = useSpeed();
+  return useQuery({ queryKey: ["account"], queryFn: () => api<Account>("/paper/account"), refetchInterval: speed * s });
+}
 export const useEquity = () =>
   useQuery({
     queryKey: ["equity"],
@@ -120,6 +125,7 @@ export const useEvents = () =>
   });
 
 export const useLeverage = () => useQuery({ queryKey: ["leverage"], queryFn: () => api<LeverageView>("/bot/leverage"), refetchInterval: 5 * s });
+export const usePractice = () => useQuery({ queryKey: ["practice"], queryFn: () => api<PracticeView>("/bot/practice"), refetchInterval: 5 * s });
 export const useBot = () => useQuery({ queryKey: ["bot"], queryFn: () => api<BotView>("/bot"), refetchInterval: 5 * s });
 export const useMoves = () => useQuery({ queryKey: ["moves"], queryFn: () => api<MovesView>("/moves"), refetchInterval: (q) => (q.state.data?.checked_at ? 30 * s : 5 * s) });
 export const useStrategies = () =>

@@ -50,7 +50,7 @@ Estos dos grupos ya se usaron para probar otros diez cambios. Un aprobado justo 
 
 ## Resultados
 
-Medido el 23/12/2026. **Ningún cambio se acepta y el bot sigue igual.** R8 está pendiente: falta descargar el histórico del índice.
+Medido el 23 y el 24/12/2026. **Ninguno de los ocho cambios se acepta y el bot sigue igual.**
 
 ### Leer el tono
 
@@ -85,9 +85,16 @@ Dinero final empezando con 200, y porcentaje de mezclas en las que mejora el Sha
 | R5 | 999 | 21,7 % | 567 | 86,5 % |
 | R6 | 1.881 | 59,5 % | 401 | 45 % |
 | R7 | 1.681 | 39,6 % | 434 | 65 % |
+| R8 | 1.409 | 31,5 % | 383 | 41,5 % |
 | Aprender de 720 días (informativo) | 1.813 | 8,1 % | 385 | 31,7 % |
 
 R5 mejora con las monedas nunca usadas y empeora mucho con las 12 del bot, así que no se puede elegir por ese lado. Las cifras de dinero son de una simulación con el pasado y no anuncian lo que ganará el bot.
+
+R8 usa el histórico del índice de alternative.me, que empieza en febrero de 2018 y tiene cuatro días sin dato. Con él la peor bajada es algo menor (30,9 % en vez de 32,7 %), a cambio de ganar menos.
+
+### Lectura en directo
+
+Comprobada el 24/12/2026: en la primera lectura llegaron 246 mensajes de Bluesky y Hacker News, y el índice. De los 208 del día, 56 se descartaron, casi todos anuncios automáticos de compras y ventas. Algunos mensajes de cuentas automáticas y otros que solo rozan las criptomonedas pasan el filtro.
 
 ### Repaso semanal
 

@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     redis_url: str = ""
 
     # Orden = prioridad. "simulated" genera datos sintéticos y la interfaz los etiqueta como tales.
-    data_providers: str = "kraken,binance"
+    data_providers: str = "kraken,binance,kraken_tokens"
     quote_currency: str = "USD"
     default_assets: str = "BTC,ETH,SOL,XRP,BNB,ADA,DOGE,LINK"
     scan_timeframes: str = "15m,1h,4h"

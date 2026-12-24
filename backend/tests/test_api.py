@@ -317,6 +317,17 @@ async def test_the_open_chart_gets_live_prices_without_being_listed(client, ctx,
     assert "SOL/USD" not in (await ctx.live._assignment())["fake"]
 
 
+async def test_the_coins_of_the_bot_get_live_prices_while_it_is_open(client, ctx, provider, monkeypatch):
+    provider.prices["SOL/USD"] = 50.0
+    seen = {**ctx.eye.view(), "coins": [{"symbol": "SOL/USD", "score": 1, "price": 49.0, "checks": []}]}
+    monkeypatch.setattr(ctx.eye, "view", lambda: seen)
+    for path in ("/api/bot", "/api/bot/leverage"):
+        ctx.live._viewed.clear()
+        assert "SOL/USD" not in (await ctx.live._assignment())["fake"]
+        assert (await client.get(path)).status_code == 200
+        assert "SOL/USD" in (await ctx.live._assignment())["fake"]
+
+
 async def test_telegram(client):
     assert (await client.post("/api/alerts/telegram/test")).json()["status"] == "not_configured"
     seen = []

@@ -296,6 +296,9 @@ class PaperService:
     async def _prepare(
         self, db: AsyncSession, user_id: int, req: OrderRequest, lock: bool = False
     ) -> tuple[Prepared, PaperAccount]:
+        currency = self._settings.quote_currency.upper()
+        if not req.symbol.endswith(f"/{currency}"):
+            raise DartanError(f"La cuenta de práctica es en {currency}: solo admite activos con precio en {currency}")
         # Las consultas de red van antes de bloquear filas en la base de datos.
         book = await self._market.order_book(req.symbol)
         held = await self._open(db, await self._account(db, user_id))

@@ -106,6 +106,10 @@ class CcxtProvider(MarketDataProvider):
             self._loaded_at = time.time()
             return self._map
 
+    def market_name(self, symbol: str) -> str:
+        base, quote = symbol.split("/")
+        return f"{base}/{self.spec.quote_alias.get(quote, quote)}"
+
     async def _market(self, symbol: str) -> str:
         market = (await self.symbols()).get(symbol)
         if market is None:

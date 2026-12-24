@@ -51,11 +51,12 @@ backend/
     core/        Configuración, registros, errores, eventos, caché, contraseñas
     db/          Modelos, tipos exactos de dinero y fecha, auditoría
     ml/          Regímenes, volatilidad, dirección, anomalías, patrones e informe
+    exchange/    Órdenes reales en Kraken, sin conectar a la aplicación
     market/      Conmutación entre proveedores, control de calidad, datos globales
     news/        Lectura de RSS, clasificación, historias y sentimiento
     social/      Comentarios de redes públicas, filtro de publicidad, tono y conclusiones diarias
     paper/       Cuenta simulada, modelo de ejecución, estadísticas
-    providers/   Contrato de proveedor, adaptador CCXT, mercado simulado
+    providers/   Contrato de proveedor, adaptador CCXT, acciones de Kraken, mercado simulado
     risk/        Límites, tamaño de posición y comprobación de órdenes
     services/    Análisis combinado y tareas en segundo plano
     strategies/  Catálogo de estrategias y su ejecución en simulación
@@ -116,9 +117,11 @@ El dinero usa `NUMERIC(28,10)`, nunca coma flotante. Las fechas son UTC en el se
 
 **USD y USDT no son lo mismo.** `BTC/USD` se consulta en Kraken como BTC/USD y en Binance como BTC/USDT. La interfaz muestra siempre el mercado real, las series de dos proveedores nunca se mezclan y cada posición se valora y se cierra en el proveedor donde se abrió.
 
-**Precio en vivo.** Kraken puede tardar medio minuto en cruzar una operación en BNB o LINK, así que el precio que se muestra es el punto medio entre la mejor compra y la mejor venta (`Quote.mark`), que cambia con cada oferta. Con el libro vacío o un spread superior al 1 % se usa la última operación. El servidor envía los cambios agrupados cada segundo. Las velas, las alertas de precio y los análisis siguen usando solo operaciones reales. Si se corta el WebSocket, los precios se consultan cada pocos segundos. La tabla con todos los mercados se actualiza cada 5 segundos.
+**Precio en vivo.** Kraken puede tardar medio minuto en cruzar una operación en BNB o LINK, así que el precio que se muestra es el punto medio entre la mejor compra y la mejor venta (`Quote.mark`), que cambia con cada oferta. Con el libro vacío o un spread superior al 1 % se usa la última operación. El servidor envía los cambios agrupados cada segundo. Las velas, las alertas de precio y los análisis siguen usando solo operaciones reales. Si se corta el WebSocket, los precios se consultan cada pocos segundos. La tabla con todos los mercados se actualiza cada 5 segundos. La cabecera enseña si va en directo, cuándo llegó el último precio y el ritmo elegido en ese dispositivo, 1 o 5 segundos: solo cambia lo que se pinta (`lib/feed.ts`), no lo que recibe el servidor ni lo que vigila las operaciones. La conexión se rehace al volver a la aplicación, al recuperar la red o tras 15 segundos de silencio; el servidor envía algo cada 5 como máximo.
 
 **Logotipos.** Los más conocidos van en `frontend/public/logos`. El resto los descarga el servidor de CoinGecko cuando hacen falta y los guarda en `DARTAN_CACHE_DIR`. `backend/app/market/logos.json` trae ya las direcciones comprobadas, y se completan una vez por semana. Como hay monedas distintas con las mismas siglas, solo se acepta un logotipo si también coincide el precio. Sin coincidencia se muestran las siglas.
+
+**Acciones, índices y divisas.** `providers/kraken_tokens.py` lee los tokens de acciones y fondos de Kraken, que CCXT todavía no admite. Conservan la `x` minúscula de Kraken (`AAPLx/USD`), así que no se confunden con una criptomoneda de siglas iguales. `market/groups.py` decide el grupo de cada activo y guarda los nombres comprobados. Sus precios se consultan cada 4 segundos, y solo de lo que se sigue. El resumen de mercado, los movimientos fuertes y los bots siguen usando solo criptomonedas, porque lo medido es de ellas. La cuenta de práctica rechaza lo que no se paga en su moneda.
 
 **Variación de 24 horas.** El ticker REST de Kraken compara con la apertura del día UTC; su WebSocket, con el precio de hace 24 horas. La interfaz indica cuál muestra.
 
@@ -170,5 +173,5 @@ El dinero usa `NUMERIC(28,10)`, nunca coma flotante. Las fechas son UTC en el se
 1. **MVP (hecha).** Datos reales, gráfico, indicadores, tendencias, señales, alertas, riesgo y paper trading.
 2. **Estrategias y backtesting (hecha).** Las seis estrategias, histórico largo, métricas completas, pruebas fuera de muestra y walk-forward. Resultado: ninguna ha demostrado ventaja después de costes.
 3. **Inteligencia (esta versión).** Regímenes, anomalías y modelos con validación temporal; noticias y sentimiento. Resultado: se puede estimar cuánto se moverá el precio, no hacia dónde.
-4. **Ejecución real en Kraken.** Claves cifradas sin permiso de retirada, conciliación, segundo factor y periodo previo obligatorio en simulación. Antes hace falta una revisión legal y de seguridad.
-5. **Producto.** Varios usuarios, tareas separadas de la API, observabilidad, acciones y forex.
+4. **Ejecución real en Kraken.** Claves cifradas sin permiso de retirada, conciliación, segundo factor y periodo previo obligatorio en simulación. Antes hace falta una revisión legal y de seguridad. El envío de órdenes está escrito y probado contra un Kraken de mentira, sin conectar: [DINERO-REAL.md](DINERO-REAL.md).
+5. **Producto.** Varios usuarios, tareas separadas de la API, observabilidad. Las acciones, los índices, los metales y las divisas ya están, como datos y en simulación.
