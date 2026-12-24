@@ -333,11 +333,12 @@ class GoalService(PracticeService):
             f"Cumple {len(checks)} de 4 condiciones. Cerrará si {'baja' if side > 0 else 'sube'} hasta {price_text(stop)}, y entonces perdería unos "
             f"{_n(moved * (far + 2 * FEE_PCT / 100))} {self._currency}."
         )
+        context = await self._context(symbol)
         async with self._sessions() as db:
             db.add(
                 GoalTrade(
                     user_id=c.user_id, run=c.run, key=self._key(c, symbol, candle), symbol=symbol, provider=book.provider, leverage=c.leverage, qty=qty, side=side,
-                    seen={"checks": checks, "move": r["move"], "momentum": r["momentum"], "close": r["close"], "size": size, "way": c.state.get("way", 0)},
+                    seen={"checks": checks, "move": r["move"], "momentum": r["momentum"], "close": r["close"], "size": size, "way": c.state.get("way", 0), "context": context},
                     entry_price=fill.price, stop_loss=_dec(stop), fees=fill.fee, funding=Decimal(0), funded_at=int(self._market._clock()), why=text,
                     opened_at=datetime.fromtimestamp(self._market._clock(), UTC),
                 )

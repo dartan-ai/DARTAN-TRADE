@@ -8,6 +8,7 @@ import asyncio
 import json
 import math
 from collections import defaultdict
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -83,6 +84,11 @@ class LeverageService:
         self._locks: dict[int, asyncio.Lock] = defaultdict(asyncio.Lock)
         self._tried: dict[int, float] = {}
         self._acted: dict[int, float] = {}
+        self.told: Callable[[str], Awaitable[dict]] | None = None  # lo pone el contenedor: SocialService.context
+
+    async def _context(self, symbol: str) -> dict:
+        """Qué se decía y qué venía al abrir. Se apunta para aprender; no decide nada."""
+        return await self.told(symbol) if self.told else {}
 
     # ---- cuentas ----------------------------------------------------------------------
     async def _load(self, user_id: int) -> tuple[LeverageBot, list[LeverageTrade]]:
@@ -504,13 +510,14 @@ class LeverageService:
             f"{len(rules.CHECKS)} condiciones. La IA calcula que en una semana puede moverse un {_pct(r.move * 100)} hacia cualquier lado, así que cerrará si "
             f"{'baja' if side > 0 else 'sube'} hasta {price_text(stop)}, un {_pct(far * 100)} {'menos' if side > 0 else 'más'}. En ese caso perdería unos {_n(loss)} {self._currency}."
         )
+        context = await self._context(symbol)
         async with self._sessions() as db:
             db.add(
                 self.Trade(
                     user_id=c.user_id, run=c.run, key=self._key(c, symbol, candle), symbol=symbol, provider=book.provider, leverage=c.leverage, side=side,
                     qty=qty, entry_price=fill.price, stop_loss=_dec(stop), fees=fill.fee, funding=D(0), funded_at=int(self._market._clock()), why=text,
                     opened_at=datetime.fromtimestamp(self._market._clock(), UTC),
-                    seen={"checks": [k for k, ok in (r.checks if side > 0 else r.falls).items() if ok], "move": r.move, "momentum": r.momentum, "close": r.close, "size": 1},
+                    seen={"checks": [k for k, ok in (r.checks if side > 0 else r.falls).items() if ok], "move": r.move, "momentum": r.momentum, "close": r.close, "size": 1, "context": context},
                 )
             )  # fmt: skip
             await db.commit()
