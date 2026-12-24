@@ -81,6 +81,35 @@ async def test_a_fall_makes_the_short_win_and_the_notebook_keeps_it(client, ctx,
     assert b["equity"] == 200 and b["lessons"]["total"]["trades"] == 2  # la experiencia no se pierde
 
 
+def test_the_bet_follows_past_results_within_limits():
+    assert practice.bet_size(4, []) == 1
+    assert practice.bet_size(4, [(4, 1.0)] * 2) == pytest.approx(1 + 4 / 22)  # pocas operaciones cambian poco
+    assert practice.bet_size(4, [(4, 3.0)] * 200) == 1.5 and practice.bet_size(4, [(4, -1.0)] * 200) == 0.5
+    assert practice.bet_size(4, [(3, -1.0)] * 200) == 1  # cada grupo aprende de lo suyo
+    assert practice.bet_size(4, [(4, -1.0)] * 200 + [(4, 1.0)] * 200) == 1.5  # lo antiguo se olvida
+
+
+async def test_it_bets_less_after_losing(client, ctx, provider, hours, monkeypatch):
+    monkeypatch.setitem(practice.PracticeService.EVIDENCE, "school", [])
+    await client.put(URL, json=ON)
+    await hours(BTC=(0, 0), ETH=(4, 0))
+    first = (await view(client))["open"][0]
+    assert "1,00 veces lo normal" in first["why"]
+    await set_price(ctx, provider, "ETH/USD", 97)
+    await hours(ETH=(0, 0))
+    b = await view(client)
+    four = b["lessons"]["size"][1]
+    assert four["checks"] == 4 and 0.9 < four["size"] < 0.97 and b["lessons"]["size"][0]["size"] == 1
+    assert b["lessons"]["memory"] == {"own": 1, "total": 1} and b["lessons"]["saved"] == 0
+    await hours(ETH=(4, 0))
+    second = (await view(client))["open"][0]
+    assert second["value"] / first["value"] == pytest.approx(four["size"], rel=0.02)
+    await hours(ETH=(0, 0))
+    b = await view(client)
+    lost = b["closed"][0]["pnl"]
+    assert b["lessons"]["saved"] == pytest.approx(lost - lost / four["size"]) and b["lessons"]["saved"] > 0
+
+
 async def test_the_short_stop_is_above(client, ctx, provider, hours):
     await client.put(URL, json=ON)
     await hours(BTC=(0, 0))

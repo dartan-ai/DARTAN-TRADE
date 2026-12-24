@@ -14,7 +14,7 @@ Un tercer bot con sus propios 200 ficticios. Opera a menudo y en las dos direcci
 
 Cada operación guarda las condiciones que vio, la previsión de la IA, el impulso, por qué abrió y cómo acabó. La pantalla resume el resultado por dirección, por lo claro que lo veía y por moneda. Al empezar de nuevo, el cuaderno se conserva.
 
-**Todavía no cambia sus reglas solo.** Con pocas operaciones aprendería de la suerte. El siguiente paso es comparar cada ajuste con la versión anterior antes de adoptarlo.
+**Aprende cuánto apostar**, no cuándo entrar: [BOT-APRENDE.md](BOT-APRENDE.md). Las cifras de abajo son con apuesta fija.
 
 ## Qué habría pasado
 

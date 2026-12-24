@@ -184,7 +184,7 @@ export const SCREENS: Record<string, ScreenHelp> = {
       "Enciéndelo con el interruptor. En «Ajustes» decides su dinero y su tope de pérdida diaria.",
       "En «Qué ve ahora mismo» tienes cada criptomoneda, revisada cada minuto, y cuántas condiciones le faltan. El de prácticas puede ver lo contrario que los otros dos, porque mira solo las últimas horas.",
       "En el apalancado, elige el nivel en «Cuánto apalancamiento». Debajo tienes lo que habría pasado con cada uno.",
-      "En el de prácticas, «Su cuaderno» resume cómo le sale cada tipo de operación.",
+      "En el de prácticas, «Qué ha aprendido» dice cuánto apuesta según le ha ido, y «Su cuaderno» resume cómo le sale cada tipo de operación.",
       "Para pararlo del todo, pulsa «Vender todo y apagar». Solo aparece si tiene algo abierto.",
     ],
     careful: "No está demostrado que ninguno gane dinero, y el apalancado puede perderlo todo. El de prácticas perdió en las pruebas. El tope diario frena las operaciones nuevas, pero no cierra las que ya tienen. El PC tiene que estar encendido para que trabajen.",

@@ -847,7 +847,12 @@ export interface PracticeView extends Omit<BotBase, "now" | "minute" | "both" | 
   closed: LeverageTrade[];
   fee_pct: number;
   readings: { symbol: string; up: number; down: number; action: BotReading["action"]; text: string; price: number; checks: string[] }[];
-  lessons: { total: Omit<LessonGroup, "name">; side: LessonGroup[]; clear: LessonGroup[]; coin: LessonGroup[] };
+  lessons: {
+    total: Omit<LessonGroup, "name">; side: LessonGroup[]; clear: LessonGroup[]; coin: LessonGroup[];
+    size: { checks: number; size: number }[];
+    memory: { own: number; total: number };
+    saved: number;
+  };
   evidence: { budget: number; last: PracticePeriod; past: PracticePeriod };
 }
 
