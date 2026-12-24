@@ -28,7 +28,7 @@ export const SCREENS: Record<string, ScreenHelp> = {
     name: "Precios",
     what: "Los precios de criptomonedas, acciones, índices, metales y divisas, y tu lista de favoritos, que es la que vigila la aplicación.",
     steps: [
-      "Elige un grupo, como «Acciones», o escribe un nombre en el buscador, por ejemplo BTC o Apple.",
+      "Elige un grupo, como «Acciones», y dentro un sector; o escribe en el buscador, por ejemplo SpaceX, Nvidia o petróleo.",
       "Pulsa «Añadir» para ponerlo en tu lista. Caben 30.",
       "Pulsa su nombre para abrir el gráfico.",
     ],
@@ -109,6 +109,18 @@ export const SCREENS: Record<string, ScreenHelp> = {
     ],
     careful: "Si no te deja comprar, mira las líneas con una ✕: dicen qué límite no se cumple. No es un fallo, te está protegiendo.",
     terms: ["stop", "objetivo", "trailing", "posicion", "cerrar", "comision", "deslizamiento", "atr"],
+  },
+  "/plans": {
+    name: "Planes de inversión",
+    what: "Repartes una cantidad ficticia entre varias empresas, fondos o monedas y ves cómo va con el tiempo.",
+    steps: [
+      "Elige un ejemplo o añade lo que quieras con el buscador.",
+      "Escribe cuánto dinero y qué parte va a cada cosa. Tiene que sumar 100 %.",
+      "Pulsa «Ver cómo quedaría» para ver el coste y cómo habría ido en el pasado.",
+      "Pulsa «Invertir en simulación». Podrás venderlo todo cuando quieras, si la bolsa está abierta.",
+    ],
+    careful: "Un plan no tiene límite de pérdida: si las empresas bajan, el plan baja con ellas. Que haya subido el último año no dice que vaya a seguir subiendo.",
+    terms: ["ficticio", "accion", "comision", "spread", "drawdown"],
   },
   "/portfolio": {
     name: "Mi cartera",

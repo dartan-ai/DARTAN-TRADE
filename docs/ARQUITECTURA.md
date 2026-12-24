@@ -55,6 +55,7 @@ backend/
     market/      Conmutación entre proveedores, control de calidad, datos globales
     news/        Lectura de RSS, clasificación, historias y sentimiento
     social/      Comentarios de redes públicas, filtro de publicidad, tono, temas que crecen y conclusiones cada 4 horas
+    plans/       Planes de inversión: comprar un reparto con dinero ficticio, seguirlo y venderlo
     paper/       Cuenta simulada, modelo de ejecución, estadísticas
     providers/   Contrato de proveedor, adaptador CCXT, acciones de Kraken, mercado simulado
     risk/        Límites, tamaño de posición y comprobación de órdenes
@@ -122,6 +123,10 @@ El dinero usa `NUMERIC(28,10)`, nunca coma flotante. Las fechas son UTC en el se
 **Logotipos.** Los más conocidos van en `frontend/public/logos`. El resto los descarga el servidor de CoinGecko cuando hacen falta y los guarda en `DARTAN_CACHE_DIR`. `backend/app/market/logos.json` trae ya las direcciones comprobadas, y se completan una vez por semana. Como hay monedas distintas con las mismas siglas, solo se acepta un logotipo si también coincide el precio. Sin coincidencia se muestran las siglas.
 
 **Acciones, índices y divisas.** `providers/kraken_tokens.py` lee los tokens de acciones y fondos de Kraken, que CCXT todavía no admite. Conservan la `x` minúscula de Kraken (`AAPLx/USD`), así que no se confunden con una criptomoneda de siglas iguales. `market/groups.py` decide el grupo de cada activo y guarda los nombres comprobados. Sus precios se consultan cada 4 segundos, y solo de lo que se sigue. El resumen de mercado, los movimientos fuertes y los bots siguen usando solo criptomonedas, porque lo medido es de ellas. La cuenta de práctica rechaza lo que no se paga en su moneda.
+
+**Bolsa abierta o cerrada.** Kraken pone en `post_only` los mercados cerrados. `MarketService.is_open(símbolo)` lo dice y se revisa cada 5 minutos: con la bolsa cerrada hay precio, pero ni la cuenta de práctica ni los planes compran o venden, y un límite de pérdida espera a que abra. Los sectores y las palabras de búsqueda están en `market/groups.py`.
+
+**Planes de inversión.** `plans/service.py` compra contra el libro de órdenes real con la comisión de Kraken Pro (0,08 % en acciones y fondos, 0,20 % en lo demás) y guarda cada compra en `invest_plans`. O se compra todo o no se compra nada. El valor se calcula al consultarlo y la evolución sale de las velas, así que no hay ninguna tarea de fondo. El histórico con saltos imposibles de un día a otro no se enseña.
 
 **Variación de 24 horas.** El ticker REST de Kraken compara con la apertura del día UTC; su WebSocket, con el precio de hace 24 horas. La interfaz indica cuál muestra.
 

@@ -107,20 +107,28 @@ async def overview(ctx: Ctx, _: CurrentUser) -> dict:
 
 @router.get("/market/list")
 async def market_list(
-    ctx: Ctx, _: CurrentUser, search: str = Query("", max_length=20), group: Group | None = None, limit: int = Query(100, ge=1, le=500)
+    ctx: Ctx, _: CurrentUser, search: str = Query("", max_length=20), group: Group | None = None,
+    theme: str | None = Query(None, max_length=12), limit: int = Query(100, ge=1, le=500),
 ) -> dict:
     """Sin `group`, todos: quien busca «Apple» no tiene por qué saber en qué grupo está."""
     quote = ctx.settings.quote_currency.upper()
     found: dict[str, Quote] = {}
+    if theme:  # un sector mezcla empresas y fondos
+        group = None
     if group not in ("crypto", "forex") and any(not p.crypto for p in ctx.market.providers):
         found |= await ctx.market.all_quotes(crypto=False)
-    if group not in ("stock", "fund"):  # las divisas y el oro digital están entre los mercados de criptomonedas
+    if not theme and group not in ("stock", "fund"):  # las divisas y el oro digital están entre los mercados de criptomonedas
         found |= await ctx.market.all_quotes()
     rows = [
         q for s, q in found.items() if s.endswith(f"/{quote}") and group in (None, groups.group(s)) and groups.matches(s, search)
+        and (theme is None or theme in groups.themes(s))
     ]
     rows.sort(key=lambda q: q.quote_volume or 0, reverse=True)
-    return {"total": len(rows), "rows": [{**q.as_dict(), "name": groups.name(q.symbol)} for q in rows[:limit]]}
+    closed = frozenset().union(*(p.closed for p in ctx.market.providers))
+    return {
+        "total": len(rows),
+        "rows": [{**q.as_dict(), "name": groups.name(q.symbol), "open": q.symbol not in closed} for q in rows[:limit]],
+    }
 
 
 @router.get("/market/logos")

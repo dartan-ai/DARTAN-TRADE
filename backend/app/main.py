@@ -17,6 +17,7 @@ from app.api import (
     moves,
     news,
     paper,
+    plans,
     risk,
     social,
     strategies,
@@ -110,6 +111,6 @@ def create_app(settings: Settings | None = None, providers: list[MarketDataProvi
         log.error("unhandled", path=request.url.path, error=type(exc).__name__, exc_info=exc)
         return JSONResponse({"code": "internal", "message": "Error interno. Consulta los registros del servidor."}, 500)
 
-    for r in (system.router, auth.router, market.router, paper.router, risk.router, alerts.router, strategies.router, bot.router, backtests.router, intelligence.router, moves.router, news.router, social.router):
+    for r in (system.router, auth.router, market.router, paper.router, plans.router, risk.router, alerts.router, strategies.router, bot.router, backtests.router, intelligence.router, moves.router, news.router, social.router):
         app.include_router(r, prefix="/api")
     return app

@@ -41,13 +41,17 @@ export function LiveChange({ symbol, fallback, showBasis }: { symbol: string; fa
 }
 
 export const GROUP_NAMES: Record<AssetGroup, string> = { crypto: "Criptomonedas", stock: "Acciones", fund: "Índices y fondos", metal: "Oro y metales", forex: "Divisas" };
+/** Sectores de acciones y fondos. Las claves son las de `THEMES` en el servidor. */
+export const THEME_NAMES = {
+  tech: "Tecnología", ai: "IA y chips", space: "Espacio y defensa", energy: "Energía y materias primas", health: "Salud", finance: "Bancos y pagos", consumer: "Consumo", coins: "Ligadas a criptomonedas",
+} as const;
 const GROUP_IDS = Object.keys(GROUP_NAMES) as AssetGroup[];
 const option = (a: Asset) => (a.name ? `${label(a.symbol)}, ${a.name}` : label(a.symbol));
 
 /** Aclara qué se está viendo cuando el activo es un token que sigue a una acción o a un fondo. */
 export function TokenNote({ symbol }: { symbol: string }) {
   if (!/x\//.test(symbol)) return null;
-  return <p className="text-xs text-faint">Es un token de Kraken que sigue el precio de {base(symbol)} y se negocia también cuando la bolsa está cerrada. Puede separarse un poco del precio oficial.</p>;
+  return <p className="text-xs text-faint">Es un token de Kraken que sigue el precio de {base(symbol)}. Puede separarse un poco del precio oficial, sobre todo con la bolsa cerrada.</p>;
 }
 
 export function SymbolSelect({ id, value, onChange, optional }: { id?: string; value: string; onChange: (s: string) => void; optional?: string }) {

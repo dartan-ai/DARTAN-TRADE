@@ -5,6 +5,7 @@ del nombre de Kraken, así que `AAPLx/USD` nunca se confunde con una criptomoned
 """
 
 import re
+import unicodedata
 from typing import Literal
 
 Group = Literal["crypto", "stock", "fund", "metal", "forex"]
@@ -35,6 +36,9 @@ FUNDS = {
     "JPSTx": "Deuda a corto plazo (JPMorgan)", "JAAAx": "Préstamos titulizados (Janus Henderson)",
     "TQQQx": "Nasdaq 100 multiplicado por 3, muy arriesgado", "SOXLx": "Chips multiplicado por 3, muy arriesgado",
     "BITXx": "Bitcoin multiplicado por 2, muy arriesgado",
+    "TBLLx": "Deuda de EE. UU. a corto plazo (Invesco)", "FLBLx": "Préstamos a empresas (Franklin)", "FAAAx": "Préstamos titulizados (Fidelity)",
+    "FLQMx": "Empresas medianas de EE. UU. (Franklin)", "FSMLx": "Empresas pequeñas de EE. UU. (Franklin)", "USPXx": "Bolsa de EE. UU. (Franklin)",
+    "IQMx": "Máquinas inteligentes (Franklin)", "YLDEx": "Empresas con dividendo (Franklin)", "VCXx": "Empresas que aún no cotizan (Fundrise)",
 }  # fmt: skip
 
 STOCKS = {
@@ -55,7 +59,37 @@ STOCKS = {
     "ETNx": "Eaton", "TERx": "Teradyne", "SNDKx": "Sandisk", "OKLOx": "Oklo", "HIMSx": "Hims & Hers", "OPENx": "Opendoor",
     "PWRx": "Quanta Services", "SPCEx": "Virgin Galactic", "GLXYx": "Galaxy Digital", "CLSKx": "CleanSpark",
     "CORZx": "Core Scientific", "BKRx": "Baker Hughes", "LNGx": "Cheniere Energy",
+    "SPCXx": "SpaceX", "ANTx": "Anthropic", "SKHYx": "SK Hynix", "CBRSx": "Cerebras", "TCENTx": "Tencent", "BYDCOx": "BYD", "MEITx": "Meituan",
+    "KUAIx": "Kuaishou", "MINIMAXx": "MiniMax", "POPMTx": "Pop Mart", "ASTSx": "AST SpaceMobile", "PLx": "Planet Labs", "NBISx": "Nebius",
+    "IRENx": "IREN", "APLDx": "Applied Digital", "AAOIx": "Applied Optoelectronics", "LITEx": "Lumentum", "SHAZx": "SharonAI", "BEx": "Bloom Energy",
+    "SMRx": "NuScale Power", "UUUUx": "Energy Fuels", "TEx": "T1 Energy", "USARx": "USA Rare Earth", "ONDSx": "Ondas", "RCATx": "Red Cat",
+    "BOTx": "RoboStrategy", "BSPx": "Bending Spoons", "VIDAx": "Vida Global", "FDXFx": "FedEx Freight", "JMKEx": "Jersey Mike's", "ENHAx": "Enhanced Group",
+    "QUREx": "uniQure", "TWSTx": "Twist Bioscience", "BMNRx": "BitMine", "SBETx": "SharpLink", "TONXx": "TON Strategy", "DFDVx": "DeFi Development",
+    "BTGOx": "BitGo", "BTBTx": "Bit Digital", "HUTx": "Hut 8", "WULFx": "TeraWulf", "AMBRx": "Amber International", "KRAQx": "KRAKacquisition",
+    "STRCx": "Strategy (preferente)", "SATAx": "Strive (preferente)",
     "UNHx": "UnitedHealth", "Vx": "Visa", "WBDx": "Warner Bros. Discovery", "WENx": "Wendy's", "XOMx": "ExxonMobil",
+}  # fmt: skip
+
+# Sectores de las acciones y los fondos. Un activo puede estar en varios y no todos están en alguno.
+THEMES: dict[str, tuple[str, frozenset[str]]] = {
+    key: (title, frozenset(f"{b}x" for b in bases.split()))
+    for key, title, bases in (
+        ("tech", "Tecnología", "AAPL MSFT GOOGL AMZN META NFLX TSLA ORCL CRM ADBE IBM CSCO ACN APP CRWD PANW NET PLTR DELL UBER RBLX TCENT KUAI BSP QQQ TQQQ IQM"),
+        ("ai", "IA y chips", "NVDA AMD AVGO TSM ASML ARM MU INTC MRVL AMAT KLAC LRCX TER SNDK SKHY SMCI ANT CBRS CRWV NBIS IREN APLD SHAZ MINIMAX PLTR ANET LITE AAOI VRT SMH SOXX SOXL"),
+        ("space", "Espacio y defensa", "SPCX ASTS PL SPCE ITA ONDS RCAT HON"),
+        ("energy", "Energía y materias primas", "XOM CVX BKR LNG XLE XOP URA NLR CEG GEV ETN PWR OKLO SMR BE TE UUUU USAR COPX GDX MOO LIN"),
+        ("health", "Salud", "LLY NVO JNJ PFE MRK ABBV ABT AZN MRNA UNH TMO DHR MDT HIMS QURE TWST"),
+        ("finance", "Bancos y pagos", "JPM BAC GS V BRK.B PYPL HOOD COIN CRCL"),
+        ("consumer", "Consumo", "KO PEP MCD PG PM WEN JMKE GME MEIT POPMT BYDCO TSLA AMZN NFLX CMCSA TMUS OPEN FDXF"),
+        ("coins", "Ligadas a criptomonedas", "MSTR COIN CRCL MARA RIOT CLSK CORZ HUT WULF BMNR SBET DFDV TONX BTGO BTBT GLXY AMBR STRC SATA BITX"),
+    )
+}
+# Lo que mucha gente escribe al buscar y no está en el nombre.
+ALIASES = {
+    "SPCXx": "cohetes starlink elon musk", "TSLAx": "coches elon musk", "GOOGLx": "youtube", "METAx": "instagram whatsapp", "ANTx": "claude",
+    "NVDAx": "tarjetas graficas", "SPYx": "wall street sp500 indice", "VOOx": "wall street sp500 indice", "QQQx": "wall street indice",
+    "XLEx": "petroleo", "XOPx": "petroleo", "XOMx": "petroleo", "CVXx": "petroleo", "BKRx": "petroleo", "LNGx": "gas",
+    "SGOVx": "bonos", "TBLLx": "bonos", "SPCEx": "cohetes", "MOOx": "materias primas", "COPXx": "materias primas",
 }  # fmt: skip
 NAMES = {**FIAT, **METALS, **FUNDS, **STOCKS}
 
@@ -81,6 +115,16 @@ def name(symbol: str) -> str | None:
     return NAMES.get(split(symbol)[0])
 
 
+def themes(symbol: str) -> list[str]:
+    base = split(symbol)[0]
+    return [key for key, (_, bases) in THEMES.items() if base in bases]
+
+
+def _plain(text: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", text.casefold()) if not unicodedata.combining(c))
+
+
 def matches(symbol: str, text: str) -> bool:
-    text = text.casefold()
-    return text in split(symbol)[0].casefold() or text in (name(symbol) or "").casefold()
+    base = split(symbol)[0]
+    words = " ".join((base, NAMES.get(base, ""), ALIASES.get(base, ""), *(THEMES[t][0] for t in themes(symbol))))
+    return _plain(text.strip()) in _plain(words)

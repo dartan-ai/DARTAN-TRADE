@@ -11,7 +11,7 @@ const define = <K extends string>(t: Record<K, Term>) => t;
 
 export const TERMS = define({
   cripto: { name: "Criptomoneda", aka: "activo, moneda, BTC, ETH", text: "Dinero digital cuyo precio cambia a todas horas, también de noche y en fin de semana. Bitcoin (BTC) y Ethereum (ETH) son las más conocidas." },
-  accion: { name: "Acción tokenizada", aka: "acciones, bolsa, xStocks, fondo, índice, Apple, Tesla, S&P 500", text: "Un token de Kraken que sigue el precio de una acción o de un fondo. No es la acción en sí, y puede separarse un poco de su precio oficial, sobre todo con la bolsa cerrada." },
+  accion: { name: "Acción tokenizada", aka: "acciones, bolsa, xStocks, fondo, índice, Apple, SpaceX, Nvidia, S&P 500", text: "Un token de Kraken que sigue el precio de una acción o de un fondo. No es la acción en sí, y puede separarse un poco de su precio oficial, sobre todo con la bolsa cerrada." },
   divisa: { name: "Divisa", aka: "forex, euro, libra, dólar", text: "La moneda de un país. EUR/USD dice cuántos dólares cuesta un euro. Se mueve mucho menos que una criptomoneda." },
   par: { name: "BTC/USD", aka: "par, mercado", text: "Cuántos dólares cuesta un bitcoin. La primera parte es lo que compras y la segunda, con qué lo pagas." },
   variacion: { name: "Variación", aka: "var., 24 h", text: "Cuánto ha subido o bajado el precio en un tiempo. Verde con + es que ha subido; rojo con −, que ha bajado." },

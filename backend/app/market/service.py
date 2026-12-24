@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.clock import TF_SECONDS
-from app.core.errors import DartanError, MarketDataUnavailable, NotFound
+from app.core.errors import Conflict, DartanError, MarketDataUnavailable, NotFound
 from app.core.logging import get_logger
 from app.db.models import Candle
 from app.db.session import upsert_ignore
@@ -22,6 +22,7 @@ log = get_logger("market")
 # Kraken admite alrededor de una petición pública por segundo. Las tareas marcadas como de fondo
 # piden velas de una en una, así que nunca hay más de una por delante de lo que espera el usuario.
 ALL_QUOTES_SECONDS = 5  # una sola petición trae todos los mercados
+CLOSED = "La bolsa de {} está cerrada ahora. Podrás comprar y vender cuando abra; los fines de semana y los festivos no abre."
 BACKGROUND: ContextVar[bool] = ContextVar("background", default=False)
 
 
@@ -121,6 +122,17 @@ class MarketService:
     async def require_symbol(self, symbol: str) -> None:
         if symbol not in await self.symbols():
             raise NotFound(f"Ningún proveedor activo ofrece {symbol}")
+
+    async def is_open(self, symbol: str, provider: str | None = None) -> bool:
+        """Si se puede comprar y vender ahora. Las criptomonedas, siempre; las acciones, según Kraken."""
+        for p in [self.provider(provider)] if provider else self.providers:
+            if symbol in (await self._symbols_of(p) or {}):
+                return symbol not in p.closed
+        return True
+
+    async def require_open(self, symbol: str, provider: str | None = None) -> None:
+        if not await self.is_open(symbol, provider):
+            raise Conflict(CLOSED.format(symbol.split("/")[0].removesuffix("x")))
 
     # ---- velas -----------------------------------------------------------------
     def _reusable(self, cs: CandleSet | None, closed_only: bool) -> bool:

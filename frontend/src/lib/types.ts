@@ -24,6 +24,25 @@ export interface Quote {
 export type AssetGroup = "crypto" | "stock" | "fund" | "metal" | "forex";
 export interface Asset { symbol: string; providers: string[]; group: AssetGroup; name: string | null }
 
+export interface MarketRow extends Quote { name: string | null; open: boolean }
+
+export interface PlanItem {
+  symbol: string; name: string | null; share: number; qty: number; entry_price: number; price: number; paid: number; value: number; pnl: number; pnl_pct: number; fresh: boolean;
+}
+export interface Plan {
+  id: number; name: string; amount: number; value: number; pnl: number; pnl_pct: number; reliable: boolean; items: PlanItem[]; created_at: string; closed_at: string | null;
+}
+export interface PlanIdea { key: string; name: string; about: string; items: { symbol: string; name: string | null; weight: number }[] }
+export interface PlanPreview {
+  ok: boolean;
+  items: { symbol: string; name: string | null; share: number; open: boolean; error: string | null; price: number | null; qty: number | null }[];
+  fees: number;
+  entry_cost: number | null;
+  past:
+    | { ok: false; skipped: string[] }
+    | { ok: true; days: number; since: number; limited_by: string | null; final: number; change_pct: number; worst_drop_pct: number; curve: { time: number; equity: number }[] };
+}
+
 export type Trend = "up" | "down" | "range";
 export type Bias = "bullish" | "bearish" | "neutral";
 export type Side = "long" | "short";
