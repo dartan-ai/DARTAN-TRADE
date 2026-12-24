@@ -5,10 +5,10 @@ import { Check as CheckIcon, X } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useDeferredValue, useEffect, useRef, useState } from "react";
 import { AccountStats, Positions } from "@/components/account";
-import { LivePrice, SymbolSelect } from "@/components/market";
+import { LivePrice, SymbolSelect, TokenNote } from "@/components/market";
 import { Button, cx, Field, Loading, Notice, Page, Panel, Result } from "@/components/ui";
 import { api, useAccount, useAction, useAnalysis, useStatus } from "@/lib/api";
-import { editable, money, parseDecimal, pct, price, qty } from "@/lib/format";
+import { editable, label, money, parseDecimal, pct, price, qty } from "@/lib/format";
 import { useQuote } from "@/lib/live";
 import { useSelection } from "@/lib/selection";
 import type { Check, Position, Preview } from "@/lib/types";
@@ -106,6 +106,7 @@ function Ticket() {
         }}
       >
         <Field label="Activo">{(id) => <SymbolSelect id={id} value={symbol} onChange={pick} />}</Field>
+        <TokenNote symbol={symbol} />
         <div className="grid grid-cols-2 gap-3">
           <Field label="Límite de pérdida" error={bad(stop, s)} hint="Stop-loss. Si el precio baja hasta aquí, se vende solo. Obligatorio.">
             {(id) => <input id={id} className="field" inputMode="decimal" value={stop} onChange={(e) => { setStop(e.target.value); setDone(null); }} />}
@@ -162,7 +163,7 @@ function Ticket() {
           </div>
         )}
         {buy.error && <Notice kind="error">{buy.error.message}</Notice>}
-        {done && <Notice>Compra simulada de {qty(done.qty)} {done.symbol} a {price(done.entry_price)}.</Notice>}
+        {done && <Notice>Compra simulada de {qty(done.qty)} {label(done.symbol)} a {price(done.entry_price)}.</Notice>}
         <Button type="submit" variant="buy" className="w-full" busy={buy.isPending} disabled={!valid || !p?.ok || preview.isPlaceholderData}>
           Comprar en simulación
         </Button>

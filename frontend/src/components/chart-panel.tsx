@@ -84,7 +84,7 @@ export function ChartPanel({
   return (
     <section className="min-w-0 rounded-2xl border border-line bg-panel" aria-label="Gráfico de precios">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-3 py-2">
-        <div className="w-36">
+        <div className="w-44">
           <SymbolSelect value={symbol} onChange={onSymbol} />
         </div>
         <div className="figures flex items-baseline gap-2">

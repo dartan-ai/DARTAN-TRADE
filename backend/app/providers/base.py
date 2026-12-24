@@ -69,6 +69,7 @@ class MarketDataProvider(ABC):
     name: str
     label: str
     simulated: bool = False
+    crypto: bool = True  # False: no cuenta en el resumen ni en la lista de criptomonedas
     long_history: bool = False  # admite `fetch_history` a cualquier fecha
 
     @abstractmethod
@@ -80,6 +81,10 @@ class MarketDataProvider(ABC):
     @abstractmethod
     async def symbols(self) -> dict[str, str]:
         """Símbolo interno → mercado del proveedor, solo de mercados activos."""
+
+    def market_name(self, symbol: str) -> str:
+        """Nombre con el que se guardan sus velas, sin consultar la red."""
+        return symbol
 
     @abstractmethod
     async def fetch_candles(self, symbol: str, timeframe: str, limit: int) -> list[Row]: ...

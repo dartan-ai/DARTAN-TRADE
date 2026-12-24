@@ -13,11 +13,14 @@ from app.api.deps import Ctx, CurrentUser, Db
 from app.core.clock import TF_SECONDS
 from app.core.errors import Conflict, DartanError, NotFound
 from app.db.models import PaperAccount, Signal, WatchlistItem
+from app.market import groups
+from app.market.groups import FIAT, SYMBOL, Group
+from app.providers.base import Quote
 from app.signals import plain
 
 router = APIRouter(tags=["market"])
 Timeframe = Literal["1m", "5m", "15m", "30m", "1h", "4h", "1d", "1w"]
-SymbolQ = Query(pattern=r"^[A-Z0-9]{1,15}/[A-Z0-9]{2,6}$")
+SymbolQ = Query(pattern=SYMBOL)
 SERIES = (
     "ema9",
     "ema21",
@@ -64,14 +67,7 @@ STABLE = {
     "XUSD",
     "BUSD",
     "USDUC",
-    "EUR",
-    "GBP",
-    "AUD",
-    "CAD",
-    "CHF",
-    "JPY",
-    "TRY",
-    "BRL",
+    *FIAT,
 }
 
 
@@ -79,7 +75,11 @@ STABLE = {
 async def symbols(ctx: Ctx, _: CurrentUser) -> list[dict]:
     quote = ctx.settings.quote_currency.upper()
     found = await ctx.market.symbols()
-    return [{"symbol": s, "providers": p} for s, p in sorted(found.items()) if s.endswith(f"/{quote}")]
+    return [
+        {"symbol": s, "providers": p, "group": groups.group(s), "name": groups.name(s)}
+        for s, p in sorted(found.items())
+        if s.endswith(f"/{quote}")
+    ]
 
 
 @router.get("/market/overview")
@@ -107,16 +107,20 @@ async def overview(ctx: Ctx, _: CurrentUser) -> dict:
 
 @router.get("/market/list")
 async def market_list(
-    ctx: Ctx, _: CurrentUser, search: str = Query("", max_length=20), limit: int = Query(100, ge=1, le=500)
+    ctx: Ctx, _: CurrentUser, search: str = Query("", max_length=20), group: Group | None = None, limit: int = Query(100, ge=1, le=500)
 ) -> dict:
+    """Sin `group`, todos: quien busca «Apple» no tiene por qué saber en qué grupo está."""
     quote = ctx.settings.quote_currency.upper()
+    found: dict[str, Quote] = {}
+    if group not in ("crypto", "forex") and any(not p.crypto for p in ctx.market.providers):
+        found |= await ctx.market.all_quotes(crypto=False)
+    if group not in ("stock", "fund"):  # las divisas y el oro digital están entre los mercados de criptomonedas
+        found |= await ctx.market.all_quotes()
     rows = [
-        q
-        for s, q in (await ctx.market.all_quotes()).items()
-        if s.endswith(f"/{quote}") and search.upper() in s.split("/")[0]
+        q for s, q in found.items() if s.endswith(f"/{quote}") and group in (None, groups.group(s)) and groups.matches(s, search)
     ]
     rows.sort(key=lambda q: q.quote_volume or 0, reverse=True)
-    return {"total": len(rows), "rows": [q.as_dict() for q in rows[:limit]]}
+    return {"total": len(rows), "rows": [{**q.as_dict(), "name": groups.name(q.symbol)} for q in rows[:limit]]}
 
 
 @router.get("/market/logos")
@@ -215,7 +219,7 @@ async def signals(
 
 
 class WatchBody(BaseModel):
-    symbol: str = Field(pattern=r"^[A-Z0-9]{1,15}/[A-Z0-9]{2,6}$")
+    symbol: str = Field(pattern=SYMBOL)
 
 
 @router.get("/watchlist")

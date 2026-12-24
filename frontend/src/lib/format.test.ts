@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ago, compact, editable, money, parseDecimal, pct, price } from "./format";
+import { ago, base, compact, editable, label, money, parseDecimal, pct, price } from "./format";
 
 describe("formato", () => {
   it("adapta los decimales a la magnitud", () => {
@@ -11,6 +11,10 @@ describe("formato", () => {
     expect(money(-0.001, true)).toBe("0,00");
     expect(pct(-0.0001, true)).toBe("0,00 %");
     expect(pct(1.5, true)).toBe("+1,50 %");
+  });
+  it("quita la x de las acciones tokenizadas y no toca lo demás", () => {
+    expect([label("AAPLx/USD"), base("BRK.Bx/USD"), base("AAPLx")]).toEqual(["AAPL/USD", "BRK.B", "AAPL"]);
+    expect([label("AVAX/USD"), base("BTC/USD")]).toEqual(["AVAX/USD", "BTC"]);
   });
   it("usa la escala numérica española", () => {
     expect(compact(3.21e12)).toBe("3,21 billones");

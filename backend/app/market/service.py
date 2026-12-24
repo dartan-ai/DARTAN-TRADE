@@ -68,7 +68,7 @@ class MarketService:
         self._candles: dict[tuple[str, str, int], CandleSet] = {}
         self._locks: dict[tuple, asyncio.Lock] = defaultdict(asyncio.Lock)
         self._background = asyncio.Semaphore(1)
-        self._all: tuple[float, dict[str, Quote]] = (0.0, {})
+        self._all: dict[bool, tuple[float, dict[str, Quote]]] = {}
 
     # ---- salud -------------------------------------------------------------
     def provider(self, name: str) -> MarketDataProvider:
@@ -230,9 +230,7 @@ class MarketService:
             for p in self.providers:
                 if p.simulated:
                     continue
-                spec = getattr(p, "spec", None)
-                base, quote = symbol.split("/")
-                market = f"{base}/{spec.quote_alias.get(quote, quote)}" if spec else symbol
+                market = p.market_name(symbol)
                 found = (
                     await db.scalars(
                         select(Candle)
@@ -303,23 +301,25 @@ class MarketService:
             pending = [s for s in pending if s not in got]
         return out
 
-    async def all_quotes(self) -> dict[str, Quote]:
-        """Todos los mercados del primer proveedor disponible, con unos segundos de caché."""
-        at, data = self._all
+    async def all_quotes(self, crypto: bool = True) -> dict[str, Quote]:
+        """Todos los mercados del primer proveedor disponible de ese tipo, con unos segundos de caché."""
+        at, data = self._all.get(crypto, (0.0, {}))
         if data and self._clock() - at < ALL_QUOTES_SECONDS:
             return data
-        async with self._locks[("all",)]:
-            at, data = self._all
+        async with self._locks[("all", crypto)]:
+            at, data = self._all.get(crypto, (0.0, {}))
             if data and self._clock() - at < ALL_QUOTES_SECONDS:
                 return data
             for p in self._candidates():
+                if p.crypto != crypto:
+                    continue
                 try:
                     data = await p.fetch_quotes(None)
                 except ProviderError as exc:
                     self.mark_failed(p.name, str(exc))
                     continue
                 self.mark_ok(p.name)
-                self._all = (self._clock(), data)
+                self._all[crypto] = (self._clock(), data)
                 return data
         raise MarketDataUnavailable("Ningún proveedor de precios responde")
 
