@@ -820,6 +820,39 @@ export interface DailyView extends BotBase {
   };
 }
 
+export interface GoalView extends Omit<BotBase, "now" | "minute" | "both" | "readings" | "needed" | "risk_pct" | "daily_loss_pct" | "paused" | "diary"> {
+  goal: number;
+  ruin: number;
+  best: number;
+  moved: number;
+  margin: number;
+  fees: number;
+  funding: number;
+  liquidation_drop_pct: number | null;
+  attempt: number;
+  attempts: { number: number; result: "goal" | "ruin" | "manual"; final: number; best: number; trades: number; started: string; ended: string }[];
+  reached: boolean;
+  way: string;
+  changes: { at: string; from: string; to: string; text: string }[];
+  learned: { at: string; symbol: string; pnl: number; text: string }[];
+  review: { at: string; text: string; rows: { way: string; first: number; last: number; current: boolean }[] } | null;
+  lessons: LessonGroups;
+  open: LeverageTrade[];
+  closed: LeverageTrade[];
+  readings: PracticeView["readings"];
+  diary: { at: string; kind: BotBase["diary"][number]["kind"] | "learn" | "goal"; symbol: string | null; text: string }[];
+  fee_pct: number;
+  evidence: { start: number; goal: number; ruin: number; groups: number; periods: { name: string; reach: number; ruin: number; days: number; ruin_days: number }[] };
+}
+
+export interface LessonGroups {
+  total: Omit<LessonGroup, "name">;
+  kind?: LessonGroup[];
+  side: LessonGroup[];
+  clear: LessonGroup[];
+  coin: LessonGroup[];
+}
+
 export interface LessonGroup {
   name: string;
   trades: number;
@@ -847,8 +880,7 @@ export interface PracticeView extends Omit<BotBase, "now" | "minute" | "both" | 
   closed: LeverageTrade[];
   fee_pct: number;
   readings: { symbol: string; up: number; down: number; action: BotReading["action"]; text: string; price: number; checks: string[] }[];
-  lessons: {
-    total: Omit<LessonGroup, "name">; side: LessonGroup[]; clear: LessonGroup[]; coin: LessonGroup[];
+  lessons: LessonGroups & {
     size: { checks: number; size: number }[];
     memory: { own: number; total: number };
     saved: number;

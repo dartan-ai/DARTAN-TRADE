@@ -91,3 +91,27 @@ async def practice_stop(ctx: Ctx, user: CurrentUser) -> dict:
 @router.post("/practice/restart")
 async def practice_restart(ctx: Ctx, user: CurrentUser) -> dict:
     return await ctx.practice.restart(user.id)
+
+
+class GoalBody(BaseModel):
+    enabled: bool
+
+
+@router.get("/goal")
+async def goal_view(ctx: Ctx, user: CurrentUser) -> dict:
+    return await ctx.goal.view(user.id)
+
+
+@router.put("/goal")
+async def goal_save(body: GoalBody, ctx: Ctx, user: CurrentUser) -> dict:
+    return await ctx.goal.switch(user.id, body.enabled)
+
+
+@router.post("/goal/stop")
+async def goal_stop(ctx: Ctx, user: CurrentUser) -> dict:
+    return await ctx.goal.stop(user.id)
+
+
+@router.post("/goal/restart")
+async def goal_restart(ctx: Ctx, user: CurrentUser) -> dict:
+    return await ctx.goal.restart(user.id)
