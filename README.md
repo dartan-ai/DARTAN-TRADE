@@ -24,7 +24,9 @@ Plataforma de análisis de mercado, señales explicables y simulación de operac
 
 Los datos vienen de **Kraken**, con los datos públicos de **Binance** como respaldo. Ninguno necesita cuenta. El histórico largo del backtesting sale de Binance (BTC/USDT, por ejemplo), porque Kraken solo publica las últimas 720 velas. La capitalización y la dominancia vienen de CoinGecko.
 
-También hay **acciones, índices, metales y divisas**, con los precios públicos de Kraken. Las acciones y los fondos son tokens que siguen el precio del original (xStocks): se negocian con la bolsa cerrada, muchos tienen poco volumen y pueden separarse algo del precio oficial. Las divisas son el euro, la libra y el dólar australiano frente al dólar.
+También hay **acciones, índices, metales y divisas**, con los precios públicos de Kraken. Las acciones y los fondos son tokens que siguen el precio del original (xStocks): las más conocidas se negocian a todas horas y el resto cierra en fines de semana y festivos, muchos tienen poco volumen y pueden separarse algo del precio oficial. Las divisas son el euro, la libra y el dólar australiano frente al dólar.
+
+**Planes de inversión.** Se reparte una cantidad ficticia entre varios activos, se compra al precio real con sus costes y se sigue cómo va. Antes de crearlo se ve cómo habría ido ese reparto en el pasado. No tienen límite de pérdida y van aparte de la cuenta de práctica y de los bots.
 
 Las noticias se leen de los canales RSS públicos de CoinDesk, Cointelegraph, Decrypt, la Reserva Federal, el Banco Central Europeo y la SEC. Para no consultarlos, pon `DARTAN_NEWS_ENABLED=false` en `.env`. Si vas a comercializar la aplicación, revisa antes las condiciones de uso de cada medio.
 

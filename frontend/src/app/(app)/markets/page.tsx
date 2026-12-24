@@ -4,7 +4,7 @@ import { Plus, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useDeferredValue, useState } from "react";
 import { AssetName } from "@/components/asset-logo";
-import { GROUP_NAMES, LiveChange, LivePrice, Watchlist } from "@/components/market";
+import { GROUP_NAMES, THEME_NAMES, LiveChange, LivePrice, Watchlist } from "@/components/market";
 import { Button, cx, Empty, Notice, Page, Panel, Result, TimeframePicker } from "@/components/ui";
 import { api, useAction, useMarkets, useWatchlist } from "@/lib/api";
 import { BASIS, compact, num, price, providerName } from "@/lib/format";
@@ -13,7 +13,7 @@ import type { AssetGroup } from "@/lib/types";
 
 const GROUPS = Object.keys(GROUP_NAMES) as AssetGroup[];
 const NOTES: Partial<Record<AssetGroup, string>> = {
-  stock: "Son tokens de Kraken que siguen el precio de cada acción, no la acción en sí. Se negocian también con la bolsa cerrada, y muchas tienen poco volumen.",
+  stock: "Son tokens de Kraken que siguen el precio de cada acción, no la acción en sí. Las más conocidas se negocian a todas horas; el resto cierra los fines de semana y los festivos. Muchas tienen poco volumen.",
   fund: "Son tokens de Kraken que siguen a fondos, y cada fondo sigue a un índice o a un sector.",
   metal: "Son tokens que siguen el precio del oro, la plata y otros metales, directamente o a través de un fondo.",
   forex: "Cuántos dólares cuesta cada moneda. Se mueven mucho menos que las criptomonedas, así que la comisión de la cuenta de práctica pesa más.",
@@ -24,8 +24,9 @@ export default function MarketsPage() {
   const { timeframe, setTimeframe, setSymbol, symbol } = useSelection();
   const [search, setSearch] = useState("");
   const [group, setGroup] = useState<AssetGroup>("crypto");
+  const [theme, setTheme] = useState<keyof typeof THEME_NAMES | "">("");
   const text = useDeferredValue(search.trim());
-  const markets = useMarkets(text, group);
+  const markets = useMarkets(text, group, theme);
   const list = useWatchlist(timeframe);
   const add = useAction((s: string) => api("/watchlist", { method: "POST", body: { symbol: s } }), ["watchlist"]);
   const watched = new Set(list.data?.map((r) => r.symbol));
@@ -45,7 +46,7 @@ export default function MarketsPage() {
           <label className="relative block">
             <span className="sr-only">Buscar activo</span>
             <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2" aria-hidden />
-            <input className="field pl-9!" placeholder="Buscar: BTC, Apple…" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <input className="field pl-9!" placeholder="Buscar: SpaceX, petróleo…" value={search} onChange={(e) => setSearch(e.target.value)} />
           </label>
         }
       >
@@ -53,13 +54,25 @@ export default function MarketsPage() {
           {GROUPS.map((g) => (
             <button
               key={g} type="button" aria-pressed={!text && g === group}
-              onClick={() => { setGroup(g); setSearch(""); }}
+              onClick={() => { setGroup(g); setTheme(""); setSearch(""); }}
               className={cx("h-9 shrink-0 rounded-sm px-3 text-sm pointer-coarse:h-11", !text && g === group ? "bg-raised font-semibold text-brand" : "text-soft hover:bg-raised hover:text-ink")}
             >
               {GROUP_NAMES[g]}
             </button>
           ))}
         </div>
+        {!text && group === "stock" && (
+          <div role="group" aria-label="Sector" className="flex gap-2 overflow-x-auto px-4 pt-3">
+            {(["", ...Object.keys(THEME_NAMES)] as (keyof typeof THEME_NAMES | "")[]).map((t) => (
+              <button
+                key={t} type="button" aria-pressed={t === theme} onClick={() => setTheme(t)}
+                className={cx("h-8 shrink-0 rounded-full border px-3 text-xs pointer-coarse:h-11 pointer-coarse:text-sm", t === theme ? "border-brand text-brand" : "border-line text-soft hover:bg-raised hover:text-ink")}
+              >
+                {t ? THEME_NAMES[t] : "Todas"}
+              </button>
+            ))}
+          </div>
+        )}
         {!text && NOTES[group] && <p className="px-4 pt-3 text-sm text-soft">{NOTES[group]}</p>}
         <Result of={markets}>
           {(d) =>
@@ -81,7 +94,7 @@ export default function MarketsPage() {
                   <tbody>
                     {d.rows.map((q) => (
                       <tr key={q.symbol} className="hover:bg-raised/60">
-                        <td><button type="button" className="hover:text-info" onClick={() => go(q.symbol)}><AssetName symbol={q.symbol} /></button>{q.name && <span className="ml-2 text-xs text-faint">{q.name}</span>}</td>
+                        <td><button type="button" className="hover:text-info" onClick={() => go(q.symbol)}><AssetName symbol={q.symbol} /></button>{q.name && <span className="ml-2 text-xs text-faint">{q.name}</span>}{!q.open && <span className="ml-2 rounded-full bg-raised px-2 py-0.5 text-xs text-caution">Bolsa cerrada</span>}</td>
                         <td className="num"><LivePrice symbol={q.symbol} quote={q} /></td>
                         <td className="num"><LiveChange symbol={q.symbol} fallback={q} /></td>
                         <td className="num text-soft">{compact(q.quote_volume)}</td>
@@ -103,7 +116,7 @@ export default function MarketsPage() {
                 </table>
               </div>
             ) : (
-              <Empty>{text ? `Ningún activo coincide con «${text}».` : "No hay precios de este grupo ahora mismo."}</Empty>
+              <Empty>{text ? `Kraken no ofrece ahora ningún activo que coincida con «${text}».` : "No hay precios de este grupo ahora mismo."}</Empty>
             )
           }
         </Result>

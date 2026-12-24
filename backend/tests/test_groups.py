@@ -16,6 +16,8 @@ TICKER = {
     "p": ["341.45", "340.00"], "t": [255, 322], "l": ["340.25", "339.00"], "h": ["342.87", "343.00"], "o": "340.00",
 }  # fmt: skip
 
+QUIET = {**TICKER, "a": ["102", "1"], "b": ["100", "1"], "c": ["0", "0"], "o": "0", "v": ["0", "0"], "p": ["0", "0"], "h": ["0", "0"], "l": ["0", "0"]}
+
 
 @pytest.fixture
 async def kraken():
@@ -28,8 +30,9 @@ async def kraken():
         results = {
             "AssetPairs": {
                 "AAPLx/USD": {"status": "online"}, "AAPLSPV/USD": {"status": "online"}, "MEITx/USD": {"status": "post_only"},
+                "WBDx/USD": {"status": "cancel_only"},
             },
-            "Ticker": {"AAPLxUSD": TICKER},
+            "Ticker": {"AAPLxUSD": TICKER, "MEITxUSD": QUIET},
             "OHLC": {"AAPLx/USD": rows, "last": 1},
             "Depth": {"AAPLx/USD": {"bids": [["342.10", "3.0", 1]], "asks": [["342.18", "2.5", 1]]}},
         }  # fmt: skip
@@ -60,9 +63,25 @@ def test_each_asset_falls_in_its_group():
     assert groups.matches("AAPLx/USD", "appl") and groups.matches("AAPLx/USD", "aapl") and not groups.matches("AAPLx/USD", "btc")
 
 
+def test_companies_are_found_by_what_people_type():
+    found = {
+        "spacex": "SPCXx", "SpaceX ": "SPCXx", "starlink": "SPCXx", "espacio": "SPCXx", "nvidia": "NVDAx", "petróleo": "XOMx", "petroleo": "XOMx",
+        "tecnologia": "AAPLx", "claude": "ANTx",
+    }  # fmt: skip
+    assert all(groups.matches(f"{b}/USD", text) for text, b in found.items())
+    assert not groups.matches("NVDAx/USD", "spacex") and groups.themes("SPCXx/USD") == ["space"]
+    known = {b for _, bases in groups.THEMES.values() for b in bases} | set(groups.ALIASES)
+    assert known <= set(groups.NAMES)  # ningún sector nombra algo que no esté en el catálogo
+
+
 async def test_tokenized_stocks_come_from_kraken(kraken):
-    assert list(await kraken.symbols()) == ["AAPLx/USD"]  # ni la otra forma de cotizar ni los mercados cerrados
-    q = (await kraken.fetch_quotes())["AAPLx/USD"]
+    assert list(await kraken.symbols()) == ["AAPLx/USD", "MEITx/USD"]  # ni la otra forma de cotizar ni los retirados
+    market = MarketService([kraken])
+    assert await market.is_open("AAPLx/USD") and not await market.is_open("MEITx/USD")
+    quotes = await kraken.fetch_quotes()
+    quiet = quotes["MEITx/USD"]  # nadie lo ha negociado hoy: vale el punto medio, sin variación
+    assert (quiet.last, quiet.change_pct) == (101.0, None)
+    q = quotes["AAPLx/USD"]
     assert (q.last, q.bid, q.ask, q.change_basis) == (342.12, 342.10, 342.18, "utc_day")
     assert q.change_pct == pytest.approx(0.6235, abs=1e-3) and q.quote_volume == pytest.approx(68000)
     cs = await MarketService([kraken]).candles("AAPLx/USD", "1h")
@@ -91,6 +110,7 @@ async def test_market_list_keeps_the_groups_apart(client, ctx, provider):
     assert await listed(group="crypto") == {"BTC/USD", "ETH/USD"}
     assert len(await listed()) == 7 and await listed(search="apple") == {"AAPLx/USD"}
     assert await listed(group="stock") == {"AAPLx/USD"} == await listed(group="stock", search="apple")
+    assert await listed(theme="tech") == {"AAPLx/USD"} and await listed(theme="space") == set()
     assert await listed(group="fund") == {"SPYx/USD"}
     assert await listed(group="metal") == {"GLDx/USD", "PAXG/USD"}
     assert await listed(group="forex") == {"EUR/USD"}

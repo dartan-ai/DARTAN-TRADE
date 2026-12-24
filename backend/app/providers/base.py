@@ -70,6 +70,7 @@ class MarketDataProvider(ABC):
     label: str
     simulated: bool = False
     crypto: bool = True  # False: no cuenta en el resumen ni en la lista de criptomonedas
+    closed: frozenset[str] = frozenset()  # símbolos con precio cuyo mercado no admite órdenes ahora mismo
     long_history: bool = False  # admite `fetch_history` a cualquier fecha
 
     @abstractmethod
