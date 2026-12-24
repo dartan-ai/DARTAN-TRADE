@@ -827,11 +827,14 @@ export interface BotDay {
   text: string;
 }
 
-interface LessonGroup {
-  name: string;
+/** Lo que un bot ha aprendido de sus propias operaciones cerradas. */
+export interface Learned {
   trades: number;
   wins: number;
   pnl: number;
+  /** `change_pct`: cuánto cambia lo que espera ganar o, en oro y bolsa, el dinero que pone. */
+  groups: { name: string; trades: number; wins: number; pnl: number; change_pct: number }[];
+  log: { at: string; text: string }[];
 }
 
 export interface TestedPeriod {
@@ -843,6 +846,8 @@ export interface TestedPeriod {
   lost_pct: number;
   reached_pct: number;
   ruined_pct: number;
+  /** Operaciones cerradas al día. */
+  trades_day: number;
 }
 
 export interface BotSees {
@@ -856,6 +861,8 @@ export interface BotSees {
   /** Cumple todo lo que pide para entrar. */
   good: boolean;
   expected_pct: number | null;
+  /** Lo que ha cambiado por lo que ha aprendido. */
+  learned_pct: number | null;
   checks: string[];
   text: string;
 }
@@ -902,7 +909,9 @@ export interface BotView extends BotBase {
   kind: "ai" | "trend";
   sees: BotSees[];
   past: { attempt: number; trades: number; wins: number; pnl: number; costs: number; ended: string; same_rules: boolean }[];
-  lessons: { total: Omit<LessonGroup, "name">; side: LessonGroup[]; what: LessonGroup[] };
+  learned: Learned;
+  /** Cada cuánto cierra una de las velas que mira. */
+  pace: string;
   tested: { accounts: number; levels: { leverage: number; periods: TestedPeriod[] }[] };
 }
 

@@ -1,0 +1,252 @@
+{
+ "goal": {
+  "accounts": 345,
+  "levels": [
+   {
+    "leverage": 3,
+    "periods": [
+     {
+      "name": "2022 y 2023",
+      "middle": 230,
+      "low": 178,
+      "high": 305,
+      "lost_pct": 100,
+      "ruined_pct": 0,
+      "reached_pct": 0,
+      "trades_day": 10
+     },
+     {
+      "name": "2024 y 2025",
+      "middle": 235,
+      "low": 169,
+      "high": 360,
+      "lost_pct": 96,
+      "ruined_pct": 0,
+      "reached_pct": 0,
+      "trades_day": 12
+     },
+     {
+      "name": "2026",
+      "middle": 288,
+      "low": 220,
+      "high": 353,
+      "lost_pct": 100,
+      "ruined_pct": 0,
+      "reached_pct": 0,
+      "trades_day": 9
+     }
+    ]
+   }
+  ]
+ },
+ "leverage": {
+  "accounts": 345,
+  "levels": [
+   {
+    "leverage": 2,
+    "periods": [
+     {
+      "name": "2022 y 2023",
+      "middle": 385,
+      "low": 310,
+      "high": 559,
+      "lost_pct": 79,
+      "ruined_pct": 0,
+      "reached_pct": 0,
+      "trades_day": 6
+     },
+     {
+      "name": "2024 y 2025",
+      "middle": 362,
+      "low": 267,
+      "high": 786,
+      "lost_pct": 86,
+      "ruined_pct": 0,
+      "reached_pct": 0,
+      "trades_day": 7
+     },
+     {
+      "name": "2026",
+      "middle": 368,
+      "low": 280,
+      "high": 456,
+      "lost_pct": 98,
+      "ruined_pct": 0,
+      "reached_pct": 0,
+      "trades_day": 7
+     }
+    ]
+   },
+   {
+    "leverage": 3,
+    "periods": [
+     {
+      "name": "2022 y 2023",
+      "middle": 321,
+      "low": 235,
+      "high": 553,
+      "lost_pct": 84,
+      "ruined_pct": 0,
+      "reached_pct": 0,
+      "trades_day": 6
+     },
+     {
+      "name": "2024 y 2025",
+      "middle": 291,
+      "low": 180,
+      "high": 860,
+      "lost_pct": 86,
+      "ruined_pct": 0,
+      "reached_pct": 0,
+      "trades_day": 7
+     },
+     {
+      "name": "2026",
+      "middle": 303,
+      "low": 204,
+      "high": 409,
+      "lost_pct": 100,
+      "ruined_pct": 0,
+      "reached_pct": 0,
+      "trades_day": 7
+     }
+    ]
+   },
+   {
+    "leverage": 5,
+    "periods": [
+     {
+      "name": "2022 y 2023",
+      "middle": 208,
+      "low": 125,
+      "high": 484,
+      "lost_pct": 90,
+      "ruined_pct": 0,
+      "reached_pct": 0,
+      "trades_day": 6
+     },
+     {
+      "name": "2024 y 2025",
+      "middle": 177,
+      "low": 75,
+      "high": 907,
+      "lost_pct": 87,
+      "ruined_pct": 3,
+      "reached_pct": 0,
+      "trades_day": 7
+     },
+     {
+      "name": "2026",
+      "middle": 183,
+      "low": 102,
+      "high": 296,
+      "lost_pct": 100,
+      "ruined_pct": 0,
+      "reached_pct": 0,
+      "trades_day": 7
+     }
+    ]
+   }
+  ]
+ },
+ "plain": {
+  "accounts": 345,
+  "levels": [
+   {
+    "leverage": 1,
+    "periods": [
+     {
+      "name": "2022 y 2023",
+      "middle": 451,
+      "low": 383,
+      "high": 550,
+      "lost_pct": 75,
+      "ruined_pct": 0,
+      "reached_pct": 0,
+      "trades_day": 4
+     },
+     {
+      "name": "2024 y 2025",
+      "middle": 422,
+      "low": 331,
+      "high": 766,
+      "lost_pct": 82,
+      "ruined_pct": 0,
+      "reached_pct": 0,
+      "trades_day": 5
+     },
+     {
+      "name": "2026",
+      "middle": 415,
+      "low": 351,
+      "high": 492,
+      "lost_pct": 91,
+      "ruined_pct": 0,
+      "reached_pct": 0,
+      "trades_day": 5
+     }
+    ]
+   }
+  ]
+ },
+ "practice": {
+  "accounts": 345,
+  "levels": [
+   {
+    "leverage": 1,
+    "periods": [
+     {
+      "name": "2022 y 2023",
+      "middle": 212,
+      "low": 173,
+      "high": 265,
+      "lost_pct": 100,
+      "ruined_pct": 0,
+      "reached_pct": 0,
+      "trades_day": 38
+     },
+     {
+      "name": "2024 y 2025",
+      "middle": 246,
+      "low": 180,
+      "high": 350,
+      "lost_pct": 100,
+      "ruined_pct": 0,
+      "reached_pct": 0,
+      "trades_day": 36
+     },
+     {
+      "name": "2026",
+      "middle": 223,
+      "low": 194,
+      "high": 297,
+      "lost_pct": 100,
+      "ruined_pct": 0,
+      "reached_pct": 0,
+      "trades_day": 37
+     }
+    ]
+   }
+  ]
+ },
+ "gold": {
+  "accounts": 35,
+  "levels": [
+   {
+    "leverage": 1,
+    "periods": [
+     {
+      "name": "Noviembre de 2025 a mayo de 2026, solo con oro",
+      "middle": 488,
+      "low": 484,
+      "high": 519,
+      "lost_pct": 57,
+      "ruined_pct": 0,
+      "reached_pct": 0,
+      "trades_day": 3
+     }
+    ]
+   }
+  ]
+ }
+}

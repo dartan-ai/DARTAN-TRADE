@@ -6,15 +6,14 @@ from bots import WEDNESDAY, balance
 from conftest import set_price
 
 from app.bot import gold
-from app.bot.account import DAY
-from app.bot.live import weekday
+from app.bot.live import HOUR, weekday
 
 URL = "/api/bot/gold"
 GOLD, NVDA = "PAXG/USD", "NVDAx/USD"
 
 
 def slow(closes: list[float], n: int) -> bool:
-    """La regla de un periodo, día a día, escrita sin atajos."""
+    """La regla de un periodo, cierre a cierre, escrita sin atajos."""
     on, stop = False, 0.0
     for i in range(n - 1, len(closes)):
         window = closes[i - n + 1 : i + 1]
@@ -49,15 +48,15 @@ def trend(ctx, provider, monkeypatch):
     monkeypatch.setattr(gold, "DEAR", 0.2)  # el libro de prueba tiene un 0,1 % a cada lado
     now = [float(WEDNESDAY)]
     monkeypatch.setattr(ctx.market, "_clock", lambda: now[0])
-    days = [t for t in range((WEDNESDAY // DAY - 720) * DAY, WEDNESDAY // DAY * DAY, DAY)]
+    hours = list(range(WEDNESDAY - 720 * HOUR, WEDNESDAY, HOUR))
     for symbol, top in ((GOLD, 4000.0), (NVDA, 200.0)):
-        n, closes = len([t for t in days if weekday(t)]), {}
+        n, closes = len([t for t in hours if weekday(t)]), {}
         path = iter(top * (0.5 + 0.5 * i / n + 0.002 * math.sin(i * 1.7)) for i in range(1, n + 1))
         last = top / 2
-        for t in days:
+        for t in hours:
             last = next(path) if weekday(t) else last
             closes[t] = last
-        provider.candles[(symbol, "1d")] = [[t, c, c * 1.001, c * 0.999, c, 1.0] for t, c in closes.items()] + [[WEDNESDAY // DAY * DAY, last, last, last, last, 1.0]]
+        provider.candles[(symbol, "1h")] = [[t, c, c * 1.001, c * 0.999, c, 1.0] for t, c in closes.items()] + [[WEDNESDAY, last, last, last, last, 1.0]]
         provider.prices[symbol] = last
 
     async def turn(hours: float = 0.01, **prices) -> dict:
@@ -90,9 +89,8 @@ async def test_it_buys_what_rises_sells_a_part_and_then_all(client, provider, tr
     part = next(t for t in b["open"] if t["symbol"] == GOLD)
     assert b["closed"][0]["exit_label"] == "Ajuste de tamaño" and part["qty"] < first["qty"] and "una parte de oro" in b["diary"][0]["text"]
     balance(b)
-    b = await trend(0.1, PAXG=top * 0.99)
-    assert next(t for t in b["open"] if t["symbol"] == GOLD)["qty"] == part["qty"]  # para volver a comprar espera una hora
-    b = await trend(1.1, PAXG=top * 0.99)
+    assert "Ha perdido" in b["learned"]["log"][0]["text"] and "menos dinero" in b["learned"]["log"][0]["text"] and b["learned"]["groups"][0]["change_pct"] < -10
+    b = await trend(0.1, PAXG=top)  # vuelve a comprar en cuanto supera sus máximos
     assert next(t for t in b["open"] if t["symbol"] == GOLD)["qty"] > part["qty"] and "Compra más oro" in b["diary"][0]["text"]
     b = await trend(0.1, PAXG=top * 0.4)
     assert [t["symbol"] for t in b["open"]] == [NVDA] and next(t for t in b["closed"] if t["symbol"] == GOLD)["exit_label"] == "Límite de pérdida"
@@ -113,7 +111,7 @@ async def test_stocks_wait_while_the_market_is_closed_and_gold_does_not(client, 
 
 async def test_what_is_still_loading_keeps_its_place(client, ctx, provider, trend, monkeypatch):
     provider.prices["TSLAx/USD"] = 300.0  # de momento sin velas de ayer
-    provider.candles[("TSLAx/USD", "1d")] = provider.candles[(NVDA, "1d")][:-9]
+    provider.candles[("TSLAx/USD", "1h")] = provider.candles[(NVDA, "1h")][:-9]
     seen, real = [], gold.weights
     monkeypatch.setattr(gold, "weights", lambda shares, vols, among: seen.append((set(shares), among)) or real(shares, vols, among))
     await client.put(URL, json={"enabled": True})

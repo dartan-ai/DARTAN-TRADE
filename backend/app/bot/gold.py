@@ -1,9 +1,9 @@
 """Bot «oro y bolsa»: sigue las subidas del oro y de diez acciones y fondos, sin dinero prestado.
 
-Mira a la vez nueve periodos, de 5 días a un año y medio de bolsa. Cada uno compra cuando el precio supera su máximo y
-vende cuando pierde un límite que va subiendo. Cuantos más periodos dicen «sube», más pone. Es la regla de Zarattini,
-Pagani y Barbon (2025). Sustituye al bot «rápido», que perdía con cualquier apalancamiento.
-Pruebas en docs/BOT-CAMBIO-DE-ESTRATEGIA.md.
+Mira a la vez nueve periodos, de 5 a 360 horas de mercado. Cada uno compra cuando el precio supera su máximo y vende
+cuando pierde un límite que va subiendo. Cuantos más periodos dicen «sube», más pone, y lo que ha ganado o perdido antes
+con cada activo le hace poner más o menos. Es la regla de Zarattini, Pagani y Barbon (2025) en horas en vez de en días.
+Pruebas en docs/BOT-MAS-ACTIVOS.md.
 """
 
 import asyncio
@@ -18,8 +18,8 @@ import pandas as pd
 from sqlalchemy import select
 
 from app.analysis.trend import _n, price_text
+from app.bot import learn
 from app.bot.account import (
-    DAY,
     MIN_ORDER,
     PASS,
     SLIPPAGE_BPS,
@@ -27,13 +27,12 @@ from app.bot.account import (
     SimService,
     _dec,
     _pct,
-    _tell,
     fee_of,
     label,
     log,
     plural,
 )
-from app.bot.live import sessions, weekday
+from app.bot.live import HOUR, sessions, weekday
 from app.core.errors import DartanError
 from app.db.models import FastBot, FastTrade, RiskSettings
 from app.paper.execution import simulate_fill
@@ -41,16 +40,18 @@ from app.plans.service import broken
 
 GOLD = "PAXG"
 STOCKS = ("NVDAx", "SPCXx", "TSLAx", "AAPLx", "MSFTx", "GOOGLx", "AMZNx", "METAx", "SPYx", "QQQx")  # los más conocidos entre los que más se negocian en Kraken
-WINDOWS = (5, 10, 20, 30, 60, 90, 150, 250, 360)  # días de bolsa
+WINDOWS = (5, 10, 20, 30, 60, 90, 150, 250, 360)  # horas de mercado
 RISK = 0.5  # cuánto se busca que se mueva cada mitad en un año
 SPREAD = 1.6  # los activos no se mueven todos a la vez
-YEAR, MEMORY = 252, 60  # días de bolsa al año y los que pesan al medir cuánto se mueve
+YEAR, MEMORY = 252 * 24, 60  # horas de mercado al año y las que pesan al medir cuánto se mueve
 BAND = 0.2  # solo ajusta si lo que tiene se aparta más de una quinta parte de lo que quiere
-CONFIRM = 3600  # segundos que tiene que aguantar una subida nueva para hacerle caso
+TRUST = 0.01  # ganar o perder de media esto en cada operación con un activo le haría poner el doble o casi nada
+LEAST, MOST = 0.25, 1.75  # entre qué partes de lo normal puede poner por lo aprendido
 TOTAL = 0.95  # de su dinero, como mucho
 DEAR = 0.15  # % que puede costar cruzar el libro de una acción, con deslizamiento: por encima no abre
 RETRY = 60
-EVIDENCE = json.loads((Path(__file__).parent / "gold.json").read_text(encoding="utf-8"))
+GAP = 6 * HOUR  # una acción puede pasar horas sin que nadie la negocie
+EVIDENCE = json.loads((Path(__file__).parent / "quick_tests.json").read_text(encoding="utf-8"))
 
 
 @dataclass(frozen=True)
@@ -72,7 +73,7 @@ class Trend:
 
 
 def follow(closes: list[float]) -> Trend | None:
-    """Repasa los cierres diarios de más antiguo a más nuevo. None si no hay ni para medir cuánto se mueve."""
+    """Repasa los cierres de más antiguo a más nuevo. None si no hay ni para medir cuánto se mueve."""
     c = pd.Series(closes, dtype=float)
     vol = float(c.pct_change().ewm(span=MEMORY, min_periods=30).std().iloc[-1]) * math.sqrt(YEAR) if len(c) > 30 else math.nan
     if not vol > 0:
@@ -100,6 +101,11 @@ def follow(closes: list[float]) -> Trend | None:
     return Trend(tuple(tops), tuple(stops), tuple(on), vol)
 
 
+def trust(learned: float) -> float:
+    """Cuánto pone de lo normal en un activo, según lo que le ha ido pasando con él."""
+    return min(MOST, max(LEAST, 1 + learned / TRUST))
+
+
 def weights(shares: dict[str, float], vols: dict[str, float], among: int) -> dict[str, float]:
     """Parte de su dinero que quiere en cada uno. La mitad es para el oro y la otra mitad para la bolsa, entre `among`."""
     stocks = [s for s in shares if not s.startswith(GOLD)]
@@ -114,20 +120,14 @@ def weights(shares: dict[str, float], vols: dict[str, float], among: int) -> dic
     return out
 
 
-@dataclass
-class _Seen:
-    on: list[bool]  # periodos que cuenta como subida
-    since: list[float | None]  # desde cuándo lo dice cada uno de los que todavía no cuenta
-
-
 class GoldService(SimService):
-    Bot, Trade, ID, NAME, HOW = FastBot, FastTrade, "gold", "Bot «oro y bolsa»", "tendencia"
+    Bot, Trade, ID, NAME, HOW = FastBot, FastTrade, "gold", "Bot «oro y bolsa»", "tendencia por horas"
 
     def __init__(self, sessions, market, alerts, currency: str) -> None:
         super().__init__(sessions, market, alerts, currency)
         self._trends: dict[str, tuple[int, Trend | None]] = {}
         self._tried: dict[str, float] = {}
-        self._seen: dict[str, _Seen] = {}
+        self._seen: dict[str, list[bool]] = {}
         self._at = 0.0
 
     async def _offered(self) -> list[str]:
@@ -139,42 +139,34 @@ class GoldService(SimService):
 
     # ---- lo que ve -------------------------------------------------------------------------
     async def prepare(self) -> None:
-        """Repasa los cierres diarios una vez al día."""
+        """Repasa los cierres cada hora."""
         for symbol in await self.symbols():
             clock = self._market._clock()
-            last = int(clock) // DAY * DAY - DAY
-            if self._trends.get(symbol, (0, None))[0] == last or clock % DAY < 5 or clock - self._tried.get(symbol, 0) < RETRY:
+            last = int(clock) // HOUR * HOUR - HOUR
+            if self._trends.get(symbol, (0, None))[0] == last or clock % HOUR < 2 or self._resting(symbol) or clock - self._tried.get(symbol, 0) < RETRY:
                 continue
             self._tried[symbol] = clock
             try:
-                cs = await self._market.candles(symbol, "1d", closed_only=True)
+                cs = await self._market.candles(symbol, "1h", closed_only=True)
             except DartanError:
                 continue
             rows = cs.closed(clock)
-            if not cs.quality.usable or not rows or int(rows[-1][0]) != last:
+            if not cs.quality.usable or not rows or int(rows[-1][0]) < last - GAP:
                 continue
             rows = sessions(rows)
             self._trends[symbol] = (last, None if broken(rows) else await asyncio.to_thread(follow, [float(r[4]) for r in rows]))
 
     def _look(self) -> dict[str, tuple[Trend, tuple[bool, ...], float]]:
-        """Qué periodos dicen «sube» en cada uno. Una subida nueva tiene que aguantar una hora."""
+        """Qué periodos dicen «sube» en cada uno, con el precio de este segundo."""
         out, clock = {}, self._market._clock()
-        for symbol, (day, trend) in self._trends.items():
+        for symbol, (last, trend) in self._trends.items():
             q = self._market.cached_quote(symbol)
-            if trend is None or not self._market.fresh(q) or self._resting(symbol) or clock > day + 3 * DAY:
+            if trend is None or not self._market.fresh(q) or self._resting(symbol) or clock > last + 3 * HOUR:
                 continue
             rising = trend.rising(q.last)
-            seen = self._seen.setdefault(symbol, _Seen(list(rising), [None] * len(WINDOWS)))
-            for i, up in enumerate(rising):
-                if seen.on[i]:
-                    seen.on[i] = q.last > trend.stops[i]  # la salida no espera
-                elif not up:
-                    seen.since[i] = None
-                else:
-                    seen.since[i] = seen.since[i] or clock
-                    if clock - seen.since[i] >= CONFIRM:
-                        seen.on[i], seen.since[i] = True, None
-            out[symbol] = (trend, tuple(seen.on), q.last)
+            on = [(was and q.last > stop) or up for was, up, stop in zip(self._seen.get(symbol, rising), rising, trend.stops, strict=True)]  # sigue hasta perder su límite
+            self._seen[symbol] = on
+            out[symbol] = (trend, tuple(on), q.last)
         if out:
             self._at = clock
         return out
@@ -184,21 +176,41 @@ class GoldService(SimService):
 
     async def view(self, user_id: int) -> dict:
         out = await super().view(user_id)
-        held, now = {t["symbol"] for t in out["open"]}, self._look()
+        held, now, book = {t["symbol"] for t in out["open"]}, self._look(), (await self._load(user_id))[0].state.get("notebook", {})
         return out | {
-            "kind": "trend", "checked_at": self._at or None, "sees": [self._reading(s, now.get(s), s in held) for s in await self._offered()],
-            "tested": {"accounts": EVIDENCE["accounts"], "levels": [{"leverage": 1, "periods": EVIDENCE["periods"]}]},
+            "kind": "trend", "checked_at": self._at or None, "sees": [self._reading(s, now.get(s), s in held, book) for s in await self._offered()],
+            "tested": EVIDENCE["gold"], "pace": "una hora",
         }  # fmt: skip
 
-    def _reading(self, symbol: str, n: tuple[Trend, tuple[bool, ...], float] | None, held: bool) -> dict:
+    def _reading(self, symbol: str, n: tuple[Trend, tuple[bool, ...], float] | None, held: bool, book: dict) -> dict:
         base = {"symbol": symbol, "name": "Oro" if symbol.startswith(GOLD) else label(symbol), "side": 1, "held": held, "of": len(WINDOWS), "expected_pct": None, "checks": []}
+        base["learned_pct"] = (trust(learn.correction(book, f"{symbol}|1")) - 1) * 100
         if n is None:
             resting = self._resting(symbol)
             text = "La bolsa está cerrada. La mira en cuanto abra." if resting else "Todavía no tiene precios suficientes para valorarlo."
             return base | {"price": None, "count": None, "good": False, "text": text}
         count = sum(n[1])
-        text = f"Sube en {count} de {len(WINDOWS)} periodos, de 5 días a un año y medio." if count else "No sube en ninguno de los periodos que mira."
+        text = f"Sube en {count} de {len(WINDOWS)} periodos, de 5 a 360 horas de mercado." if count else "No sube en ninguno de los periodos que mira."
         return base | {"price": n[2], "count": count, "good": count > 0, "text": text}
+
+    def _groups(self, t: FastTrade) -> dict[str, float]:
+        return {f"{t.symbol}|1": 0.98} if t.seen.get("how") == self.HOW else {}
+
+    def _lesson(self, t: FastTrade, before: float, after: float) -> str:
+        pnl, was, now = float(t.pnl), trust(before), trust(after)
+        did = f"{'Ha ganado' if pnl > 0 else 'Ha perdido'} {_n(abs(pnl))} con {self._name(t.symbol)}"
+        if abs(now - was) < 0.0005:
+            return f"{did}. No cambia lo que pone en él."
+        return f"{did}. Desde ahora pone {'más' if now > was else 'menos'} dinero en él: un {_pct(now * 100)} de lo normal, cuando antes ponía un {_pct(was * 100)}."
+
+    def _learned(self, book: dict) -> dict:
+        out = super()._learned(book)
+        for g, key in zip(sorted(out["groups"], key=lambda g: g["name"]), sorted(book.get("groups", {}), key=self._group_name), strict=True):
+            g["change_pct"] = (trust(learn.correction(book, key)) - 1) * 100
+        return out
+
+    def _group_name(self, key: str) -> str:
+        return self._name(key.split("|")[0]).capitalize() if key.startswith(GOLD) else self._name(key.split("|")[0])
 
     def _headline(self, c: FastBot, m: dict) -> str:
         if not c.enabled:
@@ -211,8 +223,8 @@ class GoldService(SimService):
     # ---- decisiones ---------------------------------------------------------------------------
     async def step(self) -> None:
         now = self._look()
-        if not now:
-            return
+        if not now or any(s not in self._tried and not self._resting(s) for s in await self._offered()):
+            return  # al arrancar espera a haber mirado todos: si no, compraría de más y vendería en seguida
         async with self._sessions() as db:
             users = list((await db.scalars(select(self.Bot.user_id))).all())
         for user_id in users:
@@ -234,7 +246,8 @@ class GoldService(SimService):
             return
         # las acciones con la bolsa cerrada conservan su sitio en el reparto
         every = {s: t for s, (_, t) in self._trends.items() if t}
-        shares = {s: sum(now[s][1] if s in now else self._seen[s].on if s in self._seen else ()) / len(WINDOWS) for s in every}
+        book = c.state.get("notebook", {})
+        shares = {s: trust(learn.correction(book, f"{s}|1")) * sum(now[s][1] if s in now else self._seen.get(s, ())) / len(WINDOWS) for s in every}
         # las que todavía no se han cargado también conservan su sitio: si no, al arrancar compraría de más en las primeras
         among = sum(not s.startswith(GOLD) and self._trends.get(s, (0, True))[1] is not None for s in await self._offered())
         want, held, news = weights(shares, {s: t.vol for s, t in every.items()}, among), {t.symbol: t for t in trades if t.status == "open"}, []
@@ -255,9 +268,7 @@ class GoldService(SimService):
                 news.append(("sell" if goal < value else "buy", symbol, text))
         if news:
             self._acted[user_id] = ((), self._market._clock() - PASS)
-            state = json.loads(json.dumps((await self._load(user_id))[0].state))
-            _tell(state, news)
-            await self._save(user_id, state)
+            await self._write(user_id, news)
             await self._send(user_id, news)
 
     async def _raise(self, trade_id: int, stop: float) -> None:

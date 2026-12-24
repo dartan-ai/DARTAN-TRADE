@@ -1,5 +1,7 @@
 # Cambiar cómo operan los cinco bots: protocolo escrito antes de medir (24/12/2026)
 
+> Reglas sustituidas el mismo día por las de [BOT-MAS-ACTIVOS.md](BOT-MAS-ACTIVOS.md), a petición de la persona. Estas pruebas siguen valiendo para las reglas de antes.
+
 La persona pide que los bots dejen de operar como antes. Todo sigue siendo ficticio. Se busca algo distinto de lo ya probado: hasta ahora casi todo eran entradas rápidas de «3 de 4 condiciones», con mucho apalancamiento o muchas operaciones.
 
 **Estrategias, y ninguna más:**

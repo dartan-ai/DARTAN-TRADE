@@ -196,7 +196,7 @@ class TurboService(SimService):
             "totals": {"attempts": 0, "reached": 0, "put": 0, "got": 0.0, "best": 0.0} | totals, "attempts": c.state.get("attempts", []),
         }  # fmt: skip
 
-    async def _ended(self, user_id: int) -> list[TurboTrade]:
+    async def _past(self, user_id: int, run: int) -> list[dict]:
         return []  # son miles: los intentos se apuntan resumidos
 
     async def _day(self, user_id: int, m: dict) -> dict:
@@ -341,13 +341,6 @@ class TurboService(SimService):
     async def _sell(self, t: TurboTrade, reason: str, part: float = 1.0) -> float:
         mid, half, _ = self._price(t.symbol, t.provider)  # a mano se cierra con el último precio, aunque el mercado esté cerrado
         return await self._book(t.id, reason, mid or float(t.entry_price), float(t.qty) * mid * half - float(t.seen["exit_cost"]) if mid else 0.0)
-
-    async def _write(self, user_id: int, news: list[tuple[str, str | None, str]]) -> None:
-        """Solo en su diario: con tantas jugadas, un aviso por cada una no dejaría ver los demás."""
-        state = json.loads(json.dumps((await self._load(user_id))[0].state))
-        for kind, symbol, text in news:
-            _note(state, kind, symbol, text)
-        await self._save(user_id, state)
 
     @staticmethod
     def _time(seconds: float) -> str:

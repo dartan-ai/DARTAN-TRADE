@@ -25,7 +25,7 @@ async def test_the_bots_start_off_with_500_and_show_what_the_tests_gave(client):
         if b["id"] == "turbo":
             continue  # sus pruebas cuentan intentos, no años
         assert not b["enabled"] and b["equity"] == b["budget"] == 500 and b["open"] == [] and b["headline"]
-        assert [x["leverage"] for x in b["tested"]["levels"]] == b["levels"] and all(len(x["periods"]) == 3 for x in b["tested"]["levels"]) and b["tested"]["accounts"] > 1000
+        assert [x["leverage"] for x in b["tested"]["levels"]] == b["levels"] and all(p["trades_day"] >= 3 for x in b["tested"]["levels"] for p in x["periods"]) and b["learned"]["trades"] == 0
     assert (await client.get("/api/bot/rapido")).status_code == 404 and (await client.put("/api/bot/goal", json={"enabled": True, "leverage": 50})).status_code == 400
 
 
@@ -34,29 +34,54 @@ def test_each_trade_gets_an_equal_part():
     assert size(500, 400, 1, 5) == 75 and size(500, 470, 1, 5) == 0  # nunca más de lo que tiene
 
 
-async def test_it_opens_both_ways_only_if_it_expects_to_win_and_it_lasts(client, ctx, provider, ai):  # noqa: F811
-    provider.prices |= {"SOL/USD": 50.0, "XRP/USD": 2.0}
+async def test_it_opens_both_ways_at_once_and_closes_when_the_move_ends(client, ctx, provider, ai):  # noqa: F811
+    provider.prices |= {"SOL/USD": 50.0, "XRP/USD": 2.0, "ADA/USD": 1.0}
     cash = (await client.get("/api/paper/account")).json()["cash"]
     await turn_on(client)
-    await ai("plain", ETH=0.02, SOL=(0.01, -1), XRP=(0.03, 1, 2))
+    await ai("plain", ETH=0.02, SOL=(-0.001, -1), XRP=(-0.003, 1), ADA=(None, 1, 1))
     b = await view(client)
-    assert {(t["symbol"], t["side"]) for t in b["open"]} == {("ETH/USD", 1), ("SOL/USD", -1)}
+    assert {(t["symbol"], t["side"]) for t in b["open"]} == {("ETH/USD", 1), ("SOL/USD", -1)}  # acepta esperar perder un poco, pero no un 0,3 %
     assert all(t["value"] == pytest.approx(95, rel=0.01) and t["leverage"] == 1 for t in b["open"]) and b["fees"] == pytest.approx(b["moved"] * 0.0005, rel=0.02)
-    eth = next(t for t in b["open"] if t["symbol"] == "ETH/USD")
-    assert "2,0 % después de costes" in eth["why"] and eth["stop_loss"] == pytest.approx(eth["entry_price"] * 0.9)
+    eth, sol = (next(t for t in b["open"] if t["symbol"] == s) for s in ("ETH/USD", "SOL/USD"))
+    assert "ganar un 2,00 % de media después de costes" in eth["why"] and eth["stop_loss"] == pytest.approx(eth["entry_price"] * 0.9)
+    assert "perder un 0,10 %" in sol["why"] and "para practicar" in sol["why"]
     xrp = next(s for s in b["sees"] if s["symbol"] == "XRP/USD")
-    assert "lleva 2" in xrp["text"] and not xrp["good"] and b["sees"][0]["held"]
+    assert "perder demasiado" in xrp["text"] and not xrp["good"] and b["sees"][0]["held"] and b["pace"] == "una hora"
     balance(b)
     assert (await client.get("/api/paper/account")).json()["cash"] == cash and (await view(client, "practice"))["open"] == []
-    await ai("plain", ETH=0.02, SOL=(0.01, -1))
+    await ai("plain", ETH=0.02, SOL=(-0.001, -1))
     assert len((await view(client))["open"]) == 2  # no repite
     await set_price(ctx, provider, "SOL/USD", 45.0)
-    await ai("plain", ETH=(0.02, 1), SOL=(-0.01, -1, 0, -1))
+    await ai("plain", ETH=0.02, SOL=(None, -1, 1))
     b = await view(client)
     t = b["closed"][0]
-    assert t["symbol"] == "SOL/USD" and t["pnl"] > 8 and t["exit_label"] == "La bajada se ha acabado" and "4 horas acabado" in b["diary"][0]["text"]
-    assert t["story"].startswith("Apostó a que bajaría y el precio bajó un ") and b["day"]["closed"] == 1 and b["lessons"]["total"]["wins"] == 1
+    assert t["symbol"] == "SOL/USD" and t["pnl"] > 8 and t["exit_label"] == "La bajada se ha acabado" and "se ha acabado" in b["diary"][0]["text"]
+    assert t["story"].startswith("Apostó a que bajaría y el precio bajó un ") and b["day"]["closed"] == 1
     balance(b)
+
+
+async def test_every_closed_trade_changes_what_it_does_next(client, ctx, provider, ai):  # noqa: F811
+    provider.prices["SOL/USD"] = 50.0
+    await turn_on(client)
+    await ai("plain", SOL=-0.0005)
+    await set_price(ctx, provider, "SOL/USD", 47.0)
+    await ai("plain", SOL=(None, 1, 1))  # pierde un 6 %
+    b = await view(client)
+    lost, groups = b["closed"][0], {g["name"]: g for g in b["learned"]["groups"]}
+    assert set(groups) == {"SOL al alza", "3 condiciones al alza"} and b["learned"]["trades"] == 1 and b["learned"]["pnl"] == pytest.approx(lost["pnl"])
+    each = (lost["pnl"] / lost["moved"] + 0.0005) / 21 * 100
+    assert groups["SOL al alza"]["change_pct"] == pytest.approx(each) and each < -0.2
+    assert "Ha perdido" in b["learned"]["log"][0]["text"] and "menos" in b["learned"]["log"][0]["text"]
+    await ai("plain", SOL=-0.0005, ETH=(-0.0005, -1))
+    b = await view(client)
+    assert [t["symbol"] for t in b["open"]] == ["ETH/USD"]  # lo mismo que antes aceptaba ya no le vale; en la otra dirección no ha aprendido nada
+    sol = next(s for s in b["sees"] if s["symbol"] == "SOL/USD")
+    assert sol["learned_pct"] == pytest.approx(2 * each) and sol["expected_pct"] == pytest.approx(-0.05 + 2 * each) and not sol["good"]
+    await ai("plain", SOL=0.02)
+    assert "con lo que ha aprendido de sus operaciones espera" in next(t for t in (await view(client))["open"] if t["symbol"] == "SOL/USD")["why"]
+    await client.post("/api/bot/plain/stop")
+    b = (await client.post("/api/bot/plain/restart")).json()
+    assert b["learned"]["trades"] == 3 and len(b["learned"]["log"]) == 3  # al empezar otro intento no se olvida
 
 
 async def test_the_best_go_first_and_the_slots_have_a_limit(client, provider, ai):  # noqa: F811
@@ -68,16 +93,23 @@ async def test_the_best_go_first_and_the_slots_have_a_limit(client, provider, ai
     assert "ocupadas" in next(s["text"] for s in b["sees"] if s["symbol"] == "SOL/USD")
 
 
-async def test_the_stop_works_every_second_and_it_waits_for_the_next_hour(client, ctx, provider, ai):  # noqa: F811
+async def test_the_practice_bot_is_always_full(client, provider, ai):  # noqa: F811
+    provider.prices |= {f"{c}/USD": 50.0 for c in COINS}
+    await turn_on(client, "practice")
+    await ai("practice", ETH=-0.05, **dict.fromkeys(COINS, -0.02))
+    assert len((await view(client, "practice"))["open"]) == 7
+
+
+async def test_the_stop_works_every_second_and_it_comes_back_in_five_minutes(client, ctx, provider, ai):  # noqa: F811
     await turn_on(client)
-    await ai("plain", ETH=0.02)
+    await ai("plain", ETH=0.05)
     await set_price(ctx, provider, "ETH/USD", 89.0)
     await ctx.bots["plain"].tick()
     b = await view(client)
     assert b["open"] == [] and b["closed"][0]["exit_label"] == "Límite de pérdida" and -12 < b["closed"][0]["pnl"] < -9
-    await ai("plain", hours=0.1, ETH=0.02)
+    await ai("plain", hours=0.05, ETH=0.05)
     assert (await view(client))["open"] == []
-    await ai("plain", hours=1, ETH=0.02)
+    await ai("plain", hours=0.05, ETH=0.05)
     assert len((await view(client))["open"]) == 1
 
 
@@ -97,7 +129,7 @@ async def test_leverage_moves_more_and_pays_funding_by_time(client, ctx, ai):  #
 async def test_losing_it_all_starts_another_attempt_and_keeps_the_trades(client, ctx, provider, ai):  # noqa: F811
     provider.prices |= {f"{c}/USD": 50.0 for c in COINS}
     await turn_on(client, "goal")
-    await ai("goal", ETH=(0.02, 1, 4, 0, 0.24), **{c: (0.02, 1, 4, 0, 0.24) for c in COINS})
+    await ai("goal", ETH=(0.02, 1, 3, 0.24), **{c: (0.02, 1, 3, 0.24) for c in COINS})
     b = await view(client, "goal")
     assert len(b["open"]) == 7 and b["liquidation_drop_pct"] < 40
     for s in provider.prices:
@@ -137,7 +169,7 @@ async def test_what_it_opened_with_the_old_rules_is_closed_and_kept_apart(client
     provider.closed = frozenset({"SPYx/USD"})  # con la bolsa cerrada vale el último precio
     await ctx.bots["goal"].tick()
     b = await view(client, "goal")
-    assert b["attempt"] == 2 and b["enabled"] and b["equity"] == 500 and b["open"] == [] and b["lessons"]["total"]["trades"] == 0
+    assert b["attempt"] == 2 and b["enabled"] and b["equity"] == 500 and b["open"] == [] and b["learned"]["trades"] == 0
     assert b["past"][0]["trades"] == 2 and not b["past"][0]["same_rules"] and b["past"][0]["costs"] > 0
     async with ctx.sessions() as db:
         assert (await db.get(GoalBot, 1)).state["way"] == 3 and (await db.get(GoalBot, 1)).state["learned"]  # lo apuntado no se borra
@@ -151,6 +183,7 @@ async def test_an_attempt_that_only_has_old_closed_trades_also_starts_again(clie
     async with ctx.sessions() as db:
         (await db.scalar(select(PlainTrade))).seen = {}
         await db.commit()
+    ctx.bots["plain"]._closed.clear()  # como al arrancar la versión nueva
     await ctx.bots["plain"].tick()
     b = await view(client)
     assert b["attempt"] == 2 and not b["enabled"] and b["equity"] == 500
