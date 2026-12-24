@@ -81,9 +81,9 @@ function Learned({ b }: { b: GoalView }) {
         <p className="text-sm text-soft">Ahora, para entrar, pide:</p>
         <p className="font-semibold">{b.way}.</p>
         <p className="text-sm text-soft">
-          {b.changes.length === 0 ? "Todavía no ha cambiado su forma de entrar." : `La ha cambiado ${b.changes.length} ${b.changes.length === 1 ? "vez" : "veces"}.`} Cada día la compara con otras 17 usando los últimos 90 días de precios, y solo la cambia si otra gana dos veces seguidas. Además hace hasta 2 apuestas de prueba, a mitad de tamaño, donde esa forma no entraría.
+          {b.changes.length === 0 ? "Todavía no ha cambiado su forma de entrar." : `La ha cambiado ${b.changes.length} ${b.changes.length === 1 ? "vez" : "veces"}.`} Cada 4 horas la compara con otras 17 usando los últimos 90 días de precios. Solo la cambia si otra gana dos veces seguidas y con operaciones suficientes. Además hace hasta 2 apuestas de prueba, a mitad de tamaño, donde esa forma no entraría.
         </p>
-        {b.review && <p className="text-sm"><span className="text-soft">Último repaso, {ago(b.review.at)}: </span>{b.review.text}</p>}
+        {b.review && <p className="text-sm"><span className="text-soft">Último repaso, {shortDateTime(b.review.at)}: </span>{b.review.text}</p>}
       </div>
       <h3 className="px-4 pt-4 font-medium lg:px-5">Qué apunta de cada operación</h3>
       {!b.learned.length ? <Empty>Cuando cierre la primera, aquí verás qué apunta y si cambia algo en la siguiente.</Empty> : (

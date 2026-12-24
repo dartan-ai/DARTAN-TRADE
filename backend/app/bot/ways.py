@@ -1,7 +1,8 @@
 """Cómo aprende el bot «objetivo grande» cuándo entrar: repasa el pasado reciente con 18 formas de entrar.
 
 Funciones puras. Cada forma opera sobre las mismas velas de 4 horas y con los mismos costes. Una forma nueva solo
-sustituye a la suya si gana en 60 días y vuelve a ganar en los 30 siguientes, que no se usaron para elegirla.
+sustituye a la suya si gana en 60 días y vuelve a ganar en los 30 siguientes, que no se usaron para elegirla, y con
+operaciones suficientes en los dos.
 """
 
 from dataclasses import dataclass
@@ -15,6 +16,7 @@ from app.strategies.base import Table
 BAR = 4 * 3600
 LEVERAGE, POSITIONS = 5, 3  # mueve 5 veces lo que tiene, repartido en tres operaciones
 FIRST, LAST = 360, 180  # velas: 60 días para elegir y 30 para confirmar
+LEAST = (10, 5)  # operaciones que necesita una forma en cada tramo para sustituir a la suya
 FEE, SLIP, STOP_SLIP = 0.0005, 0.00075, 0.0015  # por lado; el límite de pérdida se ejecuta peor
 FUNDING_BAR, MAINTENANCE = 0.0003 / 6, 0.05
 
@@ -75,10 +77,10 @@ def bars(series: dict[str, list], leader: str, end: int) -> Bars:
     return Bars(**out, leader=list(series).index(leader))
 
 
-def replay(b: Bars, way: Way, first: int, last: int) -> float:
-    """Por cuánto habría multiplicado su dinero operando así desde la vela `first` hasta antes de `last`."""
+def replay(b: Bars, way: Way, first: int, last: int) -> tuple[float, int]:
+    """Por cuánto habría multiplicado su dinero, y con cuántas operaciones cerradas, desde la vela `first` hasta antes de `last`."""
     o, h, low, c, up, down, move, momentum = (x[first:last].tolist() for x in (b.open, b.high, b.low, b.close, b.up, b.down, b.move, b.momentum))
-    money, held = 1.0, {}  # moneda: [cantidad, entrada, límite, dirección, último precio]
+    money, done, held = 1.0, 0, {}  # moneda: [cantidad, entrada, límite, dirección, último precio]
 
     def equity() -> float:
         return money + sum(side * qty * (mark - entry) for qty, entry, _, side, mark in held.values())
@@ -94,6 +96,7 @@ def replay(b: Bars, way: Way, first: int, last: int) -> float:
             left = (seen_up if held[j][3] > 0 else seen_down)[j]
             if left <= rules.LEAVE:
                 money += close(j, now[j], SLIP)
+                done += 1
         if len(held) < POSITIONS:
             top = (seen_up[b.leader], seen_down[b.leader])
             ready = []
@@ -117,21 +120,23 @@ def replay(b: Bars, way: Way, first: int, last: int) -> float:
                 mark = max(low[i][j], min(stop, now[j])) if side > 0 else min(h[i][j], max(stop, now[j]))
             worst, moved = worst + side * qty * (mark - entry), moved + qty * mark
         if worst <= MAINTENANCE * moved:
-            return 0.0
+            return 0.0, done
         for j in [j for j in held if now[j] == now[j]]:
             qty, _, stop, side, _ = held[j]
             if side > 0:
                 money -= qty * now[j] * FUNDING_BAR
             if (low[i][j] <= stop) if side > 0 else (h[i][j] >= stop):
                 money += close(j, min(now[j], stop) if side > 0 else max(now[j], stop), STOP_SLIP)
+                done += 1
             else:
                 held[j][4] = c[i][j]
-    return max(0.0, equity())
+    return max(0.0, equity()), done
 
 
 def review(b: Bars, current: int) -> dict:
     """Prueba todas las formas en los dos tramos y dice con cuál seguir."""
     first = [replay(b, w, 0, FIRST) for w in WAYS]
     last = [replay(b, w, FIRST, FIRST + LAST) for w in WAYS]
-    best = int(np.argmax(first))
-    return {"best": best, "way": best if last[best] > last[current] else current, "first": first, "last": last}
+    enough = [i == current or (a[1] >= LEAST[0] and b[1] >= LEAST[1]) for i, (a, b) in enumerate(zip(first, last, strict=True))]
+    best = max((i for i in range(len(WAYS)) if enough[i]), key=lambda i: first[i][0])
+    return {"best": best, "way": best if last[best][0] > last[current][0] else current, "first": [x[0] for x in first], "last": [x[0] for x in last]}

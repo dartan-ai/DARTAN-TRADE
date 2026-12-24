@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 from conftest import make_rows, set_price
-from test_bot import DAY, market  # noqa: F401
+from test_bot import market  # noqa: F401
 from test_leverage import balance
 from test_practice import seen
 
@@ -68,18 +68,20 @@ def test_replay_pays_costs_and_does_not_see_the_future():
     for k in ("open", "high", "low", "close"):
         flat[k][:] = 100.0
     flat["up"][:], flat["down"][:] = 4, 0
-    lost = 1 - ways.replay(ways.Bars(**flat), ways.WAYS[0], 0, 10)
+    lost = 1 - ways.replay(ways.Bars(**flat), ways.WAYS[0], 0, 10)[0]
     assert 5 / 3 * (0.0005 + 0.00075) < lost < 5 / 3 * 0.0025
     flat["low"][5], flat["close"][5] = 30, 30
-    assert ways.replay(ways.Bars(**flat), ways.WAYS[0], 0, 10) == pytest.approx(1 - 5 / 3 * 0.125, abs=0.01)  # se cierra en el límite
+    assert ways.replay(ways.Bars(**flat), ways.WAYS[0], 0, 10)[0] == pytest.approx(1 - 5 / 3 * 0.125, abs=0.01)  # se cierra en el límite
 
 
 def test_a_new_way_must_win_twice(monkeypatch):
-    runs = {(1, 0): 2.0, (1, ways.FIRST): 0.9, (0, 0): 1.0, (0, ways.FIRST): 1.1}
-    monkeypatch.setattr(ways, "replay", lambda b, w, a, z: runs.get((ways.WAYS.index(w), a), 0.5))
+    runs = {(1, 0): (2.0, 10), (1, ways.FIRST): (0.9, 5), (0, 0): (1.0, 3), (0, ways.FIRST): (1.1, 1)}
+    monkeypatch.setattr(ways, "replay", lambda b, w, a, z: runs.get((ways.WAYS.index(w), a), (0.5, 50)))
     assert ways.review(None, 0)["best"] == 1 and ways.review(None, 0)["way"] == 0
-    runs[(1, ways.FIRST)] = 1.2
+    runs[(1, ways.FIRST)] = (1.2, 5)
     assert ways.review(None, 0)["way"] == 1
+    runs[(1, ways.FIRST)] = (1.2, 4)
+    assert ways.review(None, 0)["way"] == 0  # con tan pocas operaciones podría ser suerte
 
 
 def test_bars_line_up_with_the_clock():
@@ -131,9 +133,9 @@ async def test_ruin_starts_another_attempt_and_the_goal_stops_it(client, ctx, pr
     assert b["enabled"] and b["attempt"] == 3 and b["equity"] == 500 and b["lessons"]["total"]["trades"] == 2
 
 
-async def test_the_daily_review_changes_the_way_and_says_it(client, ctx, bars4, market, monkeypatch):  # noqa: F811
+async def test_the_review_changes_the_way_and_says_it(client, ctx, bars4, monkeypatch):
     async def some(end):
-        assert end % DAY == 0
+        assert end % ways.BAR == 0
         return "velas"
 
     last = [1.0] * 18
@@ -145,8 +147,7 @@ async def test_the_daily_review_changes_the_way_and_says_it(client, ctx, bars4, 
     b = await view(client)
     assert b["way"] == ways.WAYS[3].text and b["changes"][0]["from"] == ways.WAYS[0].text and "700" in b["changes"][0]["text"]
     assert b["review"]["rows"][0]["current"] and len(b["review"]["rows"]) == 18
-    market.now[0] += DAY
-    await ctx.goal.step()
+    await bars4()
     b = await view(client)
     assert len(b["changes"]) == 1 and "No cambia nada" in b["review"]["text"]
 

@@ -1,6 +1,6 @@
 """Bot «objetivo grande»: intenta pasar de 500 a 4.000 ficticios apostando fuerte, al alza y a la baja.
 
-Mira velas de 4 horas y mueve 5 veces lo que tiene, en un máximo de 3 operaciones, más 2 de prueba a mitad de tamaño. Cada día repasa el pasado reciente y,
+Mira velas de 4 horas y mueve 5 veces lo que tiene, en un máximo de 3 operaciones, más 2 de prueba a mitad de tamaño. Cada 4 horas repasa el pasado reciente y,
 si otra forma de entrar demuestra ser mejor, la cambia. Si se queda casi sin nada, empieza otro intento sin olvidar lo
 aprendido. En las pruebas lo perdió casi todo la mayoría de las veces. No existe ninguna vía hacia dinero real.
 """
@@ -193,14 +193,14 @@ class GoalService(PracticeService):
         return await self.view(user_id)
 
     async def _study(self, user_id: int) -> None:
-        """Una vez al día compara sus formas de entrar con precios recientes."""
+        """Al cerrar cada vela de 4 horas compara sus formas de entrar con precios recientes."""
         c, _ = await self._load(user_id)
         clock = self._market._clock()
-        today = int(clock) // DAY
-        if c.state.get("studied") == today or clock - self._studied.get(user_id, 0) < 1800 or clock % DAY < 5:
+        bar = int(clock) // ways.BAR
+        if c.state.get("studied") == bar or clock - self._studied.get(user_id, 0) < 600 or clock % ways.BAR < 5:
             return
         self._studied[user_id] = clock
-        if (b := await self._bars(today * DAY)) is None:
+        if (b := await self._bars(bar * ways.BAR)) is None:
             return
         found = await asyncio.to_thread(ways.review, b, c.state.get("way", 0))
         async with self._locks[user_id]:
@@ -214,11 +214,12 @@ class GoalService(PracticeService):
                 )
                 state["changes"] = [{"at": utcnow().isoformat(), "from": ways.WAYS[old].text, "to": ways.WAYS[new].text, "text": text}, *state.get("changes", [])][:KEEP]
             elif found["best"] == old:
-                text = f"No cambia nada: su forma de entrar ha sido la mejor de las {len(ways.WAYS)} que compara."
+                text = f"No cambia nada: su forma de entrar ha sido la mejor de las {len(ways.WAYS)} que compara con precios recientes."
             else:
                 text = f"No cambia nada: probó a pedir {best.text}, pero en los últimos 30 días no mejoró a la suya."
-            state |= {"way": new, "studied": today, "review": {"at": utcnow().isoformat(), "text": text, "first": found["first"], "last": last}}
-            _note(state, "learn", None, f"Repaso del día. {text}")
+            state |= {"way": new, "studied": bar, "review": {"at": utcnow().isoformat(), "text": text, "first": found["first"], "last": last}}
+            if new != old:
+                _note(state, "learn", None, text)
             await self._save(user_id, state)
 
     async def _bars(self, end: int) -> ways.Bars | None:
@@ -245,7 +246,7 @@ class GoalService(PracticeService):
             text = (
                 f"{t.symbol.split('/')[0]} {WORDS[t.side]}: {'gana' if pnl > 0 else 'pierde'} {_n(abs(pnl))} {self._currency}. {'Era de prueba y entró' if t.seen['size'] < 1 else 'Entró'} viendo {len(t.seen['checks'])} de 4 condiciones. "
                 f"Apunta que {WORDS[t.side]} lleva {wins} {'ganada' if wins == 1 else 'ganadas'} de {len(same)}. "
-                f"En la siguiente no cambia nada: decide si cambia en su repaso diario, y ahora pide {ways.WAYS[state.get('way', 0)].text}."
+                f"En la siguiente no cambia nada: decide si cambia en su repaso de cada 4 horas, y ahora pide {ways.WAYS[state.get('way', 0)].text}."
             )
             state["learned"] = [{"at": t.closed_at.isoformat(), "symbol": t.symbol, "pnl": pnl, "text": text}, *state.get("learned", [])][:KEEP]
         state["told"] = len(ended)

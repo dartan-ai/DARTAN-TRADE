@@ -6,24 +6,24 @@
  "periods": [
   {
    "name": "2021 y 2022",
-   "reach": 17,
-   "ruin": 81,
-   "days": 61,
-   "ruin_days": 26
+   "reach": 16,
+   "ruin": 84,
+   "days": 66,
+   "ruin_days": 28
   },
   {
    "name": "2023",
-   "reach": 8,
-   "ruin": 88,
-   "days": 95,
-   "ruin_days": 79
+   "reach": 5,
+   "ruin": 89,
+   "days": 66,
+   "ruin_days": 73
   },
   {
    "name": "2024 y 2025",
-   "reach": 10,
-   "ruin": 82,
-   "days": 65,
-   "ruin_days": 99
+   "reach": 8,
+   "ruin": 87,
+   "days": 48,
+   "ruin_days": 92
   }
  ]
 }

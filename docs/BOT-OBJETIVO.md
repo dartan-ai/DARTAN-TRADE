@@ -37,7 +37,7 @@ De cada 100 intentos: llegan a 4.000 / se quedan en 50 o menos. Media de 20 grup
 | 4 h, x5 en 3 operaciones, límite a 2,5 veces, sin aprender | 19 / 75 | 16 / 75 | 6 / 86 |
 | La misma, con repaso diario | 19 / 75 | 10 / 79 | 9 / 62 |
 | Con repaso diario y 2 apuestas de prueba a 1/4 | 19 / 77 | 8 / 79 | 10 / 73 |
-| **Con repaso diario y 2 apuestas de prueba a 1/2 (la instalada)** | 17 / 81 | 8 / 88 | 10 / 82 |
+| **Con repaso diario y 2 apuestas de prueba a 1/2** | 17 / 81 | 8 / 88 | 10 / 82 |
 | Con 2 apuestas de prueba a tamaño entero | 13 / 87 | 6 / 94 | 10 / 90 |
 
 - **Ninguna forma es buena.** Ninguna supera desde 2024 el 12,5 de un juego justo sin costes, salvo una de velas de 1 hora (13 / 70) que en 2021 y 2022 daba 13,5 y en 2023 solo 4. No se eligió porque eso solo se sabe mirando los datos de comprobación.
@@ -51,10 +51,27 @@ De cada 100 intentos: llegan a 4.000 / se quedan en 50 o menos. Media de 20 grup
 
 - 500 ficticios propios. Mira el mercado cuando cierra cada vela de 4 horas y vigila los límites cada 2 segundos.
 - Hasta 3 operaciones normales, cada una de 1,67 veces lo que tiene, y hasta 2 de prueba a la mitad. Sin tope de pérdida diaria.
-- Cada día, a las 00:00 UTC, repasa sus 18 formas de entrar (`backend/app/bot/ways.py`, comprobado igual que el simulador de las pruebas).
+- Al cerrar cada vela de 4 horas repasa sus 18 formas de entrar (`backend/app/bot/ways.py`, comprobado igual que el simulador de las pruebas).
 - Con 50 o menos, o si se liquida, empieza otro intento y conserva lo aprendido. Al llegar a 4.000 cierra todo y se para.
 - Tras cada operación cerrada apunta una línea y dice si cambia algo. Sus propias operaciones se guardan y se enseñan; el cambio de forma lo decide el repaso, que tiene muchos más datos.
 
 ## Para juntar los cuatro bots más adelante
 
 Los cuatro guardan ya lo mismo de cada operación: condiciones al entrar, previsión, impulso, tamaño, dirección, apalancamiento, comisiones, intereses, resultado y motivo de cierre. Las operaciones de los dos bots diarios abiertas antes de esta versión no tienen las condiciones.
+
+## Repaso cada 4 horas (24/12/2026, escrito antes de medirlo)
+
+La persona pide que repase lo aprendido cada 4 u 8 horas. Se mide con los mismos 20 grupos cada 4, 8 y 24 horas, y con una condición más para no cambiar por pocas operaciones: que la forma nueva haya hecho al menos 10 en los 60 días y 5 en los 30. Se usa el de 4 horas porque lo ha pedido; la condición se queda si en 2021 y 2022 no quita más de 2 llegadas de cada 100.
+
+Llegan a 4.000 / se quedan en 50 o menos, de cada 100, siempre con las apuestas de prueba:
+
+| Repaso | 2021 y 2022 | 2023 | 2024 y 2025 |
+|---|---|---|---|
+| Cada 4 horas | 17 / 83 | 6 / 88 | 10 / 84 |
+| **Cada 4 horas, con operaciones suficientes (la instalada)** | 16 / 84 | 5 / 89 | 8 / 87 |
+| Cada 8 horas | 17 / 83 | 9 / 86 | 11 / 85 |
+| Cada 8 horas, con operaciones suficientes | 16 / 84 | 6 / 90 | 9 / 85 |
+| Cada 24 horas | 14 / 86 | 9 / 87 | 10 / 83 |
+| Cada 24 horas, con operaciones suficientes | 16 / 84 | 6 / 92 | 10 / 84 |
+
+Repasar más a menudo no mejora ni empeora de forma clara: las diferencias caben en el azar. La condición de operaciones suficientes tampoco mejora; se queda porque cumple la regla escrita arriba y evita cambios por muy pocos casos. Las cifras cambian algo respecto a la tabla anterior porque los repasos no caen a la misma hora.
