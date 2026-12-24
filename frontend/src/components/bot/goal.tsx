@@ -188,7 +188,7 @@ export function Goal({ b }: { b: GoalView }) {
         <Watching b={b} title="Qué vio en la última revisión" needed={Number(b.way[0])} />
         <Panel title="Diario" flush><Diary b={b} /></Panel>
         <ClosedTrades b={b} />
-        <p className="text-xs text-faint">Todo es una simulación: no hay ningún exchange conectado. Mira velas de 4 horas, mueve hasta 5 veces lo que tiene, y hasta 6,7 con las apuestas de prueba, y no tiene tope de pérdida diaria. Paga un {pct(b.fee_pct, false)} de comisión sobre lo movido al abrir y al cerrar, y un {pct(b.fee_tokens_pct, false)} en acciones, fondos y metales, que solo puede abrir y cerrar con la bolsa abierta. Los límites de pérdida se vigilan cada 2 segundos, solo mientras el PC está encendido con la aplicación en marcha.</p>
+        <p className="text-xs text-faint">Todo es una simulación: no hay ningún exchange conectado. Mira velas de 4 horas, mueve hasta 5 veces lo que tiene, y hasta 6,7 con las apuestas de prueba, y no tiene tope de pérdida diaria. Paga un {pct(b.fee_pct, false)} de comisión sobre lo movido al abrir y al cerrar, y un {pct(b.fee_tokens_pct, false)} en acciones, fondos y metales, que solo puede abrir y cerrar con la bolsa abierta: si el precio salta mientras está cerrada, puede perder más de lo que marca su límite. Los límites de pérdida se vigilan cada 2 segundos, solo mientras el PC está encendido con la aplicación en marcha.</p>
       </div>
     </div>
   );
