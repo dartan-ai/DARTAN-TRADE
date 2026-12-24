@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { AssetName } from "@/components/asset-logo";
-import { Diary } from "@/components/bot/shared";
+import { Diary, Side } from "@/components/bot/shared";
 import { LivePrice } from "@/components/market";
 import { Button, Confirm, cx, Empty, Field, Notice, Panel, Stat, Toggle } from "@/components/ui";
 import { api, useAction } from "@/lib/api";
@@ -55,8 +55,6 @@ function Hero({ b }: { b: PracticeView }) {
     </section>
   );
 }
-
-const Side = ({ side }: { side: 1 | -1 }) => <span className="rounded-full border border-line px-2 py-0.5 text-xs text-soft">{side > 0 ? "Al alza" : "A la baja"}</span>;
 
 function OpenTrades({ b }: { b: PracticeView }) {
   if (!b.open.length) return <Empty>Ahora no tiene ninguna operación abierta.</Empty>;

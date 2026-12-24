@@ -9,9 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.alerts.service import AlertService
 from app.bot.eye import Eye
-from app.bot.leverage import LeverageService
+from app.bot.leverage import LeverageService, PlainService
 from app.bot.practice import PracticeService
-from app.bot.service import BotService
 from app.core.clock import TF_SECONDS
 from app.core.config import Settings
 from app.core.errors import DartanError
@@ -42,7 +41,7 @@ class LiveService:
         bus: EventBus,
         settings: Settings,
         strategies: StrategyRunner,
-        bot: BotService,
+        bot: PlainService,
         leverage: LeverageService,
         practice: PracticeService,
         eye: Eye,
@@ -211,11 +210,11 @@ class LiveService:
     async def _paper_loop(self) -> None:
         for user_id in await self._paper.users():
             await self._paper.tick(user_id)
-        await self._leverage.tick()
-        await self._practice.tick()
+        for bot in (self._bot, self._leverage, self._practice):
+            await bot.tick()
 
     async def _positions(self) -> list[tuple[str, str]]:
-        own = [await s.open_symbols() for s in (self._paper, self._leverage, self._practice)]
+        own = [await s.open_symbols() for s in (self._paper, self._bot, self._leverage, self._practice)]
         return sorted({pair for pairs in own for pair in pairs})
 
     async def _strategy_loop(self) -> None:
@@ -226,9 +225,8 @@ class LiveService:
         BACKGROUND.set(True)
         if self._eye.watching() or await self._bot.enabled() or await self._leverage.enabled():
             await self._eye.refresh()
-        await self._bot.step()
-        await self._leverage.step()
-        await self._practice.step()
+        for bot in (self._bot, self._leverage, self._practice):
+            await bot.step()
 
     async def _moves_loop(self) -> None:
         BACKGROUND.set(True)

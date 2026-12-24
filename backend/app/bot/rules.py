@@ -1,6 +1,6 @@
 """Reglas del bot automático. Funciones puras: las usan igual la cuenta simulada y la medición con el histórico.
 
-Trabaja con velas de 1 día y solo compra. Los valores se fijaron antes de medirlo y no se han optimizado.
+Trabaja con velas de 1 día, al alza y a la baja. Los valores se fijaron antes de medirlo y no se han optimizado.
 """
 
 from dataclasses import dataclass
@@ -29,6 +29,12 @@ CHECKS = {
     "averages": ("Medias en orden", "El precio medio reciente está por encima del de meses atrás.", "El precio medio reciente no supera al de meses atrás."),
     "breakout": ("Ha superado su máximo", "Lo último que hizo fue superar su máximo de 20 días.", "Lo último que hizo fue perder su mínimo de 10 días, o no ha superado ningún máximo."),
     "long_mean": ("Por encima de 100 días", "Está más caro que su media de 100 días.", "Está más barato que su media de 100 días."),
+}  # fmt: skip
+FALLS = {
+    "supertrend": ("Baja con un límite detrás", "La bajada reciente se mantiene.", "La bajada reciente se ha roto o no existe."),
+    "averages": ("Medias en orden de bajada", "El precio medio reciente está por debajo del de meses atrás.", "El precio medio reciente no está por debajo del de meses atrás."),
+    "breakout": ("Ha perdido su mínimo", "Lo último que hizo fue perder su mínimo de 20 días.", "Lo último que hizo fue superar su máximo de 10 días, o no ha perdido ningún mínimo."),
+    "long_mean": ("Por debajo de 100 días", "Está más barato que su media de 100 días.", "Está más caro que su media de 100 días."),
 }  # fmt: skip
 
 
@@ -99,10 +105,23 @@ class Reading:
     checks: dict[str, bool]
     move: float  # previsión de la IA, como fracción
     momentum: float
+    falls: dict[str, bool]
 
     @property
     def score(self) -> int:
-        return sum(self.checks.values())
+        return self.count(1)
+
+    def count(self, side: int) -> int:
+        """Condiciones que cumple al alza (1) o a la baja (-1)."""
+        return sum((self.checks if side > 0 else self.falls).values())
+
+    def side(self, both: bool) -> int:
+        """Hacia dónde apunta con más fuerza. Si no se apuesta a la baja, siempre al alza."""
+        return -1 if both and self.count(-1) > self.count(1) else 1
+
+
+def _last(checks: pd.DataFrame) -> dict[str, bool]:
+    return {k: bool(v) for k, v in checks.iloc[-1].items()}
 
 
 def read(df: pd.DataFrame) -> Reading | None:
@@ -113,16 +132,14 @@ def read(df: pd.DataFrame) -> Reading | None:
     move = float(forecast(t.close)[-1])
     if np.isnan(move):
         return None
-    last = conditions(t).iloc[-1]
     c = t.close
-    return Reading(float(c.iloc[-1]), {k: bool(last[k]) for k in CHECKS}, move, float(c.iloc[-1] / c.iloc[-1 - MOMENTUM] - 1))
+    return Reading(float(c.iloc[-1]), _last(conditions(t)), move, float(c.iloc[-1] / c.iloc[-1 - MOMENTUM] - 1), _last(down_conditions(t)))
 
 
 def read_now(df: pd.DataFrame, closed: Reading) -> Reading:
     """Las condiciones con la vela de hoy a medias. La previsión y el impulso siguen siendo los del último cierre."""
     t = Table(df)
-    last = conditions(t).iloc[-1]
-    return Reading(float(t.close.iloc[-1]), {k: bool(last[k]) for k in CHECKS}, closed.move, closed.momentum)
+    return Reading(float(t.close.iloc[-1]), _last(conditions(t)), closed.move, closed.momentum, _last(down_conditions(t)))
 
 
 def stop_distance(move: float) -> float:

@@ -7,7 +7,7 @@ from app.analysis.indicators import frame
 from app.bot import rules
 from app.db.models import LeverageTrade
 
-ON = {"enabled": True, "budget": 200, "daily_loss_pct": 2, "leverage": 5, "minute": False}
+ON = {"enabled": True, "budget": 200, "daily_loss_pct": 2, "leverage": 5, "minute": False, "both": True}
 URL = "/api/bot/leverage"
 
 
@@ -34,7 +34,7 @@ async def test_starts_off_at_the_lowest_level_and_shows_every_result(client, ctx
     await lev()
     b = await view(client)
     assert not b["enabled"] and b["equity"] == 200 and b["leverage"] == 2 and b["minute"] and b["open"] == []
-    assert [x["leverage"] for x in b["evidence"]["levels"]] == b["levels"] == [2, 3, 5, 10]
+    assert b["levels"] == [2, 3, 5, 10] and [x["leverage"] for x in b["evidence"]["levels"]] == [1, *b["levels"]]
 
 
 async def test_moves_more_than_it_puts_and_leaves_the_first_bot_alone(client, ctx, lev):
@@ -96,6 +96,20 @@ async def test_liquidation_loses_everything_but_never_more(client, ctx, provider
     assert b["equity"] == 200 and b["run"] == 2 and b["closed"] == [] and not b["liquidated"]
     async with ctx.sessions() as db:
         assert len((await db.scalars(select(LeverageTrade))).all()) == 2  # el intento perdido no se borra
+
+
+async def test_a_rise_can_liquidate_the_shorts(client, ctx, provider, lev):
+    await client.put(URL, json={**ON, "leverage": 10})
+    await lev(BTC=-4, ETH=-4)
+    b = await view(client)
+    drop = b["liquidation_drop_pct"] / 100
+    assert all(t["side"] == -1 for t in b["open"]) and 0 < drop < 0.5
+    assert b["equity"] - b["moved"] * drop == pytest.approx(0.05 * b["moved"] * (1 + drop))
+    for s in ("BTC/USD", "ETH/USD"):
+        await set_price(ctx, provider, s, provider.prices[s] * 1.7)
+    await ctx.leverage.tick()
+    b = await view(client)
+    assert b["liquidated"] and b["equity"] == pytest.approx(0, abs=1e-6) and b["funding"] == 0
 
 
 async def test_sells_the_excess_and_the_accounts_still_match(client, ctx, provider, lev):
@@ -163,7 +177,7 @@ async def test_buys_within_the_day_only_if_asked(client, ctx, lev, which):
         await service.step()
         assert len((await client.get(url)).json()["open"]) == expected
     b = (await client.get(url)).json()
-    assert "ETH/USD" in b["headline"] and b["now"]["coins"][0]["symbol"] == "ETH/USD" and b["now"]["leader"] == 2
+    assert "ETH/USD" in b["headline"] and b["now"]["coins"][0]["symbol"] == "ETH/USD" and b["now"]["leader"] == {"up": 2, "down": 0}
     lev.now[0] += 3600  # una lectura vieja no sirve
     assert (await client.get(url)).json()["now"]["at"] is None
 

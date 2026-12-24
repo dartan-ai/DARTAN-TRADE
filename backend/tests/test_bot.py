@@ -9,7 +9,7 @@ from app.bot import rules
 from app.bot.rules import Reading
 from app.strategies.base import Table
 
-ON = {"enabled": True, "budget": 200, "daily_loss_pct": 2}
+ON = {"enabled": True, "budget": 200, "daily_loss_pct": 2, "minute": False, "both": True}
 DAY = 86400
 
 
@@ -19,7 +19,9 @@ def walk(n=900, seed=4, drift=0.002):
 
 
 def reading(score, close, move=0.08):
-    return Reading(close, {k: i < score for i, k in enumerate(rules.CHECKS)}, move, 0.1)
+    """Con `score` negativo cumple esas condiciones a la baja."""
+    up, down = ({k: i < n for i, k in enumerate(rules.CHECKS)} for n in (score, -score))
+    return Reading(close, up, move, 0.1, down)
 
 
 # ---- reglas -------------------------------------------------------------------------
@@ -86,41 +88,55 @@ async def bot(client):
 
 async def test_starts_off_with_200_and_does_nothing(client, ctx, market):
     b = await bot(client)
-    assert not b["enabled"] and b["budget"] == b["equity"] == 200 and b["daily_loss_pct"] == 2 and len(b["evidence"]["periods"]) == 2
+    assert not b["enabled"] and b["budget"] == b["equity"] == 200 and b["daily_loss_pct"] == 2 and b["levels"] == [1] and b["both"] and b["minute"]
     await market()
     assert (await bot(client))["open"] == []
 
 
-async def test_buys_explains_and_sells_when_the_rise_ends(client, ctx, market):
+async def test_bets_both_ways_explains_and_closes_when_the_move_ends(client, ctx, provider, market):
+    cash = (await client.get("/api/paper/account")).json()["cash"]
     assert (await client.put("/api/bot", json=ON)).status_code == 200
-    await market()
+    await market(BTC=-4, ETH=-3)
     await ctx.bot.step()
     b = await bot(client)
-    assert {p["symbol"] for p in b["open"]} == {"BTC/USD", "ETH/USD"}
-    for p in b["open"]:
-        assert 10 <= p["value"] <= 50 and p["initial_risk"] <= 4.05 and "La IA calcula" in p["why"]
-        assert p["strategy"] == "Bot automático"
-    assert b["invested"] <= 120
+    assert {t["symbol"]: t["side"] for t in b["open"]} == {"BTC/USD": -1, "ETH/USD": -1}
+    for t in b["open"]:
+        assert 10 <= t["value"] <= 50 and t["stop_loss"] > t["entry_price"] and "a la baja" in t["why"] and "La IA calcula" in t["why"]
+    assert b["moved"] == b["margin"] <= 120 and "BTC/USD, ETH/USD" in b["headline"]
     events = (await client.get("/api/alerts/events")).json()["events"]
     assert sum(e["kind"] == "bot" for e in events) == 2
-    await market(ETH=1)
+    await set_price(ctx, provider, "ETH/USD", provider.prices["ETH/USD"] * 0.9)
+    await market(ETH=-1)
     b = await bot(client)
-    assert [p["symbol"] for p in b["open"]] == ["BTC/USD"] and b["closed"][0]["symbol"] == "ETH/USD"
-    assert "la subida se ha acabado" in b["diary"][0]["text"] and b["equity"] < 200  # ha pagado comisiones
-    trades = (await client.get("/api/paper/trades")).json()
-    assert trades["stats"]["by_strategy"][0]["key"] == "Bot automático"
+    assert [t["symbol"] for t in b["open"]] == ["BTC/USD"] and b["closed"][0]["exit_label"] == "La bajada se ha acabado"
+    assert b["closed"][0]["pnl"] > 1 and "la bajada se ha acabado" in b["diary"][0]["text"]
+    await market(ETH=4, BTC=2)
+    assert {t["symbol"]: t["side"] for t in (await bot(client))["open"]} == {"ETH/USD": 1}  # se da la vuelta con el mercado
+    assert (await client.get("/api/paper/account")).json()["cash"] == cash
 
 
-async def test_waits_when_bitcoin_falls_and_says_why(client, ctx, market):
+async def test_only_up_if_asked(client, ctx, market):
+    await client.put("/api/bot", json={**ON, "both": False})
+    await market(BTC=-4, ETH=-4)
+    b = await bot(client)
+    assert b["open"] == [] and not b["both"] and "al alza" in b["headline"]
+    b = (await client.put("/api/bot", json=ON)).json()
+    assert "a la baja" in b["diary"][0]["text"]
+    await ctx.bot.step()  # no espera al día siguiente
+    assert len((await bot(client))["open"]) == 2
+
+
+async def test_bitcoin_must_go_the_same_way(client, ctx, market):
     await client.put("/api/bot", json=ON)
-    await market(BTC=1)
-    b = await bot(client)
-    assert b["open"] == [] and "Bitcoin" in b["headline"]
-    eth = next(r for r in b["readings"] if r["symbol"] == "ETH/USD")
-    assert eth["action"] == "wait" and "Bitcoin" in eth["text"] and b["diary"][0]["kind"] == "wait"
+    for btc, eth, text in ((1, 4, "Bitcoin está cayendo"), (-1, -4, "Bitcoin no está cayendo")):
+        await market(BTC=btc, ETH=eth)
+        b = await bot(client)
+        said = next(r for r in b["readings"] if r["symbol"] == "ETH/USD")
+        assert b["open"] == [] and said["action"] == "wait" and text in said["text"]
+        assert b["diary"][0]["kind"] == "wait" and [c["ok"] for c in said["checks"]] == [True] * 4
 
 
-async def test_daily_limit_stops_buying_until_tomorrow(client, ctx, provider, market):
+async def test_daily_limit_stops_opening_until_tomorrow(client, ctx, provider, market):
     await client.put("/api/bot", json=ON)
     await market()
     assert len((await bot(client))["open"]) == 2
@@ -138,38 +154,6 @@ async def test_daily_limit_stops_buying_until_tomorrow(client, ctx, provider, ma
     assert not (await bot(client))["paused"]
 
 
-async def test_stop_loss_is_told_in_the_diary(client, ctx, provider, market):
-    await client.put("/api/bot", json=ON)
-    await market(ETH=0)
-    await set_price(ctx, provider, "BTC/USD", 700)
-    (user,) = await ctx.paper.users()
-    await ctx.paper.tick(user)
-    await ctx.bot.step()
-    b = await bot(client)
-    assert b["open"] == [] and any("límite de pérdida" in d["text"] and d["kind"] == "sell" for d in b["diary"])
-    assert -6 < b["pnl"] < -3
-
-
-async def test_sells_the_excess_when_one_coin_weighs_too_much(client, ctx, provider, market):
-    await client.put("/api/bot", json=ON)
-    await market(ETH=0)
-    before = (await bot(client))["open"][0]
-    cash = (await client.get("/api/paper/account")).json()["cash"]
-    await set_price(ctx, provider, "BTC/USD", 8000)
-    await market()
-    b = await bot(client)
-    (left,), (part,) = b["open"], b["closed"]
-    assert left["id"] == before["id"] and left["stop_loss"] == before["stop_loss"]
-    assert left["value"] / b["equity"] == pytest.approx(0.25, abs=0.01)
-    assert left["qty"] + part["qty"] == pytest.approx(before["qty"]) and left["entry_fee"] + part["entry_fee"] == pytest.approx(before["entry_fee"])
-    assert part["exit_reason"] == "bot_trim" and "una parte" in part["why"] and part["pnl"] > 0
-    gained = (await client.get("/api/paper/account")).json()["cash"] - cash
-    assert gained == pytest.approx(part["qty"] * part["exit_price"] - part["exit_fee"], abs=0.01)
-    await ctx.bot.step()
-    await market()
-    assert len((await bot(client))["closed"]) == 1  # ya no sobra nada
-
-
 async def test_price_that_already_moved_is_not_chased(client, ctx, provider, market, monkeypatch):
     async def old():
         return {"BTC/USD": reading(4, 900.0)}, []
@@ -181,26 +165,21 @@ async def test_price_that_already_moved_is_not_chased(client, ctx, provider, mar
     assert b["open"] == [] and "ya se ha movido" in b["readings"][0]["text"]
 
 
-async def test_stop_sells_only_what_the_bot_bought(client, ctx, market):
+async def test_stop_and_emergency_leave_the_rest_alone(client, ctx, market):
     manual = {"client_order_id": "orden-manual", "symbol": "ETH/USD", "stop_loss": "90"}
     assert (await client.post("/api/paper/orders", json=manual)).status_code == 201
     await client.put("/api/bot", json=ON)
     await market()
-    b = await bot(client)
-    assert [p["symbol"] for p in b["open"]] == ["BTC/USD"]
-    assert "riesgo" in next(r for r in b["readings"] if r["symbol"] == "ETH/USD")["text"]
+    assert len((await bot(client))["open"]) == 2
     b = (await client.post("/api/bot/stop")).json()
-    assert not b["enabled"] and b["open"] == []
+    assert not b["enabled"] and b["open"] == [] and len(b["closed"]) == 2
     left = (await client.get("/api/paper/account")).json()["positions"]
-    assert [p["symbol"] for p in left] == ["ETH/USD"] and left[0]["strategy"] is None
-
-
-async def test_emergency_stop_also_stops_the_bot(client, ctx, market):
+    assert [p["symbol"] for p in left] == ["ETH/USD"]
     await client.put("/api/bot", json=ON)
-    await client.post("/api/risk/emergency-stop", json={})
     await market()
+    await client.post("/api/risk/emergency-stop", json={})
     b = await bot(client)
-    assert b["open"] == [] and any("riesgo" in r["text"] for r in b["readings"])
+    assert b["open"] == [] and not b["enabled"]
 
 
 async def test_changing_the_budget_is_not_a_profit(client, ctx, market):
@@ -208,7 +187,7 @@ async def test_changing_the_budget_is_not_a_profit(client, ctx, market):
     await market(BTC=0, ETH=0)
     b = (await client.put("/api/bot", json={**ON, "budget": 500})).json()
     assert b["equity"] == 500 and b["day_pnl"] == 0
-    for bad in ({"budget": 10}, {"budget": 1e9}, {"budget": 50000}, {"daily_loss_pct": 0}):
+    for bad in ({"budget": 10}, {"budget": 1e9}, {"daily_loss_pct": 0}):
         assert (await client.put("/api/bot", json={**ON, **bad})).status_code in (400, 422)
 
 

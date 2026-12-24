@@ -8,9 +8,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.alerts.service import AlertService, TelegramNotifier
 from app.backtest.service import BacktestService
 from app.bot.eye import Eye
-from app.bot.leverage import LeverageService
+from app.bot.leverage import LeverageService, PlainService
 from app.bot.practice import PracticeService
-from app.bot.service import BotService
 from app.core.backup import BackupService
 from app.core.config import Settings
 from app.core.events import EventBus
@@ -61,7 +60,7 @@ class Container:
         self.strategies = StrategyRunner(self.sessions, self.market, self.analysis, self.paper)
         quote = settings.quote_currency.upper()
         self.eye = Eye(self.market, quote)
-        self.bot = BotService(self.sessions, self.market, self.paper, self.alerts, self.eye, quote)
+        self.bot = PlainService(self.sessions, self.market, self.alerts, self.eye, quote)
         self.leverage = LeverageService(self.sessions, self.market, self.alerts, self.eye, quote)
         self.practice = PracticeService(self.sessions, self.market, self.alerts, self.eye, quote)
         history = HistoryService(self.market, self.sessions)

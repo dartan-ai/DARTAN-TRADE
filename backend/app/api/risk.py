@@ -76,7 +76,7 @@ async def put_mode(body: ModeBody, ctx: Ctx, user: CurrentUser, db: Db) -> dict:
 @router.post("/emergency-stop")
 async def emergency(ctx: Ctx, user: CurrentUser) -> dict:
     out = await ctx.paper.emergency(user.id)
-    for bot in (ctx.leverage, ctx.practice):  # lo para todo, también los bots con cuentas propias
+    for bot in (ctx.bot, ctx.leverage, ctx.practice):  # tienen cuentas propias
         await bot.stop(user.id)
     return out
 
