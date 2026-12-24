@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Daily } from "@/components/bot/daily";
 import { Goal } from "@/components/bot/goal";
+import { InUse } from "@/components/bot/shared";
 import { Practice } from "@/components/bot/practice";
 import { cx, Notice, Page, Result } from "@/components/ui";
 import { useBot, useGoal, useLeverage, usePractice } from "@/lib/api";
@@ -34,7 +35,8 @@ function Compare({ goal, plain, lev, practice, which, onChange }: { goal: GoalVi
           <span className="mt-3 block text-2xl font-semibold">{money(b.equity)}</span>
           <span className={cx("block text-sm font-medium", tone(b.pnl) || "text-soft")}>{money(b.pnl, true)} ({pct((b.pnl / b.budget) * 100, true, 1)})</span>
           <span className="mt-2 block text-sm text-faint">{text}{b.open.length > 0 && ` Ahora: ${b.open.length} ${b.open.length === 1 ? "abierta" : "abiertas"}.`}</span>
-          <span className="mt-1 block text-sm text-soft">Comisiones: {money(b.fees + b.funding)}</span>
+          <InUse b={b} />
+          <span className="mt-1 flex justify-between gap-2 text-sm"><span className="text-soft">Comisiones</span><span className="font-medium">{money(b.fees + b.funding)}</span></span>
         </button>
       ))}
     </div>

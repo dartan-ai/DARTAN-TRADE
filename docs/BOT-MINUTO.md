@@ -88,3 +88,11 @@ La persona pide que los cuatro bots operen cuando quieran, cada segundo, sin esp
 - Ya no hay máximo de 5 operaciones: abren mientras les quede dinero (hasta el 95 %). «Objetivo grande» sigue con 3 normales y 2 de prueba, que ya usan todo su dinero.
 - Sin tope de pérdida diaria. Se mantiene el límite de pérdida de cada operación.
 - La migración 0014 guarda en `state.before_live` los ajustes anteriores. Volver a la 0013 los devuelve.
+
+## Más dinero en los tres pequeños (24/12/2026)
+
+La persona pide que jueguen con más dinero. Pasan de 200 a 500 ficticios (migración 0015, que guarda el importe anterior). El añadido no cuenta como ganancia. No sube el apalancamiento.
+
+Con dinero libre agrandan las operaciones que tienen pequeñas, si siguen cumpliendo las condiciones de entrada y les falta al menos la mitad de lo que ya mueven. El límite de pérdida no cambia. No se ha medido con el pasado: solo reparte antes el dinero que ya podían usar.
+
+500 ficticios es el dinero de salida de los cuatro bots, de cada intento nuevo y de cualquier bot futuro, y el que se usará en las próximas pruebas con datos del pasado. Las tablas anteriores a esta fecha parten de 200.

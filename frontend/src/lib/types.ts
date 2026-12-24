@@ -933,6 +933,7 @@ export interface SideReading {
 export interface PracticeView extends Omit<BotBase, "now" | "minute" | "both" | "readings" | "next_check"> {
   run: number;
   moved: number;
+  margin: number;
   fees: number;
   funding: number;
   liquidated: boolean;

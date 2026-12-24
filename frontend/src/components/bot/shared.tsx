@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { AssetName } from "@/components/asset-logo";
 import { LivePrice } from "@/components/market";
 import { cx, Empty, Notice, Panel, Toggle } from "@/components/ui";
-import { ago, pct, shortDateTime } from "@/lib/format";
+import { ago, money, pct, shortDateTime } from "@/lib/format";
 import type { BotBase } from "@/lib/types";
 
 export const Side = ({ side }: { side: 1 | -1 }) => <span className="shrink-0 rounded-full border border-line px-2 py-0.5 text-xs text-soft">{side > 0 ? "Al alza" : "A la baja"}</span>;
@@ -62,6 +62,22 @@ export function Watching({ b }: { b: BotBase }) {
       </p>
       <ul>{now.coins.map((c) => <Coin key={c.symbol} b={b} c={c} />)}</ul>
     </Panel>
+  );
+}
+
+/** Cuánto de su dinero usa y cuánto mueve con lo prestado. */
+export function InUse({ b }: { b: { equity: number; margin: number; moved: number } }) {
+  const used = Math.min(b.margin, Math.max(0, b.equity)), lent = Math.max(0, b.moved - used);
+  const rows = [
+    ["Tiene", money(b.equity)],
+    ["Usa ahora", `${money(used)} (${pct(b.equity > 0 ? (used / b.equity) * 100 : 0, false, 0)})`],
+    ["Prestado", lent < 0.01 ? "Nada" : money(lent)],
+    ["Mueve en total", money(b.moved)],
+  ];
+  return (
+    <span className="mt-3 block space-y-1 border-t border-line pt-3 text-sm">
+      {rows.map(([name, value]) => <span key={name} className="flex justify-between gap-2"><span className="text-soft">{name}</span><span className="font-medium">{value}</span></span>)}
+    </span>
   );
 }
 

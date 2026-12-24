@@ -119,6 +119,7 @@ class PracticeService(LeverageService):
         if self._due(user_id, self._sign(trades, {s: (len(r["up"]), len(r["down"])) for s, r in found.items()})):
             said = await self._close_ended(trades, found, news)
             said |= await self._open_new(c, state, {s: r for s, r in found.items() if s not in said}, news)
+            await self._grow(c, state, {s: {1: len(r["up"]), -1: len(r["down"])} for s, r in found.items()}, news)
             state["readings"] = {s: self._reading(s, r, *said[s]) for s, r in found.items()}
             state["checked_at"] = utcnow().isoformat()
             held = sum(t.status == "open" for t in (await self._load(user_id))[1])
@@ -184,6 +185,9 @@ class PracticeService(LeverageService):
         if risk and risk.kill_switch:
             return "la parada de emergencia está activada"
         return "la aplicación está en «Solo análisis»" if risk and risk.mode == "analysis" else None
+
+    def _target(self, c: PracticeBot, m: dict, t: PracticeTrade, value: float, far: float) -> float:
+        return order_value(m["equity"], m["budget"], m["margin"] - value, far) * t.seen.get("size", 1)
 
     async def _enter(self, c: PracticeBot, trades: list[PracticeTrade], symbol: str, r: dict, side: int) -> tuple[str, str]:
         m, far = self._money(c, trades), rules.stop_distance(r["move"])

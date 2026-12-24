@@ -86,9 +86,9 @@ async def bot(client):
     return (await client.get("/api/bot")).json()
 
 
-async def test_starts_off_with_200_and_does_nothing(client, ctx, market):
+async def test_starts_off_with_500_and_does_nothing(client, ctx, market):
     b = await bot(client)
-    assert not b["enabled"] and b["budget"] == b["equity"] == 200 and b["daily_loss_pct"] == 100 and b["levels"] == [1] and b["both"] and b["minute"]
+    assert not b["enabled"] and b["budget"] == b["equity"] == 500 and b["daily_loss_pct"] == 100 and b["levels"] == [1] and b["both"] and b["minute"]
     await market()
     assert (await bot(client))["open"] == []
 

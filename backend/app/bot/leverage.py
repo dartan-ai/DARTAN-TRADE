@@ -36,6 +36,8 @@ D = Decimal
 KEY, DAY = "bot", TF_SECONDS["1d"]
 LATE = 300  # segundos sin mirar el mercado para avisar en pantalla
 EVERY = 60  # segundos entre intentos cuando falta algún dato
+GROW = 0.5  # agranda una operación cuando le falta al menos la mitad de lo que ya tiene
+GROWN = " Después la agrandó hasta mover "
 PASS = 10  # segundos entre repasos completos si ninguna condición cambia
 DIARY = 60
 LEVELS = (2, 3, 5, 10)
@@ -83,7 +85,7 @@ def _dec(x: float) -> Decimal:
 class LeverageService:
     Bot, Trade = LeverageBot, LeverageTrade
     LEVELS, EVIDENCE, NAME, AUDIT = LEVELS, EVIDENCE, "Bot apalancado", "leverage"
-    DAILY_LOSS, BUDGET = 100.0, 200  # 100: sin tope
+    DAILY_LOSS, BUDGET = 100.0, 500  # 100: sin tope
 
     def __init__(
         self, sessions: async_sessionmaker[AsyncSession], market: MarketService, alerts: AlertService, eye: Eye, currency: str
@@ -429,6 +431,7 @@ class LeverageService:
                     state["readings"][symbol] |= {"action": action, "text": text}
                 if action == "buy":
                     opened.append(symbol)
+            await self._grow(c, state, {s: {1: r.count(1), -1: r.count(-1)} for s, r in now.items()}, news)
             for symbol, text in closed.items():
                 if symbol in state.get("readings", {}):
                     state["readings"][symbol] |= {"action": "sell", "text": text}
@@ -457,6 +460,42 @@ class LeverageService:
             out[t.symbol] = f"Cierra {t.symbol}, {WORDS[t.side]}, porque {over}: solo cumple {left} de {len(rules.CHECKS)} condiciones. {self._result(pnl)}"
             news.append(("sell", t.symbol, out[t.symbol]))
         return out
+
+    def _target(self, c: LeverageBot, m: dict, t: LeverageTrade, value: float, far: float) -> float:
+        """Cuánto movería si abriera ahora esa misma operación."""
+        return rules.order_value(m["equity"], m["budget"], m["margin"] - value / t.leverage, far, FEE_PCT)[0] * t.leverage
+
+    async def _grow(self, c: LeverageBot, state: dict, counts: dict[str, dict[int, int]], news: list) -> None:
+        """Con dinero libre, agranda lo que tiene pequeño y sigue viendo claro. No cambia su límite de pérdida."""
+        async with self._sessions() as db:
+            risk = await db.get(RiskSettings, c.user_id)
+        if not c.enabled or state.get("paused") or (risk and (risk.kill_switch or risk.mode == "analysis")):
+            return
+        for t in [t for t in await self._all(c) if t.status == "open" and t.symbol in counts]:
+            if counts[t.symbol][t.side] < rules.ENTER or self._shut(t.symbol):
+                continue
+            m, (mark, _) = self._money(c, await self._all(c)), self._mark(t)
+            value, far = float(t.qty) * mark, t.side * (1 - float(t.stop_loss) / mark)
+            if not m["fresh"] or far <= 0:
+                continue
+            more = self._target(c, m, t, value, far) - value
+            if more < max(rules.MIN_ORDER * t.leverage, GROW * value):
+                continue
+            try:
+                book = await self._market.order_book(t.symbol, t.provider)
+                fill = simulate_fill(book, "buy" if t.side > 0 else "sell", qty := _dec(more / mark), fee_of(t.symbol), SLIPPAGE_BPS)
+            except DartanError as exc:
+                log.warning("grow_failed", trade_id=t.id, error=exc.message)
+                continue
+            async with self._sessions() as db:
+                row = await db.get(self.Trade, t.id)
+                row.funding, row.funded_at = _dec(self._funding(row, mark)), int(self._market._clock())
+                row.entry_price = _dec(float((row.entry_price * row.qty + fill.price * qty) / (row.qty + qty)))
+                row.qty, row.fees = row.qty + qty, row.fees + fill.fee
+                moved = float(row.qty) * mark
+                row.why = f"{row.why.split(GROWN)[0]}{GROWN}{_n(moved)} {self._currency}."
+                await db.commit()
+            news.append(("buy", t.symbol, f"Agranda su operación en {t.symbol}, {WORDS[t.side]}: tenía dinero libre. Pasa de mover {_n(value)} a {_n(moved)} {self._currency}."))
 
     async def _review(self, c: LeverageBot, state: dict, candle: int, found: dict[str, Reading | None], failed: list[str], news: list) -> None:
         held = {t.symbol: t for t in (await self._load(c.user_id))[1] if t.status == "open"}
