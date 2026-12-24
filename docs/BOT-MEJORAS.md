@@ -1,5 +1,7 @@
 # Mejoras del bot: protocolo y resultados
 
+> **Desde el 24/12/2026 los bots ya no operan así.** Las reglas actuales están en [BOT-CAMBIO-DE-ESTRATEGIA.md](BOT-CAMBIO-DE-ESTRATEGIA.md). Esto se conserva como historial.
+
 ## Protocolo, escrito antes de ver ningún resultado (23/12/2026)
 
 **Objetivo.** Saber si algún cambio mejora de verdad el [bot](BOT.md) después de comisiones. No se persigue ninguna cifra: si nada pasa, el bot se queda como está.

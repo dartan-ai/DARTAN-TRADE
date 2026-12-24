@@ -1,5 +1,7 @@
 # La IA a prueba, sin apostar: reglas escritas antes de empezar (24/12/2026)
 
+> Desde el 24/12/2026 cuatro bots ya operan con esta IA y dinero ficticio, con las reglas de [BOT-CAMBIO-DE-ESTRATEGIA.md](BOT-CAMBIO-DE-ESTRATEGIA.md). Esta medición sigue aparte y no ha cambiado.
+
 En [las pruebas de aprendizaje](BOT-APRENDER-MEJOR.md) la IA fue mejor que la forma instalada en 2026 y peor en 2021-2022 y 2023. Con precios que ya se han mirado no se puede saber si fue suerte. Aquí predice con precios que todavía no existen. **No abre nada ni cambia cómo opera ningún bot.**
 
 **Qué predice.** Cada vez que una de las 12 criptomonedas pasa a cumplir 2, 3 o 4 condiciones en una dirección, en velas de 4 horas, apunta cuánto espera ganar con esa operación después de costes. La operación acaba como en las pruebas: cuando queda 1 condición o ninguna, o en su límite de pérdida. Entraría si espera ganar.

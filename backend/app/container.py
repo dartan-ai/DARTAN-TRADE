@@ -7,12 +7,11 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.alerts.service import AlertService, TelegramNotifier
 from app.backtest.service import BacktestService
-from app.bot.eye import Eye
-from app.bot.fast import FastService
+from app.bot.ai import LeverageService, PlainService, PracticeService
 from app.bot.forecast import ForecastService
 from app.bot.goal import GoalService
-from app.bot.leverage import LeverageService, PlainService
-from app.bot.practice import PracticeService
+from app.bot.gold import GoldService
+from app.bot.live import Sight
 from app.core.backup import BackupService
 from app.core.config import Settings
 from app.core.events import EventBus
@@ -64,27 +63,29 @@ class Container:
         self.plans = PlanService(self.sessions, self.market, settings.quote_currency.upper())
         self.strategies = StrategyRunner(self.sessions, self.market, self.analysis, self.paper)
         quote = settings.quote_currency.upper()
-        self.eye = Eye(self.market, quote)
-        self.bot = PlainService(self.sessions, self.market, self.alerts, self.eye, quote)
-        self.leverage = LeverageService(self.sessions, self.market, self.alerts, self.eye, quote)
-        self.practice = PracticeService(self.sessions, self.market, self.alerts, self.eye, quote)
         history = HistoryService(self.market, self.sessions)
-        self.goal = GoalService(self.sessions, self.market, self.alerts, self.eye, quote, history)
-        self.forecast = ForecastService(self.sessions, self.market, self.goal)
-        self.fast = FastService(self.sessions, self.market, self.alerts, self.eye, quote)
+        self.sight = Sight(self.market, history, quote)
+        self.bots = {
+            b.ID: b
+            for b in (
+                *(kind(self.sessions, self.market, self.alerts, quote, self.sight) for kind in (GoalService, LeverageService, PlainService, PracticeService)),
+                GoldService(self.sessions, self.market, self.alerts, quote),
+            )
+        }
+        self.forecast = ForecastService(self.sessions, self.market, history, self.sight)
         self.backtests = BacktestService(self.sessions, history)
         self.intelligence = IntelligenceService(self.sessions, history)
         self.news = NewsService(self.sessions, self.alerts, self.bus, settings.quote_currency, self._news_off())
         self.social = SocialService(self.sessions, self.market, self.bus, settings.quote_currency, self._social_off())
-        for b in (self.bot, self.leverage, self.practice, self.goal, self.fast):
+        for b in self.bots.values():
             b.told = self.social.context
         self.training = TrainingService(
             self.sessions, history, settings.quote_currency, "Con precios simulados no hay nada que aprender." if self.market.simulated else None
         )
         self.moves = MoveService(self.sessions, self.market, self.alerts, settings.quote_currency.upper(), lambda: self.live.watched())
         self.live = LiveService(
-            self.sessions, self.market, self.analysis, self.paper, self.alerts, self.bus, settings, self.strategies, self.bot,
-            self.leverage, self.practice, self.goal, self.fast, self.eye, self.moves, self.forecast,
+            self.sessions, self.market, self.analysis, self.paper, self.alerts, self.bus, settings, self.strategies,
+            tuple(self.bots.values()), self.sight, self.moves, self.forecast,
         )  # fmt: skip
 
     def _news_off(self) -> str | None:

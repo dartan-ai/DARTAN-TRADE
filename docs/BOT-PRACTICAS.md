@@ -1,5 +1,7 @@
 # Bot de prácticas
 
+> **Desde el 24/12/2026 los bots ya no operan así.** Las reglas actuales están en [BOT-CAMBIO-DE-ESTRATEGIA.md](BOT-CAMBIO-DE-ESTRATEGIA.md). Esto se conserva como historial.
+
 Un tercer bot con sus propios 200 ficticios. Opera a menudo y en las dos direcciones para coger experiencia. **No está pensado para ganar: en las pruebas, el último año perdió casi la mitad.** Los otros dos bots no cambian.
 
 ## Qué hace

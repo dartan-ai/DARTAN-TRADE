@@ -135,4 +135,7 @@ async def client(anon):
 
 async def set_price(ctx, provider, symbol, price):
     provider.prices[symbol] = price
-    ctx.market.put_quotes(list((await provider.fetch_quotes()).values()))
+    quotes = list((await provider.fetch_quotes()).values())
+    for q in quotes:
+        q.received_at = ctx.market._clock()
+    ctx.market.put_quotes(quotes)

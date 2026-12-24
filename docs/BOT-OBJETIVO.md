@@ -1,5 +1,7 @@
 # Bot «objetivo grande»: protocolo y resultados
 
+> **Desde el 24/12/2026 los bots ya no operan así.** Las reglas actuales están en [BOT-CAMBIO-DE-ESTRATEGIA.md](BOT-CAMBIO-DE-ESTRATEGIA.md). Esto se conserva como historial.
+
 La persona quiere un bot que intente ganar sumas grandes, como pasar de 500 a 4.000. Es un cuarto bot, con 500 ficticios propios, aparte de los otros tres.
 
 ## Protocolo, escrito antes de medir (24/12/2026)

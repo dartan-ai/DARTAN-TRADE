@@ -1,5 +1,7 @@
 # El bot de prácticas aprende de sus operaciones: protocolo y resultados
 
+> **Desde el 24/12/2026 los bots ya no operan así.** Las reglas actuales están en [BOT-CAMBIO-DE-ESTRATEGIA.md](BOT-CAMBIO-DE-ESTRATEGIA.md). Esto se conserva como historial.
+
 La persona pide que el [bot de prácticas](BOT-PRACTICAS.md) aprenda de lo que hace. Se elige una forma sencilla, que se pueda explicar en pantalla y comparar siempre con no haber aprendido.
 
 ## Protocolo, escrito antes de medir (24/12/2026)

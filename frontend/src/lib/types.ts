@@ -771,46 +771,6 @@ export interface InsightDetail extends InsightRow {
   result: InsightResult | null;
 }
 
-export interface BotReading {
-  symbol: string;
-  score: number | null;
-  checks: { key: string; ok: boolean; text: string }[];
-  move_pct: number | null;
-  action: "buy" | "sell" | "hold" | "wait" | "none";
-  text: string;
-}
-
-/** Lo que tienen en común los bots. */
-export interface BotBase {
-  /** Segundos desde 1970 en que miró el mercado por última vez, si hace demasiado. */
-  late_since: number | null;
-  enabled: boolean;
-  budget: number;
-  daily_loss_pct: number;
-  minute: boolean;
-  both: boolean;
-  currency: string;
-  equity: number;
-  pnl: number;
-  day_pnl: number;
-  day: BotDay;
-  paused: boolean;
-  checked_at: string | null;
-  next_check: number;
-  headline: string | null;
-  readings: BotReading[];
-  diary: { at: string; kind: "buy" | "sell" | "wait" | "pause" | "on" | "off" | "liquidated"; symbol: string | null; text: string }[];
-  now: {
-    at: number | null;
-    leader: { up: number; down: number } | null;
-    leader_needed: number;
-    coins: { symbol: string; side: 1 | -1; score: number; price: number; checks: BotReading["checks"] }[];
-  };
-  open: { symbol: string }[];
-  needed: number;
-  risk_pct: number;
-  }
-
 export interface LeverageTrade {
   id: number;
   symbol: string;
@@ -842,7 +802,7 @@ interface ForecastSide {
   mean_pct: number;
 }
 
-/** La IA a prueba: predice y no opera. */
+/** Lo que acierta la IA con precios nuevos. */
 export interface ForecastView {
   needed: number;
   closed: number;
@@ -867,74 +827,50 @@ export interface BotDay {
   text: string;
 }
 
-interface LevelResult {
-  final: number;
-  drawdown_pct: number;
-  worst_day_pct: number;
-  lose_pct: number;
-  half_pct: number;
-  last_year: number;
+interface LessonGroup {
+  name: string;
+  trades: number;
+  wins: number;
+  pnl: number;
 }
 
-interface LevelPair {
-  own: LevelResult;
-  new: LevelResult;
+export interface TestedPeriod {
+  name: string;
+  /** Con cuánto acabó la cuenta de en medio, y una de cada diez peores y mejores. */
+  middle: number;
+  low: number;
+  high: number;
+  lost_pct: number;
+  reached_pct: number;
+  ruined_pct: number;
 }
 
-export interface DailyView extends BotBase {
-  leverage: number;
-  run: number;
-  moved: number;
-  margin: number;
-  fees: number;
-  funding: number;
-  liquidation_drop_pct: number | null;
-  liquidated: boolean;
-  open: LeverageTrade[];
-  closed: LeverageTrade[];
-  fee_pct: number;
-  maintenance_pct: number;
-  levels: number[];
-  evidence: {
-    budget: number;
-    funding_day_pct: number;
-    levels: { leverage: number; both: LevelPair; up: LevelPair }[];
-  };
+export interface BotSees {
+  symbol: string;
+  name: string;
+  side: 1 | -1;
+  held: boolean;
+  price: number | null;
+  count: number | null;
+  of: number;
+  /** Cumple todo lo que pide para entrar. */
+  good: boolean;
+  expected_pct: number | null;
+  checks: string[];
+  text: string;
 }
 
-export interface GoalView extends Omit<BotBase, "now" | "minute" | "both" | "readings" | "needed" | "risk_pct" | "daily_loss_pct" | "paused" | "diary" | "next_check"> {
-  goal: number;
-  ruin: number;
-  best: number;
-  moved: number;
-  margin: number;
-  fees: number;
-  funding: number;
-  liquidation_drop_pct: number | null;
-  attempt: number;
-  attempts: { number: number; result: "goal" | "ruin" | "manual"; final: number; best: number; trades: number; started: string; ended: string }[];
-  reached: boolean;
-  way: string;
-  changes: { at: string; from: string; to: string; text: string }[];
-  learned: { at: string; symbol: string; pnl: number; text: string }[];
-  review: { at: string; text: string; rows: { way: string; first: number; last: number; current: boolean }[] } | null;
-  lessons: LessonGroups;
-  open: LeverageTrade[];
-  closed: LeverageTrade[];
-  readings: SideReading[];
-  markets: number;
-  fee_tokens_pct: number;
-  diary: { at: string; kind: BotBase["diary"][number]["kind"] | "learn" | "goal"; symbol: string | null; text: string }[];
-  fee_pct: number;
-  evidence: { start: number; goal: number; ruin: number; groups: number; periods: { name: string; reach: number; ruin: number; days: number; ruin_days: number }[] };
-}
+export type BotId = "goal" | "leverage" | "plain" | "practice" | "gold";
 
-export interface FastView {
-  day: BotDay;
+export interface BotView {
+  id: BotId;
+  /** `ai`: decide la IA. `trend`: sigue subidas de oro y bolsa. */
+  kind: "ai" | "trend";
   enabled: boolean;
   leverage: number;
   levels: number[];
   currency: string;
+  attempt: number;
   budget: number;
   equity: number;
   pnl: number;
@@ -942,86 +878,26 @@ export interface FastView {
   margin: number;
   fees: number;
   funding: number;
-  ruin: number;
-  best: number;
   liquidation_drop_pct: number | null;
-  attempt: number;
-  attempts: { number: number; result: "ruin" | "manual"; final: number; trades: number; wins: number; leverage: number; best: number; lasted: string; started: string; ended: string }[];
+  ruin: number;
+  day: BotDay;
+  /** Segundos desde 1970 en que miró el mercado por última vez, si hace demasiado. */
   late_since: number | null;
-  checked_at: string | null;
-  headline: string | null;
-  market_open: boolean;
-  reopens: number | null;
-  spreads: { name: string; pct: number; leverage: number }[];
-  readings: { symbol: string; name: string; side: -1 | 0 | 1; checks: string[]; action: "hold" | "wait" | "none"; text: string; price: number | null }[];
+  checked_at: number | null;
+  headline: string;
   open: LeverageTrade[];
   closed: LeverageTrade[];
+  sees: BotSees[];
   diary: { at: string; kind: string; symbol: string | null; text: string }[];
-  lessons: LessonGroups;
-  evidence: {
-    trades: number;
-    days: number;
-    per_day: number;
-    wins: number;
-    accounts: number;
-    levels: { leverage: number; lost: number; day: number; week: number; month: number; days: number; doubled: number; eightfold: number; best: number; top: number; trades: number }[];
-  };
-}
-
-export interface LessonGroups {
-  total: Omit<LessonGroup, "name">;
-  kind?: LessonGroup[];
-  market?: LessonGroup[];
-  side: LessonGroup[];
-  clear: LessonGroup[];
-  coin: LessonGroup[];
-}
-
-export interface LessonGroup {
-  name: string;
-  trades: number;
-  wins: number;
-  pnl: number;
-  fees: number;
-}
-
-interface PracticePeriod {
-  final: number;
-  drawdown_pct: number;
-  worst_day_pct: number;
-  trades_day: number;
-  win_pct: number;
-  fees: number;
-}
-
-export interface SideReading {
-  symbol: string;
-  up: number;
-  down: number;
-  action: BotReading["action"] | "closed";
-  text: string;
-  price: number | null;
-  checks: string[];
-  name?: string | null;
-}
-
-export interface PracticeView extends Omit<BotBase, "now" | "minute" | "both" | "readings" | "next_check"> {
-  run: number;
-  moved: number;
-  margin: number;
-  fees: number;
-  funding: number;
-  liquidated: boolean;
-  open: LeverageTrade[];
-  closed: LeverageTrade[];
+  past: { attempt: number; trades: number; wins: number; pnl: number; costs: number; ended: string; same_rules: boolean }[];
+  lessons: { total: Omit<LessonGroup, "name">; side: LessonGroup[]; what: LessonGroup[] };
+  tested: { accounts: number; levels: { leverage: number; periods: TestedPeriod[] }[] };
   fee_pct: number;
-  readings: SideReading[];
-  lessons: LessonGroups & {
-    size: { checks: number; size: number }[];
-    memory: { own: number; total: number };
-    saved: number;
-  };
-  evidence: { budget: number; last: PracticePeriod; past: PracticePeriod };
+  funding_day_pct: number;
+  slots?: number;
+  goal?: number;
+  reached?: boolean;
+  best?: number;
 }
 
 export type MoveGroup = "up_strong" | "up_huge" | "down_strong" | "down_huge" | "usual";

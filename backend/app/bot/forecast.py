@@ -1,32 +1,34 @@
-"""La IA a prueba: apunta qué espera de cada ocasión antes de saber cómo acaba, y se compara con la forma de entrar actual.
+"""La medición de la IA: apunta qué espera de cada ocasión antes de saber cómo acaba, y se compara con las reglas de antes.
 
-No abre nada ni cambia cómo opera ningún bot. El modelo está congelado y las reglas de la prueba, con las predicciones
+No abre nada: para eso están los bots de `ai.py`, que usan el mismo modelo. El modelo está congelado y las reglas de la prueba, con las predicciones
 que hacen falta para sacar una conclusión, se escribieron antes de empezar en docs/BOT-IA-A-PRUEBA.md.
 """
 
 import asyncio
-import json
 from dataclasses import dataclass
-from pathlib import Path
 
 import numpy as np
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.bot import rules, ways
-from app.bot.goal import GoalService
+from app.bot.live import Sight
+from app.bot.model import LEAST, predict, vector
 from app.core.clock import utcnow
+from app.core.errors import DartanError
+from app.core.logging import get_logger
 from app.db.models import Forecast, GoalBot
 from app.db.session import upsert_ignore
+from app.market.history import HistoryService
 from app.market.service import MarketService
 
+log = get_logger("forecast")
 NEEDED = 1800  # primeras predicciones terminadas con las que se decide
 CLIP = 0.3  # tope de cada resultado, para que uno solo no decida
-LEAST = 2  # condiciones desde las que hay ocasión
 WEEK, BARS_DAY = 7 * 86400, 86400 // ways.BAR
 RETRY, SETTLE = 600, 5  # segundos entre intentos y margen para que se publique la vela
 COSTS = 2 * ways.FEE
-MODEL = json.loads((Path(__file__).parent / "forecast.json").read_text(encoding="utf-8"))
+HISTORY = 365 * 86400  # la previsión de movimiento aprende con ella
 
 
 @dataclass(frozen=True)
@@ -39,17 +41,6 @@ class Chance:
     expected: float
 
 
-def predict(x: list[float]) -> float:
-    """Suma de los árboles del modelo congelado."""
-    total = MODEL["base"]
-    for t in MODEL["trees"]:
-        i = 0
-        while (f := t["f"][i]) >= 0:
-            i = t["l"][i] if x[f] <= t["t"][i] else t["r"][i]
-        total += t["v"][i]
-    return total
-
-
 def chances(b: ways.Bars, k: int) -> list[Chance]:
     """Lo que acaba de pasar a cumplir más condiciones al cerrar la vela `k`. Solo mira hasta esa vela."""
     out, lead = [], b.leader
@@ -60,14 +51,13 @@ def chances(b: ways.Bars, k: int) -> list[Chance]:
             if not now >= LEAST or (before == before and now <= before):
                 continue
 
-            def ret(bars: int, coin: int, side: int = side) -> float:
-                return float(side * (b.close[k, coin] / b.close[k - bars, coin] - 1))
+            def ret(bars: int, coin: int) -> float:
+                return b.close[k, coin] / b.close[k - bars, coin] - 1
 
-            seen = [
-                side, now, other[k, j], side * b.momentum[k, j], b.move[k, j], own[k, lead], other[k, lead], side * b.momentum[k, lead], b.move[k, lead],
+            seen = vector(
+                side, now, other[k, j], b.momentum[k, j], b.move[k, j], own[k, lead], other[k, lead], b.momentum[k, lead], b.move[k, lead],
                 ret(BARS_DAY, j), ret(7 * BARS_DAY, j), ret(BARS_DAY, lead),
-            ]  # fmt: skip
-            seen = [float(v) for v in seen]
+            )  # fmt: skip
             if np.isfinite(seen).all():
                 out.append(Chance(j, side, int(now), seen, rules.stop_distance(seen[4]), predict(seen)))
     return out
@@ -114,8 +104,8 @@ def compare(rows: list[tuple[int, float, bool, bool]]) -> dict:
 
 
 class ForecastService:
-    def __init__(self, sessions: async_sessionmaker[AsyncSession], market: MarketService, goal: GoalService) -> None:
-        self._sessions, self._market, self._goal = sessions, market, goal
+    def __init__(self, sessions: async_sessionmaker[AsyncSession], market: MarketService, history: HistoryService, sight: Sight) -> None:
+        self._sessions, self._market, self._history, self._sight = sessions, market, history, sight
         self._done, self._tried = 0, 0.0
 
     async def prepare(self) -> None:
@@ -125,10 +115,24 @@ class ForecastService:
         if self._market.simulated or end == self._done or clock - self._tried < RETRY or clock - end < SETTLE:
             return
         self._tried = clock
-        if (b := await self._goal._bars(end)) is None:
+        if (b := await self._bars(end)) is None:
             return
         if await self.step(b, end):
             self._done = end
+
+    async def _bars(self, end: int) -> ways.Bars | None:
+        series = {}
+        for symbol in await self._sight.symbols():
+            try:
+                h = await self._history.load(symbol, "4h", end - HISTORY, end)
+            except DartanError as exc:
+                log.warning("history_failed", symbol=symbol, error=exc.message)
+                continue
+            if len(h.rows) > ways.SIZE + 200:
+                series[symbol] = h.rows
+        if self._sight.leader not in series or len(series) < 6:
+            return None
+        return await asyncio.to_thread(ways.bars, series, self._sight.leader, end)
 
     async def step(self, b: ways.Bars, end: int) -> bool:
         size, symbols = len(b.open), b.symbols
@@ -192,8 +196,8 @@ class ForecastService:
     @staticmethod
     def _headline(closed: int, passed: bool) -> str:
         if passed:
-            return "La IA ha pasado la prueba: con precios nuevos ganó dinero y superó claramente a la forma actual."
+            return "La IA ha pasado la medición: con precios nuevos ganó dinero y superó claramente a las reglas de antes."
         if closed == NEEDED:
-            return "La IA no ha pasado la prueba: no ha demostrado que sea mejor que la forma actual."
+            return "La IA no ha pasado la medición: no ha demostrado que sea mejor que las reglas de antes."
         done, needed = (f"{n:,}".replace(",", ".") for n in (closed, NEEDED))
         return f"Todavía no se puede saber si acierta más. Lleva {done} de las {needed} predicciones terminadas que hacen falta, y eso es alrededor de un año."

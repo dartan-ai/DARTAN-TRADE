@@ -2,15 +2,26 @@ import json
 
 import numpy as np
 import pytest
+from conftest import make_rows
 from sqlalchemy import select
-from test_goal import grid
 
 from app.bot import forecast as fo
-from app.bot import ways
+from app.bot import model, ways
 from app.db.models import Forecast, GoalTrade
 
 NAMES = ("BTC/USD", "ETH/USD", "SOL/USD")
 BAR = ways.BAR
+
+
+def grid(coins=3, size=60, seed=1):
+    rng = np.random.default_rng(seed)
+    close = 100 * np.exp(np.cumsum(rng.normal(0, 0.02, (size, coins)), axis=0))
+    start = np.vstack([np.full(coins, 100.0), close[:-1]])
+    n = lambda: rng.integers(0, 5, (size, coins)).astype(float)  # noqa: E731
+    return {
+        "open": start, "high": np.maximum(start, close) * 1.01, "low": np.minimum(start, close) * 0.99, "close": close,
+        "up": n(), "down": n(), "move": np.full((size, coins), 0.05), "momentum": rng.normal(0, 0.1, (size, coins)), "leader": 0,
+    }  # fmt: skip
 
 
 def cut(g: dict, n: int) -> ways.Bars:
@@ -20,6 +31,21 @@ def cut(g: dict, n: int) -> ways.Bars:
 async def rows(ctx) -> list[Forecast]:
     async with ctx.sessions() as db:
         return list((await db.scalars(select(Forecast).order_by(Forecast.bar, Forecast.id))).all())
+
+
+def test_ways_ask_for_direction_and_bitcoin():
+    both, alone, up = ways.WAYS[0], ways.WAYS[1], ways.WAYS[2]
+    assert len(ways.WAYS) == 18 and both.side(3, 0, (2, 0)) == 1 and both.side(0, 4, (0, 2)) == -1
+    assert both.side(3, 0, (1, 0)) == 0 and both.side(3, 0, None) == 0 and alone.side(3, 0, None) == 1
+    assert up.side(0, 4, (0, 4)) == 0 and both.side(2, 2, (4, 4)) == 0
+
+
+def test_bars_line_up_with_the_clock():
+    rows = make_rows(list(100 + np.cumsum(np.random.default_rng(2).normal(0, 0.3, 1500))), "4h")
+    end = int(rows[-1][0]) + ways.BAR
+    b = ways.bars({"ETH/USD": rows[:-3], "BTC/USD": rows}, "BTC/USD", end)
+    assert b.leader == 1 and b.close[-1, 1] == rows[-1][4] and np.isnan(b.close[-3:, 0]).all() and b.close[-4, 0] == rows[-4][4]
+    assert b.move[-1, 1] > 0 and len(b.close) == ways.SIZE
 
 
 def test_it_only_looks_at_the_past_and_needs_a_new_condition():
@@ -109,5 +135,5 @@ async def test_verdict_needs_every_prediction(client, ctx, monkeypatch):
 
 
 def test_frozen_model():
-    assert len(fo.MODEL["trees"]) == 150 and json.dumps(fo.MODEL)
-    assert abs(fo.predict([1, 3, 0, 0.1, 0.05, 3, 0, 0.05, 0.04, 0.02, 0.05, 0.01])) < 0.3
+    assert len(model.MODEL["trees"]) == 150 and json.dumps(model.MODEL)
+    assert abs(model.predict([1, 3, 0, 0.1, 0.05, 3, 0, 0.05, 0.04, 0.02, 0.05, 0.01])) < 0.3

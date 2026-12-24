@@ -8,12 +8,9 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.alerts.service import AlertService
-from app.bot.eye import Eye
-from app.bot.fast import FastService
+from app.bot.account import SimService
 from app.bot.forecast import ForecastService
-from app.bot.goal import GoalService
-from app.bot.leverage import LeverageService, PlainService
-from app.bot.practice import PracticeService
+from app.bot.live import Sight
 from app.core.clock import TF_SECONDS
 from app.core.config import Settings
 from app.core.errors import DartanError
@@ -45,20 +42,15 @@ class LiveService:
         bus: EventBus,
         settings: Settings,
         strategies: StrategyRunner,
-        bot: PlainService,
-        leverage: LeverageService,
-        practice: PracticeService,
-        goal: GoalService,
-        fast: FastService,
-        eye: Eye,
+        bots: tuple[SimService, ...],
+        sight: Sight,
         moves: MoveService,
         forecast: ForecastService,
     ) -> None:
         self._sessions, self._market, self._analysis = sessions, market, analysis
         self._paper, self._alerts, self._bus, self._settings = paper, alerts, bus, settings
-        self._strategies, self._bot, self._leverage, self._eye, self._moves = strategies, bot, leverage, eye, moves
+        self._strategies, self._bots, self._sight, self._moves = strategies, bots, sight, moves
         self._forecast = forecast
-        self._bots = (bot, leverage, practice, goal, fast)
         self._tasks: list[asyncio.Task] = []
         self._streams: dict[str, tuple[frozenset[str], asyncio.Task]] = {}
         self.streaming: dict[str, bool] = {}
@@ -228,7 +220,7 @@ class LiveService:
     async def _each(self, turn: str) -> None:
         """El fallo de un bot no deja sin su turno a los demás."""
 
-        async def one(bot: LeverageService) -> None:
+        async def one(bot: SimService) -> None:
             try:
                 await getattr(bot, turn)()
             except Exception:
@@ -245,23 +237,22 @@ class LiveService:
         await self._strategies.step()
 
     async def _look_loop(self) -> None:
-        await self._eye.look()
+        self._sight.look()
 
     @staticmethod
-    def _deciding(bot: LeverageService):
+    def _deciding(bot: SimService):
         """Cada segundo, las decisiones. Cada bot a su ritmo: el que está abriendo algo no hace esperar a los demás."""
 
         async def step() -> None:
             await bot.step()
 
-        step.__name__ = f"{bot.AUDIT}_step"
+        step.__name__ = f"{bot.ID}_step"
         return step
 
     async def _prepare_loop(self) -> None:
-        """Las velas nuevas y el repaso de lo aprendido, sin frenar las decisiones."""
+        """Las velas nuevas y la medición de la IA, sin frenar las decisiones."""
         BACKGROUND.set(True)
-        if self._eye.watching() or await self._bot.active() or await self._leverage.active():
-            await self._eye.refresh()
+        await self._sight.refresh()
         await self._each("prepare")
         await self._forecast.prepare()
 
