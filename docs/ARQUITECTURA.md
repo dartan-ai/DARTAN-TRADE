@@ -47,6 +47,7 @@ backend/
     core/        Configuración, registros, errores, eventos, caché, contraseñas
     db/          Modelos, tipos exactos de dinero y fecha, auditoría
     ml/          Regímenes, volatilidad, dirección, anomalías, patrones e informe
+    exchange/    Órdenes reales en Kraken, sin conectar a la aplicación
     market/      Conmutación entre proveedores, control de calidad, datos globales
     news/        Lectura de RSS, clasificación, historias y sentimiento
     paper/       Cuenta simulada, modelo de ejecución, estadísticas
@@ -159,5 +160,5 @@ El dinero usa `NUMERIC(28,10)`, nunca coma flotante. Las fechas son UTC en el se
 1. **MVP (hecha).** Datos reales, gráfico, indicadores, tendencias, señales, alertas, riesgo y paper trading.
 2. **Estrategias y backtesting (hecha).** Las seis estrategias, histórico largo, métricas completas, pruebas fuera de muestra y walk-forward. Resultado: ninguna ha demostrado ventaja después de costes.
 3. **Inteligencia (esta versión).** Regímenes, anomalías y modelos con validación temporal; noticias y sentimiento. Resultado: se puede estimar cuánto se moverá el precio, no hacia dónde.
-4. **Ejecución real en Kraken.** Claves cifradas sin permiso de retirada, conciliación, segundo factor y periodo previo obligatorio en simulación. Antes hace falta una revisión legal y de seguridad.
+4. **Ejecución real en Kraken.** Claves cifradas sin permiso de retirada, conciliación, segundo factor y periodo previo obligatorio en simulación. Antes hace falta una revisión legal y de seguridad. El envío de órdenes está escrito y probado contra un Kraken de mentira, sin conectar: [DINERO-REAL.md](DINERO-REAL.md).
 5. **Producto.** Varios usuarios, tareas separadas de la API, observabilidad. Las acciones, los índices, los metales y las divisas ya están, como datos y en simulación.
