@@ -24,6 +24,7 @@ from app.market.history import HistoryService
 from app.market.logos import LogoService
 from app.market.service import MarketService
 from app.ml.service import IntelligenceService
+from app.ml.training import TrainingService
 from app.moves.service import MoveService
 from app.news.service import NewsService
 from app.paper.service import PaperService
@@ -31,6 +32,7 @@ from app.providers.base import MarketDataProvider
 from app.providers.registry import build_providers
 from app.services.analysis import AnalysisService
 from app.services.live import LiveService
+from app.social.service import SocialService
 from app.strategies.runner import StrategyRunner
 
 log = get_logger("container")
@@ -66,6 +68,10 @@ class Container:
         self.backtests = BacktestService(self.sessions, history)
         self.intelligence = IntelligenceService(self.sessions, history)
         self.news = NewsService(self.sessions, self.alerts, self.bus, settings.quote_currency, self._news_off())
+        self.social = SocialService(self.sessions, self.market, self.bus, settings.quote_currency, self._social_off())
+        self.training = TrainingService(
+            self.sessions, history, settings.quote_currency, "Con precios simulados no hay nada que aprender." if self.market.simulated else None
+        )
         self.moves = MoveService(self.sessions, self.market, self.alerts, settings.quote_currency.upper(), lambda: self.live.watched())
         self.live = LiveService(
             self.sessions, self.market, self.analysis, self.paper, self.alerts, self.bus, settings, self.strategies, self.bot,
@@ -76,6 +82,11 @@ class Container:
         if self.market.simulated:
             return "Las noticias son reales y no se mezclan con el mercado simulado."
         return None if self.settings.news_enabled else "Las noticias están desactivadas en la configuración."
+
+    def _social_off(self) -> str | None:
+        if self.market.simulated:
+            return "Los comentarios son reales y no se mezclan con el mercado simulado."
+        return None if self.settings.social_enabled else "La lectura de redes está desactivada en la configuración."
 
     async def load_telegram(self) -> None:
         try:
@@ -91,6 +102,8 @@ class Container:
         await self.backups.stop()
         await self.live.stop()
         await self.news.stop()
+        await self.social.stop()
+        await self.training.stop()
         await self.logos.stop()
         await self.backtests.close()
         await self.intelligence.close()

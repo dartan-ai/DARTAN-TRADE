@@ -5,6 +5,7 @@ import { useState } from "react";
 import { AssetLogo } from "@/components/asset-logo";
 import { Insight } from "@/components/insight";
 import { SymbolSelect } from "@/components/market";
+import { Training } from "@/components/training";
 import { Button, cx, Empty, Notice, Page, Panel, Result, TimeframePicker } from "@/components/ui";
 import { api, useAction, useInsight, useInsights } from "@/lib/api";
 import { ago, fullDateTime } from "@/lib/format";
@@ -84,6 +85,7 @@ export default function IntelligencePage() {
           </>
         )}
       </Result>
+      <Training />
     </Page>
   );
 }

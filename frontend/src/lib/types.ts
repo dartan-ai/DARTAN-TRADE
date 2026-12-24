@@ -569,6 +569,65 @@ export interface NewsSummary {
   };
 }
 
+export interface Conclusion {
+  kind: string;
+  title: string;
+  text: string;
+}
+
+export interface DayFacts {
+  day: string;
+  complete: boolean;
+  btc_pct: number | null;
+  social: {
+    posts: number;
+    discarded: number;
+    positive: number;
+    neutral: number;
+    negative: number;
+    balance: number | null;
+    assets: { asset: string; posts: number }[];
+  };
+  conclusions: Conclusion[];
+}
+
+export interface SocialView {
+  disabled: string | null;
+  days: DayFacts[];
+  track: { days: number; hits: number; enough: boolean; needed: number };
+  sources: { key: string; name: string; ok: boolean | null; error: string | null; last_success: number | null }[];
+  model: { test: { accuracy: number; baseline_accuracy: number } };
+  keep_days: number;
+}
+
+export interface SocialPost {
+  id: number;
+  source: string;
+  text: string;
+  url: string;
+  published_at: string;
+  assets: string[];
+  tone: Sentiment;
+  skipped: string | null;
+}
+
+export interface TrainingRun {
+  at: string;
+  error: number;
+  candidates: { key: string; name: string; error: number; level: "better" | "worse" | "inconclusive" | "insufficient" }[];
+  winner: string | null;
+  assets: number;
+  candles: number;
+  from: number;
+}
+
+export interface TrainingView {
+  disabled: string | null;
+  running: boolean;
+  used: number;
+  runs: TrainingRun[];
+}
+
 export interface InsightRow {
   id: number;
   symbol: string;

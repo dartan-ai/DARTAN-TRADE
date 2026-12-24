@@ -304,6 +304,43 @@ class NewsItem(Base):
     story_id: Mapped[int | None] = mapped_column(ForeignKey("news.id", ondelete="SET NULL"))  # primera versión
 
 
+class SocialPost(Base):
+    """Comentario público de una red. Se borra a los 14 días y no guarda el nombre de quien lo escribió."""
+
+    __tablename__ = "social_posts"
+    __table_args__ = (UniqueConstraint("source", "ext_id"), Index("ix_social_posts_published_at", "published_at"))
+    id: Mapped[int] = mapped_column(primary_key=True)
+    source: Mapped[str] = mapped_column(String(20))
+    ext_id: Mapped[str] = mapped_column(String(200))
+    author: Mapped[str] = mapped_column(String(24))  # huella de la cuenta
+    text: Mapped[str] = mapped_column(String(300))
+    url: Mapped[str] = mapped_column(String(700))
+    published_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    assets: Mapped[list] = mapped_column(JSON, default=list)
+    mark: Mapped[str] = mapped_column(String(200))  # para reconocer copias del mismo mensaje
+    skipped: Mapped[str | None] = mapped_column(String(12))  # motivo por el que no cuenta; nulo = cuenta
+    tone: Mapped[str] = mapped_column(String(10))
+    score: Mapped[float] = mapped_column(Float)
+
+
+class DailyDigest(Base):
+    """Recuento de un día UTC, del que salen sus conclusiones. No contiene comentarios."""
+
+    __tablename__ = "daily_digests"
+    day: Mapped[str] = mapped_column(String(10), primary_key=True)
+    facts: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class Training(Base):
+    """Repaso de la IA con todo el histórico: qué se probó y si algo mejoró al modelo en uso."""
+
+    __tablename__ = "trainings"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    result: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
 class EquityPoint(Base):
     __tablename__ = "equity_points"
     __table_args__ = (Index("ix_equity_points_user_id_generation_at", "user_id", "generation", "at"),)
