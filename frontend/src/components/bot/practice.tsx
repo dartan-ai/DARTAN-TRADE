@@ -7,7 +7,7 @@ import { LivePrice } from "@/components/market";
 import { Button, Confirm, cx, Empty, Field, Notice, Panel, Stat, Toggle } from "@/components/ui";
 import { api, useAction } from "@/lib/api";
 import { ago, dateTime, editable, money, num, parseDecimal, pct, price, shortDateTime, tone } from "@/lib/format";
-import type { LessonGroup, PracticeView } from "@/lib/types";
+import type { LessonGroup, LessonGroups, PracticeView } from "@/lib/types";
 
 const REFRESH = ["practice"];
 const ENOUGH = 100; // con menos operaciones no se enseñan conclusiones
@@ -56,7 +56,7 @@ function Hero({ b }: { b: PracticeView }) {
   );
 }
 
-function OpenTrades({ b }: { b: PracticeView }) {
+export function OpenTrades({ b }: { b: Pick<PracticeView, "open"> }) {
   if (!b.open.length) return <Empty>Ahora no tiene ninguna operación abierta.</Empty>;
   return (
     <ul>
@@ -74,8 +74,8 @@ function OpenTrades({ b }: { b: PracticeView }) {
   );
 }
 
-function Notebook({ b }: { b: PracticeView }) {
-  const { total, side, clear, coin } = b.lessons;
+export function Notebook({ groups }: { groups: LessonGroups }) {
+  const { total, kind, side, clear, coin } = groups;
   const rows = (title: string, groups: LessonGroup[]) => (
     <tbody>
       <tr><th colSpan={4} className="pt-4! text-left font-medium text-ink!">{title}</th></tr>
@@ -101,6 +101,7 @@ function Notebook({ b }: { b: PracticeView }) {
           <div className="overflow-x-auto border-t border-line">
             <table className="grid-table table-fixed">
               <thead><tr><th className="w-2/5" /><th className="num">Cerradas</th><th className="num">Aciertos</th><th className="num">Resultado</th></tr></thead>
+              {kind && rows("Según el tipo de apuesta", kind)}
               {rows("Según la dirección", side)}
               {rows("Según lo claro que lo veía", clear)}
               {rows("Según la criptomoneda", coin)}
@@ -137,7 +138,7 @@ function Learned({ b }: { b: PracticeView }) {
   );
 }
 
-function ClosedTrades({ b }: { b: PracticeView }) {
+export function ClosedTrades({ b }: { b: Pick<PracticeView, "closed"> }) {
   if (!b.closed.length) return null;
   return (
     <Panel title="Últimas operaciones cerradas" flush>
@@ -156,10 +157,10 @@ function ClosedTrades({ b }: { b: PracticeView }) {
   );
 }
 
-function Watching({ b }: { b: PracticeView }) {
+export function Watching({ b, title, needed }: { b: Pick<PracticeView, "readings" | "enabled">; title: string; needed: number }) {
   const strength = (r: PracticeView["readings"][number]) => Math.max(r.up, r.down);
   return (
-    <Panel title="Qué vio en la última hora" flush>
+    <Panel title={title} flush>
       {!b.readings.length ? <Empty>{b.enabled ? "La primera revisión está en marcha." : "Enciéndelo para ver qué opina de cada criptomoneda."}</Empty> : (
         <ul>
           {[...b.readings].sort((x, y) => strength(y) - strength(x)).map((r) => (
@@ -167,8 +168,8 @@ function Watching({ b }: { b: PracticeView }) {
               <details>
                 <summary className="flex min-h-12 list-none items-center gap-3 px-4 py-2 hover:bg-raised/60 lg:px-5 [&::-webkit-details-marker]:hidden">
                   <span className="w-20 shrink-0"><AssetName symbol={r.symbol} short /></span>
-                  <span className={cx("ml-auto text-sm font-medium", strength(r) < b.needed ? "text-soft" : r.up >= r.down ? "text-up" : "text-down")}>
-                    {strength(r) < b.needed ? "Sin dirección clara" : r.up >= r.down ? `Subiendo, ${r.up} de 4` : `Bajando, ${r.down} de 4`}
+                  <span className={cx("ml-auto text-sm font-medium", strength(r) < needed ? "text-soft" : r.up >= r.down ? "text-up" : "text-down")}>
+                    {strength(r) < needed ? "Sin dirección clara" : r.up >= r.down ? `Subiendo, ${r.up} de 4` : `Bajando, ${r.down} de 4`}
                   </span>
                 </summary>
                 <div className="space-y-2 px-4 pb-4 text-sm lg:px-5">
@@ -213,10 +214,10 @@ export function Practice({ b }: { b: PracticeView }) {
         <Hero b={b} />
         <Panel title="Lo que tiene abierto" flush><OpenTrades b={b} /></Panel>
         <Learned b={b} />
-        <Notebook b={b} />
+        <Notebook groups={b.lessons} />
       </div>
       <div className="min-w-0 space-y-5">
-        <Watching b={b} />
+        <Watching b={b} title="Qué vio en la última hora" needed={b.needed} />
         <Panel title="Diario" flush><Diary b={b} /></Panel>
         <ClosedTrades b={b} />
         <Settings b={b} />

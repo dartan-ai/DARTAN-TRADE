@@ -2,24 +2,26 @@
 
 import { useState } from "react";
 import { Daily } from "@/components/bot/daily";
+import { Goal } from "@/components/bot/goal";
 import { Practice } from "@/components/bot/practice";
 import { cx, Page, Result } from "@/components/ui";
-import { useBot, useLeverage, usePractice } from "@/lib/api";
-import { money, pct, tone } from "@/lib/format";
-import type { DailyView, PracticeView } from "@/lib/types";
+import { useBot, useGoal, useLeverage, usePractice } from "@/lib/api";
+import { money, num, pct, tone } from "@/lib/format";
+import type { DailyView, GoalView, PracticeView } from "@/lib/types";
 
-type Which = "plain" | "leveraged" | "practice";
+type Which = "goal" | "plain" | "leveraged" | "practice";
 
 const sides = (b: DailyView) => (b.both ? ", al alza y a la baja" : ", solo al alza");
 
-function Compare({ plain, lev, practice, which, onChange }: { plain: DailyView; lev: DailyView; practice: PracticeView; which: Which; onChange: (w: Which) => void }) {
+function Compare({ goal, plain, lev, practice, which, onChange }: { goal: GoalView; plain: DailyView; lev: DailyView; practice: PracticeView; which: Which; onChange: (w: Which) => void }) {
   const cards = [
+    { id: "goal" as const, name: "Objetivo grande", b: goal, text: `Quiere llegar a ${num(goal.goal, 0)}. Va por el intento ${goal.attempt}.` },
     { id: "plain" as const, name: "Sin apalancar", b: plain, text: `Mueve solo lo que pone${sides(plain)}.` },
     { id: "leveraged" as const, name: `Apalancado x${lev.leverage}`, b: lev, text: `Mueve ${lev.leverage} veces lo que pone${sides(lev)}.` },
     { id: "practice" as const, name: "De prácticas", b: practice, text: "Opera cada hora, al alza y a la baja." },
   ];
   return (
-    <div role="group" aria-label="Elige qué bot quieres ver" className="mb-5 grid gap-3 sm:grid-cols-3 lg:gap-5">
+    <div role="group" aria-label="Elige qué bot quieres ver" className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       {cards.map(({ id, name, b, text }) => (
         <button
           key={id} type="button" aria-pressed={which === id} onClick={() => onChange(id)}
@@ -39,18 +41,18 @@ function Compare({ plain, lev, practice, which, onChange }: { plain: DailyView; 
 }
 
 export default function BotPage() {
-  const plain = useBot(), leverage = useLeverage(), practice = usePractice();
-  const [which, setWhich] = useState<Which>("practice");
-  const all = [plain, leverage, practice];
-  const data = plain.data && leverage.data && practice.data ? { b: plain.data, l: leverage.data, p: practice.data } : undefined;
+  const goal = useGoal(), plain = useBot(), leverage = useLeverage(), practice = usePractice();
+  const [which, setWhich] = useState<Which>("goal");
+  const all = [goal, plain, leverage, practice];
+  const data = goal.data && plain.data && leverage.data && practice.data ? { g: goal.data, b: plain.data, l: leverage.data, p: practice.data } : undefined;
   const query = { data, error: all.find((q) => q.error)?.error ?? null, isPending: !data, refetch: () => all.forEach((q) => void q.refetch()) };
   return (
-    <Page title="Bot automático" intro="Tres bots que operan solos, con dinero ficticio y precios reales. Cada uno tiene su propio dinero y te cuenta por qué hace cada cosa.">
+    <Page title="Bot automático" intro="Cuatro bots que operan solos, con dinero ficticio y precios reales. Cada uno tiene su propio dinero y te cuenta por qué hace cada cosa.">
       <Result of={query}>
-        {({ b, l, p }) => (
+        {({ g, b, l, p }) => (
           <>
-            <Compare plain={b} lev={l} practice={p} which={which} onChange={setWhich} />
-            {which === "practice" ? <Practice b={p} /> : <Daily key={which} b={which === "plain" ? b : l} />}
+            <Compare goal={g} plain={b} lev={l} practice={p} which={which} onChange={setWhich} />
+            {which === "goal" ? <Goal b={g} /> : which === "practice" ? <Practice b={p} /> : <Daily key={which} b={which === "plain" ? b : l} />}
           </>
         )}
       </Result>

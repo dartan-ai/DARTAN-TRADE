@@ -40,7 +40,7 @@ FUNDING_DAY = 0.0003  # media de las 12 monedas de 2020 a 2025
 EVIDENCE = json.loads((Path(__file__).parent / "leverage.json").read_text(encoding="utf-8"))
 WHY = {
     "stop_loss": "Límite de pérdida", "signal": "La subida se ha acabado", "trim": "Pesaba demasiado",
-    "manual": "Vender todo y apagar", "liquidation": "Liquidada",
+    "manual": "Vender todo y apagar", "liquidation": "Liquidada", "goal": "Objetivo alcanzado", "ruin": "Fin del intento",
 }  # fmt: skip
 WORDS = {1: "al alza", -1: "a la baja"}
 MINUTE_ON = "Ahora puede abrir operaciones en cualquier minuto del día, en cuanto se cumplan las condiciones."
@@ -74,7 +74,7 @@ def _dec(x: float) -> Decimal:
 class LeverageService:
     Bot, Trade = LeverageBot, LeverageTrade
     LEVELS, EVIDENCE, NAME, AUDIT = LEVELS, EVIDENCE, "Bot apalancado", "leverage"
-    DAILY_LOSS = 2.0
+    DAILY_LOSS, BUDGET = 2.0, 200
 
     def __init__(
         self, sessions: async_sessionmaker[AsyncSession], market: MarketService, alerts: AlertService, eye: Eye, currency: str
@@ -89,7 +89,7 @@ class LeverageService:
         async with self._sessions() as db:
             c = await db.get(self.Bot, user_id)
             if c is None:
-                c = self.Bot(user_id=user_id, enabled=False, budget=D(200), daily_loss_pct=self.DAILY_LOSS, leverage=self.LEVELS[0], minute=True, both=True, run=1, state={})
+                c = self.Bot(user_id=user_id, enabled=False, budget=D(self.BUDGET), daily_loss_pct=self.DAILY_LOSS, leverage=self.LEVELS[0], minute=True, both=True, run=1, state={})
             q = select(self.Trade).where(self.Trade.user_id == user_id, self.Trade.run == c.run).order_by(self.Trade.id)
             return c, list((await db.scalars(q)).all())
 
@@ -266,7 +266,7 @@ class LeverageService:
                 share = qty / t.qty
                 done = self.Trade(
                     user_id=t.user_id, run=t.run, key=f"parte-{t.id}-{now}", symbol=t.symbol, provider=t.provider, leverage=t.leverage, side=t.side, qty=qty,
-                    entry_price=t.entry_price, stop_loss=t.stop_loss, fees=t.fees * share, funding=funding * share, why=t.why, opened_at=t.opened_at,
+                    entry_price=t.entry_price, stop_loss=t.stop_loss, fees=t.fees * share, funding=funding * share, why=t.why, opened_at=t.opened_at, seen=t.seen,
                 )  # fmt: skip
                 t.qty, t.fees, t.funding, t.funded_at = t.qty - qty, t.fees - done.fees, funding - done.funding, now
                 db.add(done)
@@ -510,6 +510,7 @@ class LeverageService:
                     user_id=c.user_id, run=c.run, key=self._key(c, symbol, candle), symbol=symbol, provider=book.provider, leverage=c.leverage, side=side,
                     qty=qty, entry_price=fill.price, stop_loss=_dec(stop), fees=fill.fee, funding=D(0), funded_at=int(self._market._clock()), why=text,
                     opened_at=datetime.fromtimestamp(self._market._clock(), UTC),
+                    seen={"checks": [k for k, ok in (r.checks if side > 0 else r.falls).items() if ok], "move": r.move, "momentum": r.momentum, "close": r.close, "size": 1},
                 )
             )  # fmt: skip
             await db.commit()

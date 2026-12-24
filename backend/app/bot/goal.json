@@ -1,0 +1,29 @@
+{
+ "start": 500,
+ "goal": 4000,
+ "ruin": 50,
+ "groups": 20,
+ "periods": [
+  {
+   "name": "2021 y 2022",
+   "reach": 17,
+   "ruin": 81,
+   "days": 61,
+   "ruin_days": 26
+  },
+  {
+   "name": "2023",
+   "reach": 8,
+   "ruin": 88,
+   "days": 95,
+   "ruin_days": 79
+  },
+  {
+   "name": "2024 y 2025",
+   "reach": 10,
+   "ruin": 82,
+   "days": 65,
+   "ruin_days": 99
+  }
+ ]
+}
