@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { ClosedTrades, Notebook, OpenTrades } from "@/components/bot/practice";
-import { Diary } from "@/components/bot/shared";
+import { Notebook, OpenTrades } from "@/components/bot/practice";
+import { ClosedTrades, Day, Diary, NoLearning } from "@/components/bot/shared";
 import { Button, Confirm, cx, Empty, Notice, Panel, Stat, Toggle } from "@/components/ui";
 import { api, useAction } from "@/lib/api";
 import { ago, money, num, pct, shortDateTime, tone } from "@/lib/format";
@@ -154,7 +154,10 @@ export function Fast({ b }: { b: FastView }) {
     <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
       <div className="min-w-0 space-y-5">
         <Hero b={b} />
+        <Day b={b} />
         <Panel title="Lo que tiene abierto" flush><OpenTrades b={b} /></Panel>
+        <ClosedTrades b={b} />
+        <NoLearning>Apunta en su cuaderno cómo le sale cada operación, pero todavía no cambia nada por ello: entra y sale siempre con las mismas reglas.</NoLearning>
         <Seeing b={b} />
         <Notebook groups={b.lessons} />
       </div>
@@ -162,7 +165,6 @@ export function Fast({ b }: { b: FastView }) {
         <Levels b={b} />
         <Attempts b={b} />
         <Panel title="Diario" flush><Diary b={b} /></Panel>
-        <ClosedTrades b={b} />
         <p className="text-xs text-faint">
           Todo es una simulación: no hay ningún bróker conectado. Entra cuando el precio da un arreón y cierra ganando, perdiendo o a los 15 minutos. Pone el 60 % de su dinero si cumple 2 de 3 condiciones y el 95 % si cumple las 3; en las pruebas, las de 3 no salieron mejor. Abrir y cerrar cuesta como poco {b.spreads.map((s) => `un ${pct(s.pct, false, 3)} en ${s.name.toLowerCase()}`).join(", ")}, y más si en Kraken la diferencia entre compra y venta es mayor. El oro sigue el precio de PAX Gold. Si pierde la mitad de lo que tiene puesto, el bróker le cierra todo. Solo funciona con el PC encendido y la aplicación en marcha.
         </p>

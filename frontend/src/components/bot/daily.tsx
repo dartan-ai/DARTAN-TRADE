@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 import { AssetName } from "@/components/asset-logo";
-import { Diary, Option, Side, Watching } from "@/components/bot/shared";
+import { ClosedTrades, Day, Diary, NoLearning, Option, Side, Watching } from "@/components/bot/shared";
 import { LivePrice } from "@/components/market";
 import { Button, Confirm, cx, Empty, Field, Notice, Panel, Stat, Toggle } from "@/components/ui";
 import { api, useAction } from "@/lib/api";
-import { ago, dateTime, editable, money, num, parseDecimal, pct, price, shortDateTime, tone } from "@/lib/format";
+import { ago, dateTime, editable, money, num, parseDecimal, pct, price, tone } from "@/lib/format";
 import type { DailyView } from "@/lib/types";
 
 const REFRESH = ["bot", "leverage", "kinds", "rules"];
@@ -98,25 +98,6 @@ function OpenTrades({ b }: { b: DailyView }) {
   );
 }
 
-function ClosedTrades({ b }: { b: DailyView }) {
-  if (!b.closed.length) return null;
-  return (
-    <Panel title="Operaciones cerradas" flush>
-      <ul className="max-h-96 overflow-y-auto">
-        {b.closed.map((p) => (
-          <li key={p.id} className="flex items-baseline justify-between gap-3 border-b border-line/60 px-4 py-3 last:border-b-0 lg:px-5">
-            <span className="min-w-0">
-              <span className="flex items-center gap-2"><AssetName symbol={p.symbol} short /><Side side={p.side} /></span>
-              <span className="mt-1 block text-xs text-faint">{p.leverage > 1 && `x${p.leverage}. `}{p.exit_label}. {p.closed_at && shortDateTime(p.closed_at)}</span>
-            </span>
-            <span className={cx("figures font-semibold", tone(p.pnl))}>{money(p.pnl, true)}</span>
-          </li>
-        ))}
-      </ul>
-    </Panel>
-  );
-}
-
 function Levels({ b }: { b: DailyView }) {
   const save = useSave(b);
   const all = tested(b);
@@ -201,13 +182,15 @@ export function Daily({ b }: { b: DailyView }) {
     <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
       <div className="min-w-0 space-y-5">
         <Hero b={b} />
+        <Day b={b} />
         <Panel title="Lo que tiene abierto" flush><OpenTrades b={b} /></Panel>
+        <ClosedTrades b={b} />
+        <NoLearning>Sus reglas son siempre las mismas: abre con 3 de 4 condiciones si Bitcoin acompaña, y cierra cuando quedan 1 o ninguna. Sirve para comparar: si los que aprenden no lo superan, lo que aprenden no vale.</NoLearning>
         <Levels key={b.leverage} b={b} />
       </div>
       <div className="min-w-0 space-y-5">
         <Watching b={b} />
         <Panel title="Diario" flush><Diary b={b} /></Panel>
-        <ClosedTrades b={b} />
         <Settings b={b} />
         <p className="text-xs text-faint">Todo es una simulación: no hay ningún exchange conectado. El límite de pérdida y la liquidación se vigilan cada segundo, solo mientras el PC está encendido con la aplicación en marcha.</p>
       </div>

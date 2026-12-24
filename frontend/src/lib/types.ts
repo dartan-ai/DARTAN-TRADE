@@ -793,6 +793,7 @@ export interface BotBase {
   equity: number;
   pnl: number;
   day_pnl: number;
+  day: BotDay;
   paused: boolean;
   checked_at: string | null;
   next_check: number;
@@ -829,6 +830,19 @@ export interface LeverageTrade {
   exit_price?: number;
   exit_label?: string;
   closed_at?: string;
+  /** Solo en las cerradas. */
+  moved?: number;
+  story?: string;
+  saw?: string[];
+}
+
+/** Lo cerrado en las últimas 24 horas. */
+export interface BotDay {
+  closed: number;
+  wins: number;
+  pnl: number;
+  costs: number;
+  text: string;
 }
 
 interface LevelResult {
@@ -894,6 +908,7 @@ export interface GoalView extends Omit<BotBase, "now" | "minute" | "both" | "rea
 }
 
 export interface FastView {
+  day: BotDay;
   enabled: boolean;
   leverage: number;
   levels: number[];

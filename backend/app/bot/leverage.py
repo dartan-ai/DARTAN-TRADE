@@ -9,9 +9,10 @@ import json
 import math
 from collections import defaultdict
 from collections.abc import Awaitable, Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import ClassVar
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -87,6 +88,7 @@ class LeverageService:
     Bot, Trade = LeverageBot, LeverageTrade
     LEVELS, EVIDENCE, NAME, AUDIT = LEVELS, EVIDENCE, "Bot apalancado", "leverage"
     DAILY_LOSS, BUDGET = 100.0, 500  # 100: sin tope
+    TEXTS: ClassVar[dict[str, tuple[str, str]]] = {}  # condiciones que apunta al abrir, al alza y a la baja
 
     def __init__(
         self, sessions: async_sessionmaker[AsyncSession], market: MarketService, alerts: AlertService, eye: Eye, currency: str
@@ -142,7 +144,44 @@ class LeverageService:
         return out | {
             "funding": float(t.funding), "pnl": float(t.pnl), "exit_price": float(t.exit_price),
             "exit_label": "La bajada se ha acabado" if t.side < 0 and t.exit_reason == "signal" else WHY[t.exit_reason], "closed_at": t.closed_at.isoformat(),
+            "moved": qty * entry, "story": self._story(t), "saw": [self.TEXTS[k][0 if t.side > 0 else 1] for k in (t.seen or {}).get("checks", []) if k in self.TEXTS],
         }  # fmt: skip
+
+    def _called(self, symbol: str) -> str:
+        return symbol.split("/")[0]
+
+    def _story(self, t: LeverageTrade) -> str:
+        """Qué hizo el precio, si acertó la dirección y en qué se queda después de pagar."""
+        entry, moved = float(t.entry_price), float(t.qty) * float(t.entry_price)
+        change = (float(t.exit_price) / entry - 1) * 100
+        gross, costs, pnl = t.side * moved * change / 100, float(t.fees) + float(t.funding), float(t.pnl)
+        did = "no se movió" if abs(change) < 0.005 else f"{'subió' if change > 0 else 'bajó'} un {_n(abs(change), 2)} %"
+        if t.exit_reason == "liquidation":
+            return f"El precio {did} y le cerraron todo a la fuerza, porque le quedaba muy poco para lo que movía. {'Gana' if pnl > 0 else 'Pierde'} {_n(abs(pnl))} {self._currency}."
+        right = gross > 0
+        text = f"Apostó a que {'subiría' if t.side > 0 else 'bajaría'} y el precio {did}: {'acertó y ganó' if right else 'falló y perdió'} {_n(abs(gross))}. "
+        text += f"Pagó {_n(costs)} de costes, así que {'gana' if pnl > 0 else 'pierde'} {_n(abs(pnl))} {self._currency}."
+        if right and pnl <= 0:
+            text += " Los costes se comieron la ganancia."
+        return text
+
+    async def _day(self, user_id: int, m: dict) -> dict:
+        """Lo que ha cerrado en las últimas 24 horas, también en intentos anteriores."""
+        since = utcnow() - timedelta(days=1)
+        async with self._sessions() as db:
+            q = select(self.Trade).where(self.Trade.user_id == user_id, self.Trade.status != "open", self.Trade.closed_at >= since)
+            done = sorted((await db.scalars(q)).all(), key=lambda t: t.pnl)
+        pnl, costs, wins = sum(float(t.pnl) for t in done), sum(float(t.fees + t.funding) for t in done), sum(t.pnl > 0 for t in done)
+        if done:
+            text = f"Ha cerrado {len(done)} {'operación' if len(done) == 1 else 'operaciones'} y ha ganado en {wins}. En total {'gana' if pnl > 0 else 'pierde'} {_n(abs(pnl))} {self._currency}, con {_n(costs)} de costes ya descontados."
+            if len(done) > 1:
+                text += "".join(f" La {name} fue {self._called(t.symbol)} {WORDS[t.side]}: {'gana' if t.pnl > 0 else 'pierde'} {_n(abs(float(t.pnl)))}." for name, t in (("mejor", done[-1]), ("peor", done[0])))
+        else:
+            text = "No ha cerrado ninguna operación."
+        if m["open"]:
+            now = sum(i["pnl"] for i in m["open"])
+            text += f" Lo que tiene abierto va {'ganando' if now > 0 else 'perdiendo'} {_n(abs(now))}, y puede cambiar hasta que lo cierre."
+        return {"closed": len(done), "wins": wins, "pnl": pnl, "costs": costs, "text": text}
 
     def _money(self, c: LeverageBot, trades: list[LeverageTrade]) -> dict:
         items = [self._trade(t) for t in trades]
@@ -165,7 +204,7 @@ class LeverageService:
         base = state.get("base") if today else None
         return {
             "enabled": c.enabled, "daily_loss_pct": c.daily_loss_pct, "leverage": c.leverage, "minute": c.minute, "both": c.both, "currency": self._currency, "run": c.run,
-            **{k: v for k, v in m.items() if k not in ("fresh", "closed")}, "closed": m["closed"][::-1][:50],
+            **{k: v for k, v in m.items() if k not in ("fresh", "closed")}, "closed": m["closed"][::-1][:50], "day": await self._day(user_id, m),
             "day_pnl": m["equity"] - base if base else 0.0, "paused": bool(today and state.get("paused")), "liquidated": bool(state.get("liquidated")),
             "late_since": self._late(c), "checked_at": state.get("checked_at"), "next_check": (self._eye.today + 1) * DAY, "headline": state.get("headline"),
             "readings": list(state.get("readings", {}).values()), "diary": state.get("diary", []), "now": self._eye.view(c.both), "needed": rules.ENTER,

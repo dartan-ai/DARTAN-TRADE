@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { ClosedTrades, Notebook, OpenTrades, Watching } from "@/components/bot/practice";
-import { Diary } from "@/components/bot/shared";
+import { Notebook, OpenTrades, Watching } from "@/components/bot/practice";
+import { ClosedTrades, Day, Diary } from "@/components/bot/shared";
 import { Button, Confirm, cx, Empty, Notice, Panel, Stat, Toggle } from "@/components/ui";
 import { api, useAction } from "@/lib/api";
 import { ago, money, num, pct, shortDateTime, tone } from "@/lib/format";
@@ -83,6 +83,7 @@ function Learned({ b }: { b: GoalView }) {
         <p className="text-sm text-soft">
           Vale para las {b.markets > 0 ? `12 criptomonedas y para ${b.markets} acciones, fondos y metales. En estos últimos, el S&P 500 hace el papel de Bitcoin` : "criptomonedas"}. {b.changes.length === 0 ? "Todavía no ha cambiado su forma de entrar." : `La ha cambiado ${b.changes.length} ${b.changes.length === 1 ? "vez" : "veces"}.`} Cada 4 horas la compara con otras 17 usando los últimos 90 días de precios de las criptomonedas. De las acciones todavía no hay historia suficiente en Kraken para repasarlas aparte. Solo la cambia si otra gana dos veces seguidas y con operaciones suficientes. Además hace hasta 2 apuestas de prueba, a mitad de tamaño, donde esa forma no entraría.
         </p>
+        <p className="text-sm text-soft">No te fíes mucho de estos cambios. En las pruebas de 2021 a 2026, aprender así dio casi lo mismo que no aprender. También se probaron otras formas, una con IA, y ninguna fue mejor en todos los periodos.</p>
         {b.review && <p className="text-sm"><span className="text-soft">Último repaso, {shortDateTime(b.review.at)}: </span>{b.review.text}</p>}
       </div>
       <h3 className="px-4 pt-4 font-medium lg:px-5">Qué apunta de cada operación</h3>
@@ -178,7 +179,9 @@ export function Goal({ b }: { b: GoalView }) {
     <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
       <div className="min-w-0 space-y-5">
         <Hero b={b} />
+        <Day b={b} />
         <Panel title="Lo que tiene abierto" flush><OpenTrades b={b} /></Panel>
+        <ClosedTrades b={b} />
         <Learned b={b} />
         <Notebook groups={b.lessons} />
       </div>
@@ -187,7 +190,6 @@ export function Goal({ b }: { b: GoalView }) {
         <Attempts b={b} />
         <Watching b={b} title="Qué vio en la última revisión" needed={Number(b.way[0])} />
         <Panel title="Diario" flush><Diary b={b} /></Panel>
-        <ClosedTrades b={b} />
         <p className="text-xs text-faint">Todo es una simulación: no hay ningún exchange conectado. Decide cada segundo, mueve hasta 5 veces lo que tiene, y hasta 6,7 con las apuestas de prueba, y no tiene tope de pérdida diaria. Paga un {pct(b.fee_pct, false)} de comisión sobre lo movido al abrir y al cerrar, y un {pct(b.fee_tokens_pct, false)} en acciones, fondos y metales, que solo puede abrir y cerrar con la bolsa abierta: si el precio salta mientras está cerrada, puede perder más de lo que marca su límite. Los límites de pérdida se vigilan cada segundo, solo mientras el PC está encendido con la aplicación en marcha.</p>
       </div>
     </div>
