@@ -1,4 +1,4 @@
-"""Las cuentas simuladas que comparten los cinco bots: lo que tienen, lo que pagan y lo que se cierra solo.
+"""Las cuentas simuladas que comparten los bots: lo que tienen, lo que pagan y lo que se cierra solo.
 
 Imitan un contrato perpetuo: comisión sobre todo lo movido, financiación por horas y liquidación. Cada bot lleva sus
 propias cuentas, con dinero ficticio, sin tocar la cuenta de práctica. No existe ninguna vía hacia dinero real.
@@ -6,9 +6,9 @@ propias cuentas, con dinero ficticio, sin tocar la cuenta de práctica. No exist
 
 import asyncio
 import json
-from collections import defaultdict
+from collections import defaultdict, deque
 from collections.abc import Awaitable, Callable
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import ClassVar
 
@@ -35,6 +35,7 @@ START, RUIN = 500, 50  # dinero ficticio de cada intento, y con cuánto se da po
 LATE = 300  # segundos sin mirar el mercado para avisar en pantalla
 PASS = 10  # segundos entre repasos completos si nada cambia
 DIARY = 60
+CURVE = 300  # segundos de dinero que enseña en directo
 MIN_ORDER = 10.0  # por encima del mínimo de Kraken en estos activos, que ronda los 3 a 5 dólares
 FEE_PCT, SLIPPAGE_BPS = 0.05, 5.0  # comisión de Kraken Futures para quien compra al momento
 MAINTENANCE = 0.05  # si lo que queda baja de esta parte de lo movido, se liquida
@@ -43,7 +44,7 @@ GROWN = " Después la agrandó hasta mover "
 WHY = {
     "stop_loss": "Límite de pérdida", "signal": "La subida se ha acabado", "trim": "Ajuste de tamaño",
     "manual": "Vender todo y apagar", "liquidation": "Liquidada", "goal": "Objetivo alcanzado", "ruin": "Fin del intento",
-    "rules": "Cambio de reglas", "target": "Ganancia buscada", "time": "Pasaron 15 minutos",
+    "rules": "Cambio de reglas", "target": "Ganancia buscada", "time": "Se acabó el tiempo",
 }  # fmt: skip
 WORDS = {1: "al alza", -1: "a la baja"}
 
@@ -95,6 +96,7 @@ class SimService:
         self._locks: dict[int, asyncio.Lock] = defaultdict(asyncio.Lock)
         self._acted: dict[int, tuple[tuple, float]] = {}
         self._looked: dict[int, float] = {}
+        self._curve: dict[int, deque[float]] = defaultdict(lambda: deque(maxlen=CURVE))
         self._born = market._clock()
         self.told: Callable[[str], Awaitable[dict]] | None = None  # lo pone el contenedor: SocialService.context
 
@@ -200,7 +202,7 @@ class SimService:
         return {
             "id": self.ID, "enabled": c.enabled, "leverage": c.leverage, "levels": self.LEVELS, "currency": self._currency, "attempt": c.run,
             **{k: v for k, v in m.items() if k not in ("fresh", "closed")}, "closed": sorted(m["closed"], key=lambda i: i["closed_at"], reverse=True)[:50], "day": await self._day(user_id, m),
-            "late_since": self._late(c), "headline": self._headline(c, m), "diary": c.state.get("diary", []), "ruin": RUIN,
+            "late_since": self._late(c), "headline": self._headline(c, m), "curve": list(self._curve[user_id]), "diary": c.state.get("diary", []), "ruin": RUIN,
             "past": self._past([t for t in past if t.run != c.run]), "lessons": lessons([t for t in past if t.seen.get("how") == self.HOW]),
             "fee_pct": FEE_PCT, "funding_day_pct": FUNDING_DAY * 100,
         }  # fmt: skip
@@ -387,7 +389,7 @@ class SimService:
             else:
                 done.funding = funding
             done.fees += _dec(fee)
-            done.status, done.exit_price, done.exit_reason, done.closed_at, done.funded_at = "closed", _dec(price), reason, utcnow(), now
+            done.status, done.exit_price, done.exit_reason, done.closed_at, done.funded_at = "closed", _dec(price), reason, datetime.fromtimestamp(now, UTC), now
             done.pnl = done.side * done.qty * (done.exit_price - done.entry_price) - done.fees - done.funding
             await db.commit()
             return float(done.pnl)
@@ -415,6 +417,9 @@ class SimService:
                 if not await self._renew(user_id):
                     await self._watch(user_id)
                     await self._over(user_id)
+                c, trades = await self._load(user_id)
+                if c.enabled or any(t.status == "open" for t in trades):
+                    self._curve[user_id].append(round(self._money(c, trades)["equity"], 2))
 
     async def _renew(self, user_id: int) -> bool:
         """Si este intento operó con otras reglas, cierra lo que quede y empieza otro: así las cifras no se mezclan."""

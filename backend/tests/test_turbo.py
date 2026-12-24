@@ -1,0 +1,145 @@
+import itertools
+
+import pytest
+from bots import WEDNESDAY, balance
+from conftest import set_price
+
+from app.bot import turbo
+from app.db.models import TurboTrade
+
+URL, BTC, GOLD = "/api/bot/turbo", "BTC/USD", "PAXG/USD"
+
+
+@pytest.fixture
+def play(ctx, provider, monkeypatch):
+    """Una hora de precios casi quietos, y después cada segundo el que se pida."""
+    monkeypatch.setitem(turbo.SPREADS, "BTC", 0.0)
+    monkeypatch.setattr(type(provider), "fetch_quotes", tight(provider))
+    now = [float(WEDNESDAY)]
+    monkeypatch.setattr(ctx.market, "_clock", lambda: now[0])
+    monkeypatch.setattr(turbo, "SLIP", 0.0)
+    wave = itertools.cycle((0.0, 0.0001))
+    for s in (BTC, GOLD):
+        provider.prices.setdefault(s, 1000.0)
+        provider.candles[(s, "1m")] = [[int(now[0]) - 60 * k, *(provider.prices[s] * (1 + next(wave)),) * 4, 1.0] for k in range(121, 0, -1)]
+    bot = ctx.bots["turbo"]
+
+    async def second(price: float | None = None, symbol: str = BTC, seconds: int = 1) -> dict:
+        for _ in range(seconds):
+            now[0] += 1
+            await set_price(ctx, provider, symbol, price or provider.prices[symbol])
+            await bot.prepare()
+            await bot.tick()
+            await bot.step()
+        return await bot.view(1)
+
+    second.now = now
+    return second
+
+
+def tight(provider):
+    from app.providers.base import Quote
+
+    async def quotes(self, symbols=None):
+        return {s: Quote(s, self.name, s, p, p, p) for s, p in self.prices.items() if symbols is None or s in symbols}
+
+    return quotes
+
+
+def test_it_measures_the_last_minute_against_the_usual():
+    pace = turbo.Pace()
+    assert not pace.add(1000, 100.0) and pace.burst() is None
+    pace.fill([[60 * i, *(100.0 + 0.02 * (i % 2),) * 4, 1.0] for i in range(120)])
+    assert abs(pace.burst()) < 2
+    t = pace.at
+    assert pace.add(t + 1, 100.2) and pace.burst() > 5 and pace.at == t + 1
+    assert not pace.add(t + 400, 100.0)
+
+
+def test_the_broker_wall():
+    # 475 de garantía a x500: 237.500 movidos y 262,5 de margen hasta el cierre
+    assert turbo.TurboService._wall(500, 475, [(237.5, 1000.0, 1)], 1000.0) == pytest.approx(1000 - 262.5 / 237.5)
+    assert turbo.TurboService._wall(500, 475, [(237.5, 1000.0, -1)], 1000.0) > 1000
+
+
+async def test_it_plays_adds_and_reaches_the_goal(client, ctx, play):
+    r = (await client.put(URL, json={"enabled": True})).json()
+    assert r["leverage"] == 500 and r["levels"] == [50, 100, 200, 500]
+    b = await play(seconds=5)
+    assert b["open"] == [] and "Espera un arreón" in b["headline"] and len(b["curve"]) == 5
+    b = await play(1002.0)
+    assert len(b["open"]) == 1 and b["open"][0]["side"] == 1 and b["moved"] == pytest.approx(237_500) and b["liquidation_drop_pct"] == pytest.approx(0.1105, abs=0.001)
+    p = 1002.0
+    for _ in range(12):
+        p *= 1.0008
+        b = await play(p)
+        if b["attempt"] == 2:
+            break
+        balance(b)
+    assert b["attempt"] == 2 and b["enabled"] and b["equity"] == 500 and b["open"] == []
+    a = b["attempts"][0]
+    assert a["result"] == "goal" and a["final"] >= 4000 and a["trades"] == 5 and a["plays"] == 1 and a["seconds"] < 15
+    assert b["totals"] == {"attempts": 1, "reached": 1, "put": 500, "got": a["final"], "best": a["best"]}
+    events = (await client.get("/api/alerts/events")).json()["events"]
+    assert len(events) == 1 and "ha llegado a 4000" in events[0]["message"]
+
+
+async def test_it_loses_everything_never_owes_and_starts_again(client, ctx, play):
+    cash = (await client.get("/api/paper/account")).json()["cash"]
+    await client.put(URL, json={"enabled": True})
+    await play(seconds=2)
+    await play(998.0)
+    b = await play(1030.0)  # un salto mucho mayor que su garantía
+    assert b["attempt"] == 2 and b["attempts"][0]["result"] == "ruin" and b["attempts"][0]["final"] == 0 and b["totals"]["got"] == 0
+    assert b["enabled"] and b["equity"] == 500 and "perdido casi todo" in " ".join(d["text"] for d in b["diary"])
+    assert (await client.get("/api/alerts/events")).json()["events"] == [] and (await client.get("/api/paper/account")).json()["cash"] == cash
+
+
+async def test_the_broker_closes_at_half_the_margin_and_it_goes_on(client, play):
+    await client.put(URL, json={"enabled": True})
+    await play(seconds=2)
+    await play(1002.0)
+    b = await play(1002.0 * (1 - 0.00112))
+    assert b["open"] == [] and b["attempt"] == 1 and b["closed"][0]["exit_label"] == "Liquidada" and 200 < b["equity"] < 240
+    balance(b)
+
+
+async def test_it_closes_after_an_hour(client, play):
+    await client.put(URL, json={"enabled": True})
+    await play(seconds=2)
+    await play(1002.0)
+    play.now[0] += turbo.HOLD
+    b = await play(1002.1)
+    assert b["open"] == [] and b["closed"][0]["exit_label"] == "Se acabó el tiempo"
+
+
+async def test_costs_are_paid(client, play, monkeypatch):
+    monkeypatch.setitem(turbo.SPREADS, "BTC", 0.02)
+    await client.put(URL, json={"enabled": True})
+    await play(seconds=2)
+    b = await play(1002.0)
+    assert b["fees"] == pytest.approx(237_500 * 0.0002) and b["equity"] == pytest.approx(500 - 47.5)
+
+
+async def test_gold_only_while_the_world_market_is_open(client, play):
+    await client.put(URL, json={"enabled": True})
+    play.now[0] += 3 * 86400  # sábado
+    b = await play(1005.0, GOLD, seconds=2)
+    assert b["open"] == [] and "cerrado" in next(s["text"] for s in b["sees"] if s["symbol"] == GOLD)
+
+
+async def test_stop_sells_and_the_emergency_stop_holds_it(client, ctx, play):
+    await client.put(URL, json={"enabled": True, "leverage": 50})
+    await play(seconds=2)
+    b = await play(1002.0)
+    assert b["moved"] == pytest.approx(23_750)
+    b = (await client.post(f"{URL}/stop")).json()
+    assert not b["enabled"] and b["open"] == [] and b["closed"][0]["exit_label"] == "Vender todo y apagar"
+    b = (await client.post(f"{URL}/restart")).json()
+    assert b["enabled"] and b["attempts"][0]["result"] == "manual" and b["equity"] == 500
+    await client.post("/api/risk/emergency-stop", json={"close_positions": True})
+    await play(seconds=70)
+    b = await play(1010.0)
+    assert b["open"] == []
+    async with ctx.sessions() as db:
+        assert (await db.get(TurboTrade, 1)).run == 1

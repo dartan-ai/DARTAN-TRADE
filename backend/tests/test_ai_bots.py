@@ -18,10 +18,12 @@ async def turn_on(client, name="plain", **body) -> None:
     assert r.status_code == 200, r.text
 
 
-async def test_five_bots_start_off_with_500_and_show_what_the_tests_gave(client):
+async def test_the_bots_start_off_with_500_and_show_what_the_tests_gave(client):
     bots = (await client.get("/api/bot")).json()
-    assert {b["id"]: (b["levels"], b.get("slots")) for b in bots} == {"goal": ([3], 8), "leverage": ([2, 3, 5], 8), "plain": ([1], 5), "practice": ([1], 8), "gold": ([1], None)}
+    assert {b["id"]: (b["levels"], b.get("slots")) for b in bots} == {"goal": ([3], 8), "leverage": ([2, 3, 5], 8), "plain": ([1], 5), "practice": ([1], 8), "gold": ([1], None), "turbo": ([50, 100, 200, 500], 5)}
     for b in bots:
+        if b["id"] == "turbo":
+            continue  # sus pruebas cuentan intentos, no años
         assert not b["enabled"] and b["equity"] == b["budget"] == 500 and b["open"] == [] and b["headline"]
         assert [x["leverage"] for x in b["tested"]["levels"]] == b["levels"] and all(len(x["periods"]) == 3 for x in b["tested"]["levels"]) and b["tested"]["accounts"] > 1000
     assert (await client.get("/api/bot/rapido")).status_code == 404 and (await client.put("/api/bot/goal", json={"enabled": True, "leverage": 50})).status_code == 400
