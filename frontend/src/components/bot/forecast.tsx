@@ -9,7 +9,7 @@ import type { ForecastView } from "@/lib/types";
 
 type Row = ForecastView["recent"][number];
 
-const would = (r: Row) => (r.ai && r.way ? "Entrarían las dos" : r.ai ? "Solo entraría la IA" : r.way ? "Solo entraría la forma actual" : "No entraría ninguna");
+const would = (r: Row) => (r.ai && r.way ? "Entrarían la IA y las reglas de antes" : r.ai ? "Solo entraría la IA" : r.way ? "Solo entrarían las reglas de antes" : "No entraría ninguna");
 
 function Score({ name, of }: { name: string; of: ForecastView["ai"] }) {
   return (
@@ -25,13 +25,13 @@ function Score({ name, of }: { name: string; of: ForecastView["ai"] }) {
   );
 }
 
-/** Cómo va la IA frente a la forma de entrar actual. No opera. */
+/** Cómo va la IA con precios nuevos frente a las reglas de antes. */
 export function ForecastTest() {
   const { data: f, error } = useForecast();
   if (!f) return error ? <div className="mb-5"><Notice kind="error">No se ha podido cargar cómo va la IA: {error.message}</Notice></div> : null;
   return (
     <div className="mb-5">
-      <Panel title="La IA a prueba" aside="No apuesta: solo predice">
+      <Panel title="¿Acierta la IA con precios nuevos?">
         <p className="max-w-[80ch]">{f.headline}</p>
         <div role="progressbar" aria-label="Predicciones terminadas" aria-valuemin={0} aria-valuemax={f.needed} aria-valuenow={f.closed} className="mt-3 h-2 overflow-hidden rounded-full bg-raised">
           <div className="h-2 rounded-full bg-brand" style={{ width: `${(f.closed / f.needed) * 100}%` }} />
@@ -41,15 +41,15 @@ export function ForecastTest() {
         </p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <Score name="Lo que habría abierto la IA" of={f.ai} />
-          <Score name="Lo que habría abierto la forma actual de «objetivo grande»" of={f.way} />
+          <Score name="Lo que habrían abierto las reglas de antes" of={f.way} />
         </div>
         <details className="mt-4 border-t border-line pt-3">
           <summary className="min-h-11 py-2 text-sm font-medium">Ver las últimas predicciones y cómo se decide</summary>
           <div className="max-w-[80ch] space-y-2 pb-3 text-sm text-soft">
             <p>Cuando una de las 12 criptomonedas cumple una condición más, la IA apunta cuánto espera ganar, después de costes y sin dinero prestado. Entraría solo si espera ganar. Después se mira cómo acabó de verdad.</p>
-            <p>Pasa la prueba si, con {num(f.needed, 0)} terminadas, gana dinero de media y supera a la forma actual por más de lo que puede explicar la suerte. Antes de eso, estas cifras no dicen quién es mejor. La regla se escribió antes de empezar.</p>
+            <p>Pasa la prueba si, con {num(f.needed, 0)} terminadas, gana dinero de media y supera a las reglas de antes por más de lo que puede explicar la suerte. Antes de eso, estas cifras no dicen quién es mejor. La regla se escribió antes de empezar.</p>
             <p>Al principio las cifras salen peor de lo que son: las que pierden suelen acabar antes que las que ganan.</p>
-            <p>Con precios de 2021 a 2026, las dos dieron casi lo mismo, así que lo más probable es que no pase.</p>
+            <p>Los bots ya operan con esta IA, y esto cuenta aparte todas las ocasiones que ve, también las que no caben en su dinero. Mirando cada ocasión suelta, con precios de 2021 a 2026 dio casi lo mismo que las reglas de antes. En cuentas completas, que reparten el dinero y se quedan con las mejores, la IA salió mejor.</p>
           </div>
           {f.recent.length > 0 && (
             <ul className="max-h-96 overflow-y-auto border-t border-line">

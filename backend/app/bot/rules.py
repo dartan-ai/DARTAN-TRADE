@@ -1,9 +1,4 @@
-"""Reglas del bot automático. Funciones puras: las usan igual la cuenta simulada y la medición con el histórico.
-
-Trabaja con velas de 1 día, al alza y a la baja. Los valores se fijaron antes de medirlo y no se han optimizado.
-"""
-
-from dataclasses import dataclass
+"""Las condiciones que mira la IA y su previsión de movimiento. Funciones puras: las usan igual los bots y las pruebas."""
 
 import numpy as np
 import pandas as pd
@@ -13,28 +8,19 @@ from app.strategies.base import Table
 
 BASES = ("BTC", "ETH", "SOL", "XRP", "BNB", "ADA", "DOGE", "LINK", "LTC", "DOT", "AVAX", "TRX")
 LEADER = "BTC"
-ENTER, LEAVE, LEADER_MIN = 3, 1, 2  # condiciones que hacen falta para comprar, para vender y en Bitcoin
-ASSET_PCT, TOTAL_PCT = 25.0, 95.0  # del dinero del bot, al comprar: abre mientras le quede
-TRIM_PCT = 35.0  # si una crece hasta pesar más que esto, vende lo que sobra y la deja en ASSET_PCT
-RISK_PCT, RISK_FLOOR = 2.0, 1.0  # del dinero del bot, por operación: al empezar y cuando ya ha doblado el presupuesto
-STOP_WIDTH, STOP_MAX = 2.5, 0.6  # stop a 2,5 veces el movimiento semanal previsto, con un tope
-MIN_ORDER = 10.0  # por encima del mínimo de Kraken en estos activos, que ronda los 3 a 5 dólares
-HORIZON = 7  # días que abarca la previsión
-MOMENTUM = 28  # días para ordenar las candidatas
+LEAVE, LEADER_MIN = 1, 2  # con estas condiciones o menos se ha acabado el movimiento, y las que pedían las reglas de antes a Bitcoin
+STOP_WIDTH, STOP_MAX = 2.5, 0.6  # límite de pérdida a 2,5 veces el movimiento semanal previsto, con un tope
+HORIZON = 7  # velas que abarca la previsión
+MOMENTUM = 28  # velas del impulso
 MIN_HISTORY = 280  # observaciones con las que aprende la previsión
 
+# condición: (al alza, a la baja), con velas de 4 horas
 CHECKS = {
-    "supertrend": ("Sube con un límite detrás", "La subida reciente se mantiene.", "La subida reciente se ha roto o no existe."),
-    "averages": ("Medias en orden", "El precio medio reciente está por encima del de meses atrás.", "El precio medio reciente no supera al de meses atrás."),
-    "breakout": ("Ha superado su máximo", "Lo último que hizo fue superar su máximo de 20 días.", "Lo último que hizo fue perder su mínimo de 10 días, o no ha superado ningún máximo."),
-    "long_mean": ("Por encima de 100 días", "Está más caro que su media de 100 días.", "Está más barato que su media de 100 días."),
-}  # fmt: skip
-FALLS = {
-    "supertrend": ("Baja con un límite detrás", "La bajada reciente se mantiene.", "La bajada reciente se ha roto o no existe."),
-    "averages": ("Medias en orden de bajada", "El precio medio reciente está por debajo del de meses atrás.", "El precio medio reciente no está por debajo del de meses atrás."),
-    "breakout": ("Ha perdido su mínimo", "Lo último que hizo fue perder su mínimo de 20 días.", "Lo último que hizo fue superar su máximo de 10 días, o no ha perdido ningún mínimo."),
-    "long_mean": ("Por debajo de 100 días", "Está más barato que su media de 100 días.", "Está más caro que su media de 100 días."),
-}  # fmt: skip
+    "supertrend": ("Sube con un límite detrás.", "Baja con un límite detrás."),
+    "averages": ("Su precio medio reciente supera al de antes.", "Su precio medio reciente está por debajo del de antes."),
+    "breakout": ("Lo último que hizo fue superar su máximo de 3 días.", "Lo último que hizo fue perder su mínimo de 3 días."),
+    "long_mean": ("Está más cara que su media de 17 días.", "Está más barata que su media de 17 días."),
+}
 
 
 def conditions(t: Table) -> pd.DataFrame:
@@ -98,66 +84,5 @@ def forecast(close: pd.Series, every: int | None = None) -> np.ndarray:
     return out
 
 
-@dataclass(frozen=True)
-class Reading:
-    close: float
-    checks: dict[str, bool]
-    move: float  # previsión de la IA, como fracción
-    momentum: float
-    falls: dict[str, bool]
-
-    @property
-    def score(self) -> int:
-        return self.count(1)
-
-    def count(self, side: int) -> int:
-        """Condiciones que cumple al alza (1) o a la baja (-1)."""
-        return sum((self.checks if side > 0 else self.falls).values())
-
-    def side(self, both: bool) -> int:
-        """Hacia dónde apunta con más fuerza. Si no se apuesta a la baja, siempre al alza."""
-        return -1 if both and self.count(-1) > self.count(1) else 1
-
-
-def _last(checks: pd.DataFrame) -> dict[str, bool]:
-    return {k: bool(v) for k, v in checks.iloc[-1].items()}
-
-
-def read(df: pd.DataFrame) -> Reading | None:
-    """Lectura de la última vela, o None si no hay historia suficiente."""
-    if len(df) < 201:
-        return None
-    t = Table(df)
-    move = float(forecast(t.close)[-1])
-    if np.isnan(move):
-        return None
-    c = t.close
-    return Reading(float(c.iloc[-1]), _last(conditions(t)), move, float(c.iloc[-1] / c.iloc[-1 - MOMENTUM] - 1), _last(down_conditions(t)))
-
-
 def stop_distance(move: float) -> float:
     return min(STOP_MAX, STOP_WIDTH * move)
-
-
-def risk_pct(equity: float, budget: float) -> float:
-    """Cuanto más ha ganado, menos parte de su dinero arriesga. Si va perdiendo no arriesga más para recuperarse."""
-    return max(RISK_FLOOR, min(RISK_PCT, RISK_PCT * budget / equity)) if equity > 0 else RISK_PCT
-
-
-def excess(value: float, equity: float) -> float:
-    """Parte de una operación que hay que vender, entre 0 y 1, para que no pese demasiado en el conjunto."""
-    if equity <= 0 or value <= equity * TRIM_PCT / 100:
-        return 0.0
-    part = 1 - equity * ASSET_PCT / 100 / value
-    return part if value * part >= MIN_ORDER else 0.0
-
-
-def order_value(equity: float, budget: float, invested: float, distance: float, fee_pct: float) -> tuple[float, str | None]:
-    """Importe de una compra y, si es cero, el motivo."""
-    fee = fee_pct / 100
-    risk = distance + fee + (1 - distance) * fee
-    room = min(equity * TOTAL_PCT / 100 - invested, (equity - invested) / (1 + fee))
-    value = min(equity * risk_pct(equity, budget) / 100 / risk, equity * ASSET_PCT / 100, room)
-    if value >= MIN_ORDER:
-        return value, None
-    return 0.0, "ya tiene invertido el máximo permitido" if room < MIN_ORDER else "el importe quedaría por debajo del mínimo de compra"
