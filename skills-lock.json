@@ -7,6 +7,13 @@
       "source": "wshobson/agents",
       "sourceType": "github"
     },
+    "crypto-regime-analyzer": {
+      "commit": "6d540e838fe9ec072987670f7da9bc6a71886635",
+      "installMode": "copy",
+      "skillPath": ".claude/skills/crypto-regime-analyzer/SKILL.md",
+      "source": "tradermonty/claude-trading-skills",
+      "sourceType": "github"
+    },
     "risk-metrics-calculation": {
       "commit": "686b028124a874656895023872be5d02966b29bd",
       "installMode": "copy",
