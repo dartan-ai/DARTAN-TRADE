@@ -225,6 +225,7 @@ class SimTrade:
     exit_reason: Mapped[str | None] = mapped_column(String(20))
     pnl: Mapped[Decimal | None] = mapped_column(Money)
     closed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    seen: Mapped[dict] = mapped_column(JSON, default=dict)  # lo que vio al abrir: condiciones, previsión, impulso y tamaño
 
 
 class PlainBot(SimBot, Base):
@@ -261,7 +262,18 @@ class PracticeTrade(SimTrade, Base):
         UniqueConstraint("user_id", "key"),
         Index("ix_practice_trades_user_id_run_status", "user_id", "run", "status"),
     )
-    seen: Mapped[dict] = mapped_column(JSON)  # lo que vio al abrir: condiciones, previsión e impulso
+
+
+class GoalBot(SimBot, Base):
+    __tablename__ = "goal_bots"
+
+
+class GoalTrade(SimTrade, Base):
+    __tablename__ = "goal_trades"
+    __table_args__ = (
+        UniqueConstraint("user_id", "key"),
+        Index("ix_goal_trades_user_id_run_status", "user_id", "run", "status"),
+    )
 
 
 class Backtest(Base):

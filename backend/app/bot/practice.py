@@ -24,7 +24,6 @@ from app.db.models import PracticeBot, PracticeTrade, RiskSettings
 from app.paper.execution import simulate_fill
 from app.strategies.base import Table
 
-HOUR = TF_SECONDS["1h"]
 ASSET_PCT = 12.0  # apuestas pequeñas: caben cinco a la vez
 MEMORY = 200  # últimas operaciones de las que aprende
 DOUBT = 20  # operaciones con nota cero que se añaden a cada grupo, para que unas pocas no pesen de más
@@ -38,7 +37,7 @@ TEXTS = {
 
 
 def look(rows: list) -> dict | None:
-    """Lectura de la última vela de una hora en las dos direcciones, o None si no hay historia suficiente."""
+    """Lectura de la última vela en las dos direcciones, o None si no hay historia suficiente."""
     if len(rows) < 201:
         return None
     t = Table(frame(rows))
@@ -76,15 +75,15 @@ def bet_size(checks: int, seen: list[tuple[int, float]]) -> float:
 
 class PracticeService(LeverageService):
     Bot, Trade = PracticeBot, PracticeTrade
+    TF = "1h"
     DAILY_LOSS = 5.0
     LEVELS, NAME, AUDIT = (1,), "Bot de prácticas", "practice"
     EVIDENCE = json.loads((Path(__file__).parent / "practice.json").read_text(encoding="utf-8"))
 
     async def view(self, user_id: int) -> dict:
         out = await super().view(user_id)
-        clock = self._market._clock()
         every = await self._ended(user_id)
-        out["next_check"] = (int(clock) // HOUR + 1) * HOUR
+        out["next_check"] = self._next()
         out["risk_pct"] = rules.risk_pct(out["equity"], out["budget"])
         memory = self._memory(every)
         out["lessons"] = lessons(every) | {
@@ -97,9 +96,13 @@ class PracticeService(LeverageService):
             out.pop(k)
         return out
 
+    def _next(self) -> int:
+        span = TF_SECONDS[self.TF]
+        return (int(self._market._clock()) // span + 1) * span
+
     async def _ended(self, user_id: int) -> list[PracticeTrade]:
         async with self._sessions() as db:
-            return list((await db.scalars(select(PracticeTrade).where(PracticeTrade.user_id == user_id, PracticeTrade.status != "open"))).all())
+            return list((await db.scalars(select(self.Trade).where(self.Trade.user_id == user_id, self.Trade.status != "open"))).all())
 
     def _memory(self, ended: list[PracticeTrade]) -> list[tuple[int, float]]:
         """Empieza con las operaciones que habría hecho en el pasado y las va cambiando por las suyas."""
@@ -111,14 +114,14 @@ class PracticeService(LeverageService):
 
     async def step(self) -> None:
         async with self._sessions() as db:
-            users = list((await db.scalars(select(PracticeBot.user_id))).all())
+            users = list((await db.scalars(select(self.Bot.user_id))).all())
         for user_id in users:
             c, trades = await self._load(user_id)
             if not c.enabled and not any(t.status == "open" for t in trades):
                 continue
-            clock = self._market._clock()
-            candle, found, failed = (int(clock) // HOUR - 1) * HOUR, None, []
-            if c.state.get("seen") != candle and clock - self._tried.get(user_id, 0) >= EVERY and clock % HOUR >= 5:
+            clock, span = self._market._clock(), TF_SECONDS[self.TF]
+            candle, found, failed = (int(clock) // span - 1) * span, None, []
+            if c.state.get("seen") != candle and clock - self._tried.get(user_id, 0) >= EVERY and clock % span >= 5:
                 self._tried[user_id] = clock
                 found, failed = await self._hourly(candle)  # puede tardar: fuera del candado
             async with self._locks[user_id]:
@@ -128,7 +131,7 @@ class PracticeService(LeverageService):
         out, failed = {}, []
         for symbol in await self._eye._symbols():
             try:
-                cs = await self._market.candles(symbol, "1h", closed_only=True)
+                cs = await self._market.candles(symbol, self.TF, closed_only=True)
             except DartanError:
                 failed.append(symbol)
                 continue
@@ -169,7 +172,7 @@ class PracticeService(LeverageService):
                 pnl = await self._sell(t, "signal")
             except DartanError as exc:
                 log.error("exit_failed", trade_id=t.id, error=exc.message)
-                said[t.symbol] = ("hold", "Quería cerrarla y no ha podido. Lo vuelve a intentar en la próxima hora.")
+                said[t.symbol] = ("hold", "Quería cerrarla y no ha podido. Lo vuelve a intentar en la próxima revisión.")
                 continue
             text = f"Cierra {t.symbol}, {WORDS[t.side]}, porque el movimiento se ha acabado: solo cumple {left} de 4 condiciones. {self._result(pnl)}"
             said[t.symbol] = ("sell", text)
@@ -187,10 +190,8 @@ class PracticeService(LeverageService):
             side = 1 if len(r["up"]) >= len(r["down"]) else -1
             if best(r) < rules.ENTER:
                 why = f"no hay un movimiento claro. Cumple {len(r['up'])} de 4 al alza y {len(r['down'])} de 4 a la baja"
-            elif not c.enabled:
-                why = "el bot está apagado"
-            elif risk and (risk.kill_switch or risk.mode == "analysis"):
-                why = "la parada de emergencia está activada" if risk.kill_switch else "la aplicación está en «Solo análisis»"
+            elif off := self._off(c, risk):
+                why = off
             elif state.get("paused"):
                 why = "hoy ya ha llegado a tu tope de pérdida"
             elif opened >= rules.MAX_POSITIONS:
@@ -208,6 +209,14 @@ class PracticeService(LeverageService):
                     continue
             said[symbol] = ("wait", f"No abre: {why}.")
         return said
+
+    @staticmethod
+    def _off(c: PracticeBot, risk: RiskSettings | None) -> str | None:
+        if not c.enabled:
+            return "el bot está apagado"
+        if risk and risk.kill_switch:
+            return "la parada de emergencia está activada"
+        return "la aplicación está en «Solo análisis»" if risk and risk.mode == "analysis" else None
 
     async def _enter(self, c: PracticeBot, trades: list[PracticeTrade], symbol: str, r: dict, side: int, candle: int) -> tuple[str, str]:
         m, far = self._money(c, trades), rules.stop_distance(r["move"])

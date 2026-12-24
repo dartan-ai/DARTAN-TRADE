@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.alerts.service import AlertService
 from app.bot.eye import Eye
+from app.bot.goal import GoalService
 from app.bot.leverage import LeverageService, PlainService
 from app.bot.practice import PracticeService
 from app.core.clock import TF_SECONDS
@@ -44,12 +45,14 @@ class LiveService:
         bot: PlainService,
         leverage: LeverageService,
         practice: PracticeService,
+        goal: GoalService,
         eye: Eye,
         moves: MoveService,
     ) -> None:
         self._sessions, self._market, self._analysis = sessions, market, analysis
         self._paper, self._alerts, self._bus, self._settings = paper, alerts, bus, settings
-        self._strategies, self._bot, self._leverage, self._practice, self._eye, self._moves = strategies, bot, leverage, practice, eye, moves
+        self._strategies, self._bot, self._leverage, self._eye, self._moves = strategies, bot, leverage, eye, moves
+        self._bots = (bot, leverage, practice, goal)
         self._tasks: list[asyncio.Task] = []
         self._streams: dict[str, tuple[frozenset[str], asyncio.Task]] = {}
         self.streaming: dict[str, bool] = {}
@@ -210,11 +213,11 @@ class LiveService:
     async def _paper_loop(self) -> None:
         for user_id in await self._paper.users():
             await self._paper.tick(user_id)
-        for bot in (self._bot, self._leverage, self._practice):
+        for bot in self._bots:
             await bot.tick()
 
     async def _positions(self) -> list[tuple[str, str]]:
-        own = [await s.open_symbols() for s in (self._paper, self._bot, self._leverage, self._practice)]
+        own = [await s.open_symbols() for s in (self._paper, *self._bots)]
         return sorted({pair for pairs in own for pair in pairs})
 
     async def _strategy_loop(self) -> None:
@@ -225,7 +228,7 @@ class LiveService:
         BACKGROUND.set(True)
         if self._eye.watching() or await self._bot.enabled() or await self._leverage.enabled():
             await self._eye.refresh()
-        for bot in (self._bot, self._leverage, self._practice):
+        for bot in self._bots:
             await bot.step()
 
     async def _moves_loop(self) -> None:
