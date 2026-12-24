@@ -46,7 +46,7 @@ def test_order_never_exceeds_its_limits():
     loss = value * (0.2 + 0.008 + 0.8 * 0.008)
     assert loss == pytest.approx(4)  # 2 % de 200
     assert rules.order_value(200, 200, 0, 0.01, 0.8)[0] == 50  # 25 % por activo
-    assert rules.order_value(200, 200, 115, 0.05, 0.8)[0] == 0 and rules.order_value(50, 200, 0, 0.5, 0.8)[0] == 0
+    assert rules.order_value(200, 200, 185, 0.05, 0.8)[0] == 0 and rules.order_value(50, 200, 0, 0.5, 0.8)[0] == 0
 
 
 def test_risk_falls_as_it_wins_and_never_rises():
@@ -88,7 +88,7 @@ async def bot(client):
 
 async def test_starts_off_with_200_and_does_nothing(client, ctx, market):
     b = await bot(client)
-    assert not b["enabled"] and b["budget"] == b["equity"] == 200 and b["daily_loss_pct"] == 2 and b["levels"] == [1] and b["both"] and b["minute"]
+    assert not b["enabled"] and b["budget"] == b["equity"] == 200 and b["daily_loss_pct"] == 100 and b["levels"] == [1] and b["both"] and b["minute"]
     await market()
     assert (await bot(client))["open"] == []
 

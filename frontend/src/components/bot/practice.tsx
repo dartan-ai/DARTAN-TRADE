@@ -6,7 +6,7 @@ import { Diary, Side } from "@/components/bot/shared";
 import { LivePrice } from "@/components/market";
 import { Button, Confirm, cx, Empty, Field, Notice, Panel, Stat, Toggle } from "@/components/ui";
 import { api, useAction } from "@/lib/api";
-import { ago, base, dateTime, editable, money, num, parseDecimal, pct, price, shortDateTime, tone } from "@/lib/format";
+import { ago, base, editable, money, num, parseDecimal, pct, price, shortDateTime, tone } from "@/lib/format";
 import type { LessonGroup, LessonGroups, PracticeView, SideReading } from "@/lib/types";
 
 const REFRESH = ["practice"];
@@ -30,9 +30,9 @@ function Hero({ b }: { b: PracticeView }) {
         {!b.liquidated && <Toggle checked={b.enabled} label="Encender el bot de prácticas" disabled={save.isPending} onChange={(v) => save.mutate(v)} />}
       </div>
       <p className="mt-3 max-w-[75ch]">
-        {b.enabled ? (b.headline ?? "Está haciendo su primera revisión. Tarda alrededor de un minuto.") : "Opera cada hora, tanto si los precios suben como si bajan, y apunta cómo le sale. Todo con dinero ficticio."}
+        {b.enabled ? (b.headline ?? "Está haciendo su primera revisión. Tarda alrededor de un minuto.") : "Opera en cualquier segundo, tanto si los precios suben como si bajan, y apunta cómo le sale. Todo con dinero ficticio."}
       </p>
-      {b.enabled && <p className="mt-1 text-sm text-faint">{b.checked_at && <>Última revisión {ago(b.checked_at)}. </>}La siguiente es el {dateTime(b.next_check)}.</p>}
+      {b.enabled && <p className="mt-1 text-sm text-faint">{b.checked_at && <>Ha mirado el mercado {ago(b.checked_at)}. </>}Decide cada segundo, sin esperar a ninguna hora.</p>}
       {(save.error ?? restart.error) && <div className="mt-3"><Notice kind="error">{(save.error ?? restart.error)?.message}</Notice></div>}
       <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-line pt-4 md:grid-cols-4">
         <Stat label="Dinero del bot" value={`${money(b.equity)} ${b.currency}`} sub={`de ${money(b.budget)}, ficticios`} />
@@ -42,7 +42,7 @@ function Hero({ b }: { b: PracticeView }) {
       </dl>
       <div className="mt-4">
         <Notice kind="warning">
-          Su fin es practicar, no ganar. Con precios reales del último año, estas mismas reglas habrían dejado {num(b.evidence.budget, 0)} en {num(past.final, 0)}. Haría unas {num(past.trades_day, 1)} operaciones al día y acertaría en {past.win_pct} de cada 100.
+          Su fin es practicar, no ganar. Con precios reales del último año, estas mismas reglas habrían dejado {num(b.evidence.budget, 0)} en {num(past.final, 0)}. Eso fue decidiendo una vez por hora y con unas {num(past.trades_day, 1)} operaciones al día. Ahora hace más y paga más comisiones.
         </Notice>
       </div>
       <div className="mt-4 flex flex-wrap gap-3">
@@ -191,7 +191,7 @@ function Settings({ b }: { b: PracticeView }) {
   const [budget, setBudget] = useState(editable(b.budget));
   const [loss, setLoss] = useState(editable(b.daily_loss_pct));
   const m = parseDecimal(budget), l = parseDecimal(loss);
-  const wrong = { m: m === null || m < 50 ? "Desde 50" : null, l: l === null || l < 0.5 || l > 20 ? "Entre 0,5 y 20" : null };
+  const wrong = { m: m === null || m < 50 ? "Desde 50" : null, l: l === null || l < 0.5 || l > 100 ? "Entre 0,5 y 100" : null };
   const save = useAction(() => api("/bot/practice", { method: "PUT", body: { enabled: b.enabled, budget: m, daily_loss_pct: l } }), REFRESH);
   return (
     <Panel title="Ajustes">
@@ -199,7 +199,7 @@ function Settings({ b }: { b: PracticeView }) {
         <Field label={`Dinero para el bot (${b.currency} ficticios)`} error={wrong.m} hint="No sale de tu cuenta de práctica.">
           {(id) => <input id={id} className="field" inputMode="decimal" value={budget} onChange={(e) => setBudget(e.target.value)} />}
         </Field>
-        <Field label="Tope de pérdida diaria (%)" error={wrong.l} hint="Al llegar a él no abre más hasta el día siguiente.">
+        <Field label="Tope de pérdida diaria (%)" error={wrong.l} hint="100 es sin tope. Al llegar a él no abre más hasta el día siguiente.">
           {(id) => <input id={id} className="field" inputMode="decimal" value={loss} onChange={(e) => setLoss(e.target.value)} />}
         </Field>
         {save.error && <Notice kind="error">{save.error.message}</Notice>}
@@ -223,7 +223,7 @@ export function Practice({ b }: { b: PracticeView }) {
         <Panel title="Diario" flush><Diary b={b} /></Panel>
         <ClosedTrades b={b} />
         <Settings b={b} />
-        <p className="text-xs text-faint">Todo es una simulación: no hay ningún exchange conectado. Paga un {pct(b.fee_pct, false)} de comisión al abrir y al cerrar. Los límites de pérdida se vigilan cada 2 segundos, solo mientras el PC está encendido con la aplicación en marcha.</p>
+        <p className="text-xs text-faint">Todo es una simulación: no hay ningún exchange conectado. Paga un {pct(b.fee_pct, false)} de comisión al abrir y al cerrar. Los límites de pérdida se vigilan cada segundo, solo mientras el PC está encendido con la aplicación en marcha.</p>
       </div>
     </div>
   );

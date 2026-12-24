@@ -801,7 +801,6 @@ export interface BotBase {
   diary: { at: string; kind: "buy" | "sell" | "wait" | "pause" | "on" | "off" | "liquidated"; symbol: string | null; text: string }[];
   now: {
     at: number | null;
-    every: number;
     leader: { up: number; down: number } | null;
     leader_needed: number;
     coins: { symbol: string; side: 1 | -1; score: number; price: number; checks: BotReading["checks"] }[];
@@ -809,8 +808,7 @@ export interface BotBase {
   open: { symbol: string }[];
   needed: number;
   risk_pct: number;
-  limits: { max_positions: number; min_order: number };
-}
+  }
 
 export interface LeverageTrade {
   id: number;
@@ -868,7 +866,7 @@ export interface DailyView extends BotBase {
   };
 }
 
-export interface GoalView extends Omit<BotBase, "now" | "minute" | "both" | "readings" | "needed" | "risk_pct" | "daily_loss_pct" | "paused" | "diary"> {
+export interface GoalView extends Omit<BotBase, "now" | "minute" | "both" | "readings" | "needed" | "risk_pct" | "daily_loss_pct" | "paused" | "diary" | "next_check"> {
   goal: number;
   ruin: number;
   best: number;
@@ -932,7 +930,7 @@ export interface SideReading {
   name?: string | null;
 }
 
-export interface PracticeView extends Omit<BotBase, "now" | "minute" | "both" | "readings"> {
+export interface PracticeView extends Omit<BotBase, "now" | "minute" | "both" | "readings" | "next_check"> {
   run: number;
   moved: number;
   fees: number;

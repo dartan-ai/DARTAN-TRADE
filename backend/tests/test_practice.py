@@ -25,10 +25,10 @@ async def view(client):
 def hours(ctx, provider, market, monkeypatch):  # noqa: F811
     said = {"BTC/USD": (4, 0), "ETH/USD": (0, 4)}
 
-    async def hourly(candle):
-        return {s: seen(*n, provider.prices[s]) for s, n in said.items()}, []
+    async def reads():
+        return {s: seen(*n, provider.prices[s]) for s, n in said.items()}
 
-    monkeypatch.setattr(ctx.practice, "_hourly", hourly)
+    monkeypatch.setattr(ctx.practice, "_reads", reads)
 
     async def hour(**scores):
         market.now[0] += 3600
@@ -121,12 +121,10 @@ async def test_the_short_stop_is_above(client, ctx, provider, hours):
     b = await view(client)
     assert b["open"] == [] and b["closed"][0]["exit_label"] == "Límite de pérdida" and -2 < b["closed"][0]["pnl"] < -1
     await ctx.practice.step()
-    assert (await view(client))["open"] == []  # no vuelve a entrar en la misma hora
-    await hours()
-    assert len((await view(client))["open"]) == 1
+    assert len((await view(client))["open"]) == 1  # vuelve en cuanto lo ve claro, sin esperar a ninguna hora
 
 
-async def test_off_emergency_and_real_candles(client, ctx, provider, hours, monkeypatch):
+async def test_off_and_emergency(client, ctx, hours):
     await hours()
     assert (await view(client))["open"] == []
     await client.put(URL, json=ON)
@@ -134,6 +132,3 @@ async def test_off_emergency_and_real_candles(client, ctx, provider, hours, monk
     await client.post("/api/risk/emergency-stop", json={})
     b = await view(client)
     assert b["open"] == [] and not b["enabled"]
-    rows = make_rows(list(100 + np.cumsum(np.random.default_rng(1).normal(0, 0.5, 700))), "1h")
-    r = practice.look(rows)
-    assert r["move"] > 0 and practice.look(rows[:150]) is None

@@ -4,7 +4,7 @@ from sqlalchemy import select
 from test_bot import DAY, market, reading, walk  # noqa: F401
 
 from app.analysis.indicators import frame
-from app.bot import rules
+from app.bot import live, rules
 from app.db.models import LeverageTrade
 
 ON = {"enabled": True, "budget": 200, "daily_loss_pct": 2, "leverage": 5, "minute": False, "both": True}
@@ -158,8 +158,9 @@ async def test_bad_settings_are_rejected(client):
 def test_reading_today_halfway_matches_the_close():
     df = frame(walk())
     closed = rules.read(df.iloc[:-1])
-    now = rules.read_now(df, closed)
-    assert now.checks == rules.read(df).checks and now.move == closed.move and now.close == float(df["close"].iloc[-1])
+    today = walk()[-1]
+    up, _ = live.prepare(walk()[:-1]).at(today[4], today[2], today[3])
+    assert up == [k for k, ok in rules.read(df).checks.items() if ok] and closed.move == live.prepare(walk()[:-1]).move
 
 
 @pytest.mark.parametrize("which", ["bot", "leverage"])
@@ -182,7 +183,7 @@ async def test_buys_within_the_day_only_if_asked(client, ctx, lev, which):
     assert (await client.get(url)).json()["now"]["at"] is None
 
 
-async def test_the_eye_looks_every_minute_and_survives_a_failure(client, ctx, provider, monkeypatch):
+async def test_the_eye_looks_every_second_and_survives_a_failure(client, ctx, provider, monkeypatch):
     rows = walk()
     rows.append([rows[-1][0] + DAY, 100.0, 130.0, 90.0, 120.0, 5.0])  # la vela de hoy, a medias
     provider.candles[("BTC/USD", "1d")] = rows
@@ -191,8 +192,34 @@ async def test_the_eye_looks_every_minute_and_survives_a_failure(client, ctx, pr
         clock[0] += 10
     monkeypatch.setattr(ctx.market, "_clock", lambda: clock[0])
     await ctx.eye.refresh()
-    first = ctx.eye.at
-    assert ctx.eye.current()["BTC/USD"].close == 120 and "ETH/USD" not in ctx.eye.now
-    await ctx.eye.refresh()
-    assert ctx.eye.at == first
+    for price in (120, 121):
+        await set_price(ctx, provider, "BTC/USD", price)
+        await ctx.eye.look()
+        assert ctx.eye.current()["BTC/USD"].close == price and "ETH/USD" not in ctx.eye.now
     assert (await client.get("/api/bot")).json()["now"]["coins"][0]["checks"] and ctx.eye.watching()
+    clock[0] += 60  # sin precios nuevos no inventa nada
+    await ctx.eye.look()
+    assert ctx.eye.current() == {}
+
+
+@pytest.mark.parametrize("which", ["bot", "leverage"])
+async def test_it_also_closes_and_opens_again_within_the_day(client, ctx, provider, lev, which):
+    url, service = (URL if which == "leverage" else "/api/bot"), getattr(ctx, which)
+
+    async def second(eth):
+        lev.now[0] += 1
+        for s in ("BTC/USD", "ETH/USD"):
+            await set_price(ctx, provider, s, provider.prices[s])
+        ctx.eye.now = {"BTC/USD": reading(2, provider.prices["BTC/USD"]), "ETH/USD": reading(eth, provider.prices["ETH/USD"])}
+        ctx.eye.at = lev.now[0]
+        await service.step()
+        return (await client.get(url)).json()
+
+    await client.put(url, json={**ON, "minute": True})
+    await lev(BTC=2, ETH=2)
+    b = await second(3)
+    assert len(b["open"]) == 1, (b["readings"], b["headline"])
+    b = await second(1)
+    assert b["open"] == [] and b["closed"][0]["exit_label"] == "La subida se ha acabado" and "cerrar ETH/USD" in b["headline"]
+    assert len((await second(4))["open"]) == 1  # al segundo siguiente puede volver
+    balance((await client.get(url)).json())

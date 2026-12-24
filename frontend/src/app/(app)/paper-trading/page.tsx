@@ -188,7 +188,7 @@ export default function PaperPage() {
               <Panel title="Cuenta simulada" aside={`Comisión ${pct(a.fee_pct)}, deslizamiento ${a.slippage_bps} pb`}><AccountStats a={a} className="md:grid-cols-4" /></Panel>
               {!a.prices_reliable && <Notice kind="warning">Alguna posición no tiene precio reciente: sus salidas no se vigilan hasta que vuelva.</Notice>}
               <Panel title="Posiciones abiertas" flush><Positions positions={a.positions} /></Panel>
-              <p className="text-xs text-faint">Los stops se vigilan cada 2 segundos mientras el servidor está encendido. Si se apaga, se comprueban al volver y se ejecutan al precio de ese momento.</p>
+              <p className="text-xs text-faint">Los stops se vigilan cada segundo mientras el servidor está encendido. Si se apaga, se comprueban al volver y se ejecutan al precio de ese momento.</p>
             </div>
           )}
         </Result>

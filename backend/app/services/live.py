@@ -70,10 +70,12 @@ class LiveService:
             (self._stream_loop, 2.0),
             (self._poll_loop, self._settings.ticker_poll_seconds),
             (self._flush_loop, 1.0),
-            (self._paper_loop, 2.0),
+            (self._paper_loop, 1.0),
             (self._scan_loop, 10.0),
             (self._strategy_loop, 10.0),
-            (self._bot_loop, 10.0),
+            (self._look_loop, 1.0),
+            *((self._deciding(bot), 1.0) for bot in self._bots),
+            (self._prepare_loop, 5.0),
             (self._moves_loop, 10.0),
         )
         self._tasks = [asyncio.create_task(self._forever(fn, every), name=fn.__name__) for fn, every in loops]
@@ -114,7 +116,8 @@ class LiveService:
     async def _followed(self) -> list[str]:
         now = time.time()
         self._viewed = {s: at for s, at in self._viewed.items() if now - at < VIEW_SECONDS}
-        return sorted({*await self.watched(), *self._viewed})
+        bots = [s for bot in self._bots for s in await bot.symbols()]
+        return sorted({*await self.watched(), *self._viewed, *bots})
 
     def _is_old(self, q: Quote | None) -> bool:
         """Con el flujo caído se consulta en cada vuelta; con él activo, solo lo que lleve un rato callado."""
@@ -219,11 +222,14 @@ class LiveService:
 
     async def _each(self, turn: str) -> None:
         """El fallo de un bot no deja sin su turno a los demás."""
-        for bot in self._bots:
+
+        async def one(bot: LeverageService) -> None:
             try:
                 await getattr(bot, turn)()
             except Exception:
                 log.exception("bot_failed", bot=bot.NAME, turn=turn)
+
+        await asyncio.gather(*(one(bot) for bot in self._bots))
 
     async def _positions(self) -> list[tuple[str, str]]:
         own = [await s.open_symbols() for s in (self._paper, *self._bots)]
@@ -233,11 +239,25 @@ class LiveService:
         BACKGROUND.set(True)
         await self._strategies.step()
 
-    async def _bot_loop(self) -> None:
+    async def _look_loop(self) -> None:
+        await self._eye.look()
+
+    @staticmethod
+    def _deciding(bot: LeverageService):
+        """Cada segundo, las decisiones. Cada bot a su ritmo: el que está abriendo algo no hace esperar a los demás."""
+
+        async def step() -> None:
+            await bot.step()
+
+        step.__name__ = f"{bot.AUDIT}_step"
+        return step
+
+    async def _prepare_loop(self) -> None:
+        """Las velas nuevas y el repaso de lo aprendido, sin frenar las decisiones."""
         BACKGROUND.set(True)
-        if self._eye.watching() or await self._bot.enabled() or await self._leverage.enabled():
+        if self._eye.watching() or await self._bot.active() or await self._leverage.active():
             await self._eye.refresh()
-        await self._each("step")
+        await self._each("prepare")
 
     async def _moves_loop(self) -> None:
         BACKGROUND.set(True)

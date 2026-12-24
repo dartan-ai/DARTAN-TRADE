@@ -1,4 +1,4 @@
-"""Los dos bots que siguen las velas diarias, al alza y a la baja: uno sin apalancar y otro que mueve L veces lo que pone.
+"""Los dos bots que siguen las velas diarias, en cualquier segundo y al alza y a la baja: uno sin apalancar y otro que mueve L veces lo que pone.
 
 Imitan un contrato perpetuo: comisión sobre todo lo movido, financiación por horas y liquidación. Cada uno lleva sus
 propias cuentas, con dinero ficticio, sin tocar la cuenta de práctica. No existe ninguna vía hacia dinero real.
@@ -20,6 +20,7 @@ from app.alerts.service import AlertService
 from app.analysis.trend import _n, price_text
 from app.bot import rules
 from app.bot.eye import Eye, explained, strength
+from app.bot.live import is_token
 from app.bot.rules import Reading
 from app.core.clock import TF_SECONDS, utcnow
 from app.core.errors import Conflict, DartanError
@@ -35,6 +36,7 @@ D = Decimal
 KEY, DAY = "bot", TF_SECONDS["1d"]
 LATE = 300  # segundos sin mirar el mercado para avisar en pantalla
 EVERY = 60  # segundos entre intentos cuando falta algún dato
+PASS = 10  # segundos entre repasos completos si ninguna condición cambia
 DIARY = 60
 LEVELS = (2, 3, 5, 10)
 FEE_PCT, SLIPPAGE_BPS = 0.05, 5.0  # comisión de Kraken Futures para quien compra al momento
@@ -46,8 +48,8 @@ WHY = {
     "manual": "Vender todo y apagar", "liquidation": "Liquidada", "goal": "Objetivo alcanzado", "ruin": "Fin del intento",
 }  # fmt: skip
 WORDS = {1: "al alza", -1: "a la baja"}
-MINUTE_ON = "Ahora puede abrir operaciones en cualquier minuto del día, en cuanto se cumplan las condiciones."
-MINUTE_OFF = "Ahora solo abre operaciones una vez al día, con el precio de cierre."
+MINUTE_ON = "Ahora puede abrir y cerrar operaciones en cualquier segundo."
+MINUTE_OFF = "Ahora solo opera una vez al día, con el precio de cierre."
 BOTH_ON = "Ahora apuesta también a la baja: abre operaciones que ganan si el precio cae."
 BOTH_OFF = "Ahora solo apuesta al alza. Lo que tenga abierto a la baja lo cierra cuando acabe la bajada o llegue a su límite."
 
@@ -70,11 +72,6 @@ def _tell(state: dict, news: list[tuple[str, str | None, str]]) -> None:
         _note(state, kind, symbol, text)
 
 
-def is_token(symbol: str) -> bool:
-    """Acción, fondo o metal de Kraken: tiene horario de bolsa y otra comisión."""
-    return symbol.split("/")[0].endswith("x")
-
-
 def fee_of(symbol: str) -> float:
     return FEE_TOKENS if is_token(symbol) else FEE_PCT
 
@@ -86,7 +83,7 @@ def _dec(x: float) -> Decimal:
 class LeverageService:
     Bot, Trade = LeverageBot, LeverageTrade
     LEVELS, EVIDENCE, NAME, AUDIT = LEVELS, EVIDENCE, "Bot apalancado", "leverage"
-    DAILY_LOSS, BUDGET = 2.0, 200
+    DAILY_LOSS, BUDGET = 100.0, 200  # 100: sin tope
 
     def __init__(
         self, sessions: async_sessionmaker[AsyncSession], market: MarketService, alerts: AlertService, eye: Eye, currency: str
@@ -94,7 +91,7 @@ class LeverageService:
         self._sessions, self._market, self._alerts, self._eye, self._currency = sessions, market, alerts, eye, currency
         self._locks: dict[int, asyncio.Lock] = defaultdict(asyncio.Lock)
         self._tried: dict[int, float] = {}
-        self._acted: dict[int, float] = {}
+        self._acted: dict[int, tuple[tuple, float]] = {}
         self._looked: dict[int, float] = {}
         self._born = market._clock()
         self.told: Callable[[str], Awaitable[dict]] | None = None  # lo pone el contenedor: SocialService.context
@@ -170,18 +167,38 @@ class LeverageService:
             "late_since": self._late(c), "checked_at": state.get("checked_at"), "next_check": (self._eye.today + 1) * DAY, "headline": state.get("headline"),
             "readings": list(state.get("readings", {}).values()), "diary": state.get("diary", []), "now": self._eye.view(c.both), "needed": rules.ENTER,
             "risk_pct": rules.risk_pct(m["equity"], m["budget"]) * c.leverage, "fee_pct": FEE_PCT, "maintenance_pct": MAINTENANCE * 100,
-            "limits": {"max_positions": rules.MAX_POSITIONS, "min_order": rules.MIN_ORDER}, "levels": self.LEVELS, "evidence": self.EVIDENCE,
+            "levels": self.LEVELS, "evidence": self.EVIDENCE,
         }  # fmt: skip
 
     def _look(self, c: LeverageBot, trades: list[LeverageTrade], candle: int, at: float) -> None:
         """Está al día si ya revisó la última vela y tiene precios recientes de lo que lleva abierto."""
-        if c.state.get("seen") == candle and self._money(c, trades)["fresh"]:
+        if at and c.state.get("seen") == candle and self._money(c, trades)["fresh"]:
             self._looked[c.user_id] = at
 
     def _late(self, c: LeverageBot) -> float | None:
         """Desde cuándo lleva sin mirar el mercado, si es demasiado."""
         looked = self._looked.get(c.user_id, max(self._born, c.updated_at.timestamp() if c.updated_at else 0))
         return looked if c.enabled and self._market._clock() - looked > LATE else None
+
+    def _due(self, user_id: int, sign: tuple) -> bool:
+        """Decide en cuanto cambia una condición. Si no cambia ninguna, lo repasa todo cada pocos segundos."""
+        clock, (last, at) = self._market._clock(), self._acted.get(user_id, ((), 0.0))
+        if sign == last and 0 <= clock - at < PASS:
+            return False
+        self._acted[user_id] = (sign, clock)
+        return True
+
+    async def prepare(self) -> None:
+        """Lo lento, aparte de las decisiones. Los bots diarios comparten las velas del ojo."""
+
+    async def active(self) -> bool:
+        async with self._sessions() as db:
+            held = select(self.Trade.id).where(self.Trade.status == "open").limit(1)
+            return await self.enabled() or await db.scalar(held) is not None
+
+    async def symbols(self) -> list[str]:
+        """Lo que mira: necesita su precio en directo."""
+        return await self._eye._symbols() if await self.active() else []
 
     async def enabled(self) -> bool:
         async with self._sessions() as db:
@@ -403,8 +420,8 @@ class LeverageService:
         self._new_day(c, trades, state, news)
         if seen:
             await self._review(c, state, candle, *seen, news)
-        elif c.enabled and c.minute and state.get("seen") == candle and self._acted.get(user_id) != self._eye.at and (now := self._eye.current()):
-            self._acted[user_id] = self._eye.at
+        elif c.minute and state.get("seen") == candle and (now := self._eye.current()) and self._due(user_id, self._sign(trades, {s: (r.count(1), r.count(-1)) for s, r in now.items()})):
+            closed = await self._ended_now(trades, now, news)
             ready = {s: r for s, r in now.items() if r.count(r.side(c.both)) >= rules.ENTER}
             opened = []
             for symbol, (action, text) in (await self._opens(c, state, candle, ready, now, news)).items():
@@ -412,12 +429,34 @@ class LeverageService:
                     state["readings"][symbol] |= {"action": action, "text": text}
                 if action == "buy":
                     opened.append(symbol)
-            if opened:
-                state["headline"] = f"Hoy ha abierto {', '.join(opened)} en cuanto ha cumplido las condiciones."
+            for symbol, text in closed.items():
+                if symbol in state.get("readings", {}):
+                    state["readings"][symbol] |= {"action": "sell", "text": text}
+            if opened or closed:
+                did = [f"abrir {', '.join(opened)}"] if opened else []
+                state["headline"] = f"Acaba de {' y de '.join(did + ([f"cerrar {', '.join(closed)}"] if closed else []))}."
+        if news:
+            self._acted.pop(user_id, None)  # ha cambiado algo: lo vuelve a mirar todo en el siguiente segundo
         _tell(state, news)
         if state != before:
             await self._save(user_id, state)
         await self._send(user_id, news)
+
+    async def _ended_now(self, trades: list[LeverageTrade], now: dict[str, Reading], news: list) -> dict[str, str]:
+        """Cierra lo que ha dejado de cumplir, sin esperar al cierre del día."""
+        out = {}
+        for t in (t for t in trades if t.status == "open" and t.symbol in now):
+            if (left := now[t.symbol].count(t.side)) > rules.LEAVE:
+                continue
+            try:
+                pnl = await self._sell(t, "signal")
+            except DartanError as exc:
+                log.error("exit_failed", trade_id=t.id, error=exc.message)
+                continue
+            over = "la subida se ha acabado" if t.side > 0 else "la bajada se ha acabado"
+            out[t.symbol] = f"Cierra {t.symbol}, {WORDS[t.side]}, porque {over}: solo cumple {left} de {len(rules.CHECKS)} condiciones. {self._result(pnl)}"
+            news.append(("sell", t.symbol, out[t.symbol]))
+        return out
 
     async def _review(self, c: LeverageBot, state: dict, candle: int, found: dict[str, Reading | None], failed: list[str], news: list) -> None:
         held = {t.symbol: t for t in (await self._load(c.user_id))[1] if t.status == "open"}
@@ -484,6 +523,7 @@ class LeverageService:
             side = r.side(c.both)
             trades = await self._all(c)
             held = {t.symbol for t in trades if t.status == "open"}
+            moment = self._now(trades) if c.minute else candle
             if symbol in held:
                 continue
             if r.count(side) < rules.ENTER:
@@ -497,13 +537,11 @@ class LeverageService:
                 why = "la parada de emergencia está activada" if risk.kill_switch else "la aplicación está en «Solo análisis»"
             elif state.get("paused"):
                 why = "hoy ya ha llegado a tu tope de pérdida"
-            elif len(held) >= rules.MAX_POSITIONS:
-                why = f"ya tiene {rules.MAX_POSITIONS} operaciones abiertas, su máximo"
-            elif any(t.key == self._key(c, symbol, candle) for t in trades):
+            elif any(t.key == self._key(c, symbol, moment) for t in trades):
                 why = "hoy ya la abrió y la cerró"
             else:
                 try:
-                    why, text = await self._open(c, trades, symbol, r, side, candle)
+                    why, text = await self._open(c, trades, symbol, r, side, moment)
                 except DartanError as exc:
                     why, text = exc.message[:1].lower() + exc.message[1:], ""
                 if text:
@@ -513,11 +551,20 @@ class LeverageService:
             said[symbol] = ("wait", f"No abre: {why}.")
         return said
 
+    def _now(self, trades: list[LeverageTrade]) -> str:
+        """Distingue dos operaciones de la misma moneda abiertas en el mismo segundo."""
+        return f"{int(self._market._clock())}-{len(trades)}"
+
     @staticmethod
-    def _key(c: LeverageBot, symbol: str, candle: int) -> str:
+    def _sign(trades: list[LeverageTrade], seen: dict[str, tuple[int, int]]) -> tuple:
+        """Lo que puede cambiar una decisión: las condiciones de cada una y lo que tiene abierto."""
+        return (*((s, *n) for s, n in seen.items()), *(t.id for t in trades if t.status == "open"))
+
+    @staticmethod
+    def _key(c: LeverageBot, symbol: str, candle: int | str) -> str:
         return f"{symbol.replace('/', '-')}-{c.run}-{candle}"
 
-    async def _open(self, c: LeverageBot, trades: list[LeverageTrade], symbol: str, r: Reading, side: int, candle: int) -> tuple[str, str]:
+    async def _open(self, c: LeverageBot, trades: list[LeverageTrade], symbol: str, r: Reading, side: int, candle: int | str) -> tuple[str, str]:
         """(motivo, "") si no abre; ("", explicación) si abre."""
         m = self._money(c, trades)
         if not m["fresh"]:

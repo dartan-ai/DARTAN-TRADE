@@ -103,6 +103,11 @@ def vwap(df: pd.DataFrame, tf_seconds: int) -> pd.Series:
 
 def supertrend(df: pd.DataFrame, n: int = 10, k: float = 3.0) -> pd.Series:
     """True mientras la línea de Supertrend está por debajo del precio; NaN durante el calentamiento."""
+    return supertrend_state(df, n, k)[0]
+
+
+def supertrend_state(df: pd.DataFrame, n: int, k: float) -> tuple[pd.Series, float, float, bool]:
+    """Lo mismo, con las dos bandas y la dirección de la última vela, para poder seguir desde ahí."""
     mid, width = ((df["high"] + df["low"]) / 2).to_numpy(), k * atr(df, n).to_numpy()
     close, out = df["close"].to_numpy(dtype=float), np.full(len(df), np.nan)
     low = high = np.nan
@@ -115,7 +120,7 @@ def supertrend(df: pd.DataFrame, n: int = 10, k: float = 3.0) -> pd.Series:
             b = min(b, high) if close[i - 1] <= high else b
             up = close[i] >= a if up else close[i] > b
         low, high, out[i] = a, b, up
-    return pd.Series(out, index=df.index)
+    return pd.Series(out, index=df.index), low, high, bool(up)
 
 
 FIB_RATIOS = (0.0, 0.236, 0.382, 0.5, 0.618, 0.786, 1.0)

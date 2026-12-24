@@ -1,13 +1,12 @@
 """Bot «objetivo grande»: intenta pasar de 500 a 4.000 ficticios apostando fuerte, al alza y a la baja.
 
-Opera criptomonedas y las acciones, fondos y metales más negociados de Kraken. Mira velas de 4 horas y mueve 5 veces lo que tiene, en un máximo de 3 operaciones, más 2 de prueba a mitad de tamaño. Cada 4 horas repasa el pasado reciente y,
+Opera criptomonedas y las acciones, fondos y metales más negociados de Kraken. Puede abrir y cerrar en cualquier segundo, según van sus velas de 4 horas, y mueve 5 veces lo que tiene, en un máximo de 3 operaciones, más 2 de prueba a mitad de tamaño. Cada 4 horas repasa el pasado reciente y,
 si otra forma de entrar demuestra ser mejor, la cambia. Si se queda casi sin nada, empieza otro intento sin olvidar lo
 aprendido. En las pruebas lo perdió casi todo la mayoría de las veces. No existe ninguna vía hacia dinero real.
 """
 
 import asyncio
 import json
-import time
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -16,8 +15,9 @@ from sqlalchemy import select
 
 from app.analysis.trend import _n, price_text
 from app.bot import rules, ways
-from app.bot.leverage import DAY, KEY, SLIPPAGE_BPS, WORDS, LeverageService, _dec, _note, _tell, fee_of, is_token, log
-from app.bot.practice import PracticeService, lessons, look
+from app.bot.leverage import DAY, KEY, SLIPPAGE_BPS, WORDS, LeverageService, _dec, _note, _tell, fee_of, log
+from app.bot.live import is_token, weekday
+from app.bot.practice import PracticeService, lessons
 from app.core.clock import utcnow
 from app.core.errors import Conflict, DartanError
 from app.db.audit import audit
@@ -25,7 +25,7 @@ from app.db.models import AlertRule, GoalBot, GoalTrade, RiskSettings
 from app.market import groups
 from app.market.history import HistoryService
 from app.paper.execution import simulate_fill
-from app.plans.service import FEE_TOKENS, broken
+from app.plans.service import FEE_TOKENS
 
 START, GOAL, RUIN = 500, 4000, 50
 TRIALS, TRIAL_SIZE, TRIAL_CHECKS = 2, 0.5, 3  # apuestas de prueba, a mitad de tamaño, donde su forma de entrar no entraría
@@ -47,22 +47,13 @@ TEXTS = {
 }
 
 
-def sessions(rows: list) -> list:
-    """Solo días laborables, como en las pruebas: el fin de semana casi no se negocia."""
-    return [r for r in rows if weekday(int(r[0]))]
-
-
-def weekday(t: int) -> bool:
-    return time.gmtime(t).tm_wday < 5
-
-
 def label(symbol: str) -> str:
     return (groups.name(symbol) if is_token(symbol) else None) or symbol.split("/")[0]
 
 
 class GoalService(PracticeService):
     Bot, Trade, TF = GoalBot, GoalTrade, "4h"
-    DAILY_LOSS, BUDGET, LEVELS = 100.0, START, (ways.LEVERAGE,)  # sin tope diario: las pruebas se hicieron sin él
+    BUDGET, LEVELS = START, (ways.LEVERAGE,)
     NAME, AUDIT = "Bot «objetivo grande»", "goal"
     EVIDENCE = json.loads((Path(__file__).parent / "goal.json").read_text(encoding="utf-8"))
 
@@ -77,10 +68,10 @@ class GoalService(PracticeService):
         state, current = c.state, c.state.get("way", 0)
         attempts = state.get("attempts", [])
         review = state.get("review")
-        for k in ("now", "minute", "both", "levels", "needed", "risk_pct", "daily_loss_pct", "paused"):
+        for k in ("now", "minute", "both", "levels", "needed", "risk_pct", "daily_loss_pct", "paused", "next_check"):
             out.pop(k)
         return out | {
-            "next_check": self._next(), "fee_tokens_pct": FEE_TOKENS, "markets": len(await self._offered()), "goal": GOAL, "ruin": RUIN, "best": max(state.get("best", START), out["equity"]),
+            "fee_tokens_pct": FEE_TOKENS, "markets": len(await self._offered()), "goal": GOAL, "ruin": RUIN, "best": max(state.get("best", START), out["equity"]),
             "attempt": len(attempts) + (0 if state.get("reached") else 1), "attempts": attempts[::-1], "reached": bool(state.get("reached")),
             "way": ways.WAYS[current].text, "changes": state.get("changes", []), "learned": state.get("learned", []),
             "review": review and {
@@ -90,7 +81,7 @@ class GoalService(PracticeService):
                     key=lambda r: -r["first"],
                 ),
             },
-            "lessons": self._notebook(await self._ended(user_id)), "limits": {"max_positions": ways.POSITIONS + TRIALS, "min_order": rules.MIN_ORDER}, "evidence": self.EVIDENCE,
+            "lessons": self._notebook(await self._ended(user_id)), "evidence": self.EVIDENCE,
         }  # fmt: skip
 
     @staticmethod
@@ -113,7 +104,6 @@ class GoalService(PracticeService):
             if enabled and state.get("reached"):
                 raise Conflict("Ya ha llegado a su objetivo. Pulsa «Empezar otro intento» para probar de nuevo")
             if enabled and not c.enabled:
-                state.pop("seen", None)  # al encender revisa el mercado en el momento
                 _note(state, "on", None, f"Bot encendido. Busca pasar de {_n(START, 0)} a {_n(GOAL, 0)} {self._currency} ficticios.")
                 if await db.scalar(select(AlertRule.id).where(AlertRule.user_id == user_id, AlertRule.kind == KEY)) is None:
                     db.add(AlertRule(user_id=user_id, kind=KEY, cooldown_minutes=0))
@@ -122,7 +112,7 @@ class GoalService(PracticeService):
             c.enabled, c.state, c.updated_at = enabled, state, utcnow()
             audit(db, user_id, "goal.saved", enabled=enabled)
             await db.commit()
-            self._tried.pop(user_id, None)
+            self._acted.pop(user_id, None)
         return await self.view(user_id)
 
     async def restart(self, user_id: int) -> dict:
@@ -161,7 +151,7 @@ class GoalService(PracticeService):
             row.run, row.enabled, row.state = row.run + 1, enabled, state
             audit(db, user_id, "goal.attempt", number=number)
             await db.commit()
-        self._tried.pop(user_id, None)
+        self._acted.pop(user_id, None)
 
     async def _liquidate(self, c: GoalBot, trades: list[GoalTrade], m: dict) -> None:
         await super()._liquidate(c, trades, m)
@@ -208,12 +198,12 @@ class GoalService(PracticeService):
         return f"{n} {'día' if n == 1 else 'días'}"
 
     # ---- aprender ------------------------------------------------------------------------
-    async def step(self) -> None:
+    async def prepare(self) -> None:
+        await super().prepare()
         async with self._sessions() as db:
             users = list((await db.scalars(select(GoalBot.user_id).where(GoalBot.enabled))).all())
         for user_id in users:
-            await self._study(user_id)  # antes de decidir, como en las pruebas
-        await super().step()
+            await self._study(user_id)
 
     async def stop(self, user_id: int) -> dict:
         await super().stop(user_id)
@@ -284,62 +274,51 @@ class GoalService(PracticeService):
         state["told"] = len(ended)
 
     # ---- decisiones --------------------------------------------------------------------------
-    async def _hourly(self, candle: int) -> tuple[dict[str, dict], list[str]]:
-        found, failed = await super()._hourly(candle)
-        seen, late = await self._tokens(candle)
-        return found | seen, failed + late
+    async def symbols(self) -> list[str]:
+        out = await super().symbols()
+        return out + await self._offered() if out else []
 
     async def _offered(self) -> list[str]:
         offered = await self._market.symbols()
         return [s for s in (f"{b}/{self._currency}" for b in TOKENS) if s in offered]
 
-    async def _tokens(self, candle: int) -> tuple[dict[str, dict], list[str]]:
-        """Acciones, fondos y metales con la bolsa abierta. Lo que no tiene datos suficientes se salta sin frenar lo demás."""
-        out, failed = {}, []
-        for symbol in await self._offered() if weekday(candle) else []:
-            if self._shut(symbol):
-                continue
-            try:
-                cs = await self._market.candles(symbol, self.TF, closed_only=True)
-            except DartanError:
-                failed.append(symbol)
-                continue
-            rows = sessions(cs.closed(self._market._clock()))
-            if cs.quality.usable and rows and int(rows[-1][0]) == candle and not broken(rows) and (r := await asyncio.to_thread(look, rows)):
-                out[symbol] = r
-        return out, failed
+    async def _reads(self) -> dict[str, dict]:
+        return await super()._reads() | {s: r for s in await self._offered() if not self._resting(s) and (r := self._live.read(s))}
 
-    async def _practice(self, user_id: int, candle: int, found: dict[str, dict] | None, failed: list[str]) -> None:
+    def _resting(self, symbol: str) -> bool:
+        return self._shut(symbol) or not weekday(int(self._market._clock()))
+
+    async def _practice(self, user_id: int, found: dict[str, dict]) -> None:
         c, trades = await self._load(user_id)
         before = c.state
         state, news = json.loads(json.dumps(before)), []
         self._new_day(c, trades, state, [])
         if (m := self._money(c, trades))["fresh"]:
             state["best"] = round(max(state.get("best", START), m["equity"]), 2)
-        if found:
+        if self._due(user_id, self._sign(trades, {s: (len(r["up"]), len(r["down"])) for s, r in found.items()})):
             for key, guide in (("top", self._eye.leader), ("top_tokens", f"{GUIDE}/{self._currency}")):
                 lead = found.get(guide)
                 state[key] = [len(lead["up"]), len(lead["down"])] if lead else None
             said = await self._close_ended(trades, found, news)
-            said |= await self._open_new(c, state, candle, {s: r for s, r in found.items() if said.get(s, ("",))[0] != "hold"}, news)
-            state["readings"] = {s: self._reading(s, r, *said[s]) for s, r in found.items()} | {s: self._unread(s, candle) for s in await self._offered() if s not in found}
+            said |= await self._open_new(c, state, {s: r for s, r in found.items() if said.get(s, ("",))[0] != "hold"}, news)
+            state["readings"] = {s: self._reading(s, r, *said[s]) for s, r in found.items()} | {s: self._unread(s) for s in await self._offered() if s not in found}
             state["checked_at"] = utcnow().isoformat()
             held = sum(t.status == "open" for t in (await self._load(user_id))[1])
             moved = [label(s) for k, s, _ in news if k == "buy"]
             state["headline"] = (
                 f"Acaba de abrir {', '.join(moved)}." if moved
-                else f"Tiene {held} {'operación abierta' if held == 1 else 'operaciones abiertas'} y las vigila cada 2 segundos." if held
-                else "Ahora no tiene nada abierto. Vuelve a mirar cuando cierre la próxima vela de 4 horas."
+                else f"Tiene {held} {'operación abierta' if held == 1 else 'operaciones abiertas'} y decide cada segundo si las cierra o abre otras." if held
+                else "Ahora no tiene nada abierto. Mira los precios cada segundo y abrirá en cuanto vea una ocasión."
             )  # fmt: skip
-            if not failed:
-                state["seen"] = candle
+        if news:
+            self._acted.pop(user_id, None)  # ha cambiado algo: lo vuelve a mirar todo en el siguiente segundo
         _tell(state, news)
         self._lessons(state, await self._ended(user_id))
         if state != before:
             await self._save(user_id, state)
         await self._over(user_id)
 
-    async def _open_new(self, c: GoalBot, state: dict, candle: int, found: dict[str, dict], news: list) -> dict[str, tuple[str, str]]:
+    async def _open_new(self, c: GoalBot, state: dict, found: dict[str, dict], news: list) -> dict[str, tuple[str, str]]:
         async with self._sessions() as db:
             risk = await db.get(RiskSettings, c.user_id)
         way, said = ways.WAYS[state.get("way", 0)], {}
@@ -358,12 +337,10 @@ class GoalService(PracticeService):
                 elif off := self._off(c, risk):
                     why = off
                 elif sum(t.status == "open" and (t.seen["size"] < 1) == (size < 1) for t in trades) >= most:
-                    why = f"ya tiene {most} operaciones {'de prueba' if size < 1 else 'normales'} abiertas, su máximo"
-                elif any(t.key == self._key(c, symbol, candle) for t in trades):
-                    why = "ya operó con ella en esta vela"
+                    why = f"ya tiene apostado todo el dinero que reserva para operaciones {'de prueba' if size < 1 else 'normales'}"
                 else:
                     try:
-                        why, text = await self._enter(c, trades, symbol, r, sides[symbol], candle, size)
+                        why, text = await self._enter(c, trades, symbol, r, sides[symbol], size)
                     except DartanError as exc:
                         why, text = exc.message[:1].lower() + exc.message[1:], ""
                     if text:
@@ -373,7 +350,7 @@ class GoalService(PracticeService):
                 said[symbol] = ("wait", f"No abre: {why}.")
         return said
 
-    async def _enter(self, c: GoalBot, trades: list[GoalTrade], symbol: str, r: dict, side: int, candle: int, size: float) -> tuple[str, str]:
+    async def _enter(self, c: GoalBot, trades: list[GoalTrade], symbol: str, r: dict, side: int, size: float) -> tuple[str, str]:
         m, far = self._money(c, trades), rules.stop_distance(r["move"])
         if not m["fresh"]:
             return "falta un precio reciente de lo que ya tiene", ""
@@ -400,7 +377,7 @@ class GoalService(PracticeService):
         async with self._sessions() as db:
             db.add(
                 GoalTrade(
-                    user_id=c.user_id, run=c.run, key=self._key(c, symbol, candle), symbol=symbol, provider=book.provider, leverage=c.leverage, qty=qty, side=side,
+                    user_id=c.user_id, run=c.run, key=self._key(c, symbol, self._now(trades)), symbol=symbol, provider=book.provider, leverage=c.leverage, qty=qty, side=side,
                     seen={"checks": checks, "move": r["move"], "momentum": r["momentum"], "close": r["close"], "size": size, "way": c.state.get("way", 0), "context": context},
                     entry_price=fill.price, stop_loss=_dec(stop), fees=fill.fee, funding=Decimal(0), funded_at=int(self._market._clock()), why=text,
                     opened_at=datetime.fromtimestamp(self._market._clock(), UTC),
@@ -411,9 +388,13 @@ class GoalService(PracticeService):
             await self._market.refresh_quotes([symbol])
         return "", text
 
-    def _unread(self, symbol: str, candle: int) -> dict:
-        shut = self._shut(symbol) or not weekday(candle)
-        text = "La bolsa está cerrada. La revisará cuando abra." if shut else "Todavía no hay datos suficientes para valorarla."
+    def _unread(self, symbol: str) -> dict:
+        shut = self._resting(symbol)
+        text = (
+            "La bolsa está cerrada. La mirará en cuanto abra." if shut
+            else "Falta un precio reciente." if self._live.known(symbol)
+            else "Todavía no hay datos suficientes para valorarla."
+        )  # fmt: skip
         return {"symbol": symbol, "up": 0, "down": 0, "action": "closed" if shut else "none", "text": text, "price": None, "checks": [], "name": label(symbol)}
 
     @staticmethod

@@ -5,7 +5,7 @@ import { ClosedTrades, Notebook, OpenTrades, Watching } from "@/components/bot/p
 import { Diary } from "@/components/bot/shared";
 import { Button, Confirm, cx, Empty, Notice, Panel, Stat, Toggle } from "@/components/ui";
 import { api, useAction } from "@/lib/api";
-import { ago, dateTime, money, num, pct, shortDateTime, tone } from "@/lib/format";
+import { ago, money, num, pct, shortDateTime, tone } from "@/lib/format";
 import type { GoalView } from "@/lib/types";
 
 const REFRESH = ["goal"];
@@ -55,7 +55,7 @@ function Hero({ b }: { b: GoalView }) {
       <p className="mt-4 max-w-[75ch]">
         {b.enabled || b.reached ? (b.headline ?? "Está haciendo su primera revisión. Puede tardar un par de minutos.") : `Apuesta fuerte, al alza y a la baja, para intentar pasar de ${num(b.budget, 0)} a ${num(b.goal, 0)}. Todo con dinero ficticio.`}
       </p>
-      {b.enabled && <p className="mt-1 text-sm text-faint">{b.checked_at && <>Última revisión {ago(b.checked_at)}. </>}La siguiente es el {dateTime(b.next_check)}.</p>}
+      {b.enabled && <p className="mt-1 text-sm text-faint">{b.checked_at && <>Ha mirado el mercado {ago(b.checked_at)}. </>}Decide cada segundo, sin esperar a ninguna hora.</p>}
       {problem && <div className="mt-3"><Notice kind="error">{problem.message}</Notice></div>}
       <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-line pt-4 md:grid-cols-4">
         <Stat label="Mueve ahora" value={money(b.moved)} sub={b.moved ? `${num(b.moved / Math.max(b.equity, 1), 1)} veces lo que tiene` : "Nada abierto"} />
@@ -147,7 +147,7 @@ function Odds({ b }: { b: GoalView }) {
         ))}
       </ul>
       <p className="mt-4 text-sm text-soft">
-        Los que llegaron tardaron unos {now.days} días. En {periods.slice(0, -1).map((p) => `${p.name} llegó ${p.reach} de cada 100 y lo perdió casi todo ${p.ruin}`).join("; en ")}. Son pruebas con {groups} grupos de 12 criptomonedas y 12 acciones o fondos. Solo con criptomonedas llegó 9 desde 2024: añadir acciones reparte más, pero no ha demostrado que gane más. Lo normal es que pierda.
+        Los que llegaron tardaron unos {now.days} días. En {periods.slice(0, -1).map((p) => `${p.name} llegó ${p.reach} de cada 100 y lo perdió casi todo ${p.ruin}`).join("; en ")}. Son pruebas con {groups} grupos de 12 criptomonedas y 12 acciones o fondos. Solo con criptomonedas llegó 9 desde 2024: añadir acciones reparte más, pero no ha demostrado que gane más. Se hicieron decidiendo cada 4 horas; ahora decide cada segundo y paga más comisiones. Lo normal es que pierda.
       </p>
     </Panel>
   );
@@ -188,7 +188,7 @@ export function Goal({ b }: { b: GoalView }) {
         <Watching b={b} title="Qué vio en la última revisión" needed={Number(b.way[0])} />
         <Panel title="Diario" flush><Diary b={b} /></Panel>
         <ClosedTrades b={b} />
-        <p className="text-xs text-faint">Todo es una simulación: no hay ningún exchange conectado. Mira velas de 4 horas, mueve hasta 5 veces lo que tiene, y hasta 6,7 con las apuestas de prueba, y no tiene tope de pérdida diaria. Paga un {pct(b.fee_pct, false)} de comisión sobre lo movido al abrir y al cerrar, y un {pct(b.fee_tokens_pct, false)} en acciones, fondos y metales, que solo puede abrir y cerrar con la bolsa abierta: si el precio salta mientras está cerrada, puede perder más de lo que marca su límite. Los límites de pérdida se vigilan cada 2 segundos, solo mientras el PC está encendido con la aplicación en marcha.</p>
+        <p className="text-xs text-faint">Todo es una simulación: no hay ningún exchange conectado. Decide cada segundo, mueve hasta 5 veces lo que tiene, y hasta 6,7 con las apuestas de prueba, y no tiene tope de pérdida diaria. Paga un {pct(b.fee_pct, false)} de comisión sobre lo movido al abrir y al cerrar, y un {pct(b.fee_tokens_pct, false)} en acciones, fondos y metales, que solo puede abrir y cerrar con la bolsa abierta: si el precio salta mientras está cerrada, puede perder más de lo que marca su límite. Los límites de pérdida se vigilan cada segundo, solo mientras el PC está encendido con la aplicación en marcha.</p>
       </div>
     </div>
   );

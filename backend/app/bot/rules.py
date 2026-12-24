@@ -14,8 +14,7 @@ from app.strategies.base import Table
 BASES = ("BTC", "ETH", "SOL", "XRP", "BNB", "ADA", "DOGE", "LINK", "LTC", "DOT", "AVAX", "TRX")
 LEADER = "BTC"
 ENTER, LEAVE, LEADER_MIN = 3, 1, 2  # condiciones que hacen falta para comprar, para vender y en Bitcoin
-MAX_POSITIONS = 5
-ASSET_PCT, TOTAL_PCT = 25.0, 60.0  # del dinero del bot, al comprar
+ASSET_PCT, TOTAL_PCT = 25.0, 95.0  # del dinero del bot, al comprar: abre mientras le quede
 TRIM_PCT = 35.0  # si una crece hasta pesar más que esto, vende lo que sobra y la deja en ASSET_PCT
 RISK_PCT, RISK_FLOOR = 2.0, 1.0  # del dinero del bot, por operación: al empezar y cuando ya ha doblado el presupuesto
 STOP_WIDTH, STOP_MAX = 2.5, 0.6  # stop a 2,5 veces el movimiento semanal previsto, con un tope
@@ -134,12 +133,6 @@ def read(df: pd.DataFrame) -> Reading | None:
         return None
     c = t.close
     return Reading(float(c.iloc[-1]), _last(conditions(t)), move, float(c.iloc[-1] / c.iloc[-1 - MOMENTUM] - 1), _last(down_conditions(t)))
-
-
-def read_now(df: pd.DataFrame, closed: Reading) -> Reading:
-    """Las condiciones con la vela de hoy a medias. La previsión y el impulso siguen siendo los del último cierre."""
-    t = Table(df)
-    return Reading(float(t.close.iloc[-1]), _last(conditions(t)), closed.move, closed.momentum, _last(down_conditions(t)))
 
 
 def stop_distance(move: float) -> float:

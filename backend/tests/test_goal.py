@@ -19,13 +19,13 @@ async def view(client):
 def bars4(ctx, provider, market, monkeypatch):  # noqa: F811
     said = {"BTC/USD": (4, 0), "ETH/USD": (0, 1)}
 
-    async def hourly(candle):
-        return {s: seen(*n, provider.prices[s], move=0.03) for s, n in said.items()}, []
+    async def reads():
+        return {s: seen(*n, provider.prices[s], move=0.03) for s, n in said.items() if not ctx.goal._shut(s)}
 
     async def none(end):
         return None
 
-    monkeypatch.setattr(ctx.goal, "_hourly", hourly)
+    monkeypatch.setattr(ctx.goal, "_reads", reads)
     monkeypatch.setattr(ctx.goal, "_bars", none)
 
     async def bar(**scores):
@@ -33,6 +33,7 @@ def bars4(ctx, provider, market, monkeypatch):  # noqa: F811
         said.update({f"{k}/USD": v for k, v in scores.items()})
         for s in said:
             await set_price(ctx, provider, s, provider.prices[s])
+        await ctx.goal.prepare()
         await ctx.goal.step()
 
     return bar
@@ -197,9 +198,9 @@ async def test_one_failing_bot_does_not_stop_the_others(ctx, monkeypatch):
     async def good():
         done.append(1)
 
-    monkeypatch.setattr(ctx.bot, "step", bad)
-    monkeypatch.setattr(ctx.goal, "step", good)
-    await ctx.live._each("step")
+    monkeypatch.setattr(ctx.bot, "tick", bad)
+    monkeypatch.setattr(ctx.goal, "tick", good)
+    await ctx.live._each("tick")
     assert done == [1]
 
 
@@ -270,23 +271,15 @@ async def test_a_token_that_is_dear_to_trade_is_left_alone(client, ctx, bars4, l
     assert b["open"] == [] and "demasiada diferencia" in next(r["text"] for r in b["readings"] if r["symbol"] == "NVDAx/USD")
 
 
-async def test_tokens_are_read_on_working_days_and_without_false_jumps(ctx, provider, monkeypatch):
-    friday = 1_797_019_200 // 86400 * 86400
-    while goal.time.gmtime(friday).tm_wday != 4:
-        friday += 86400
-    candle = friday + 16 * 3600
-    now = candle + 2 * ways.BAR - 600
-    monkeypatch.setattr(ctx.market, "_clock", lambda: now)
-    close = 100 * np.exp(np.cumsum(np.random.default_rng(5).normal(0, 0.01, 720)))
-    rows = [[candle - (719 - i) * ways.BAR, c, c * 1.001, c * 0.999, c, 1.0] for i, c in enumerate(close)]
-    provider.prices |= {f"{b}/USD": 100.0 for b in ("SPYx", "NVDAx", "GLDx", "ANTx")}
-    jump = [[*r[:1], *(x * 10 for x in r[1:5]), 1.0] if i > 700 else r for i, r in enumerate(rows)]
-    provider.candles |= {("SPYx/USD", "4h"): rows, ("NVDAx/USD", "4h"): jump, ("ANTx/USD", "4h"): rows[-200:], ("GLDx/USD", "4h"): rows}
-    shut(provider, "GLDx/USD")
-    found, failed = await ctx.goal._tokens(candle)
-    assert list(found) == ["SPYx/USD"] and failed == [] and all(goal.weekday(r[0]) for r in goal.sessions(rows))
-    assert await ctx.goal._tokens(candle + 86400) == ({}, [])
-    assert ctx.goal._unread("GLDx/USD", candle)["action"] == "closed" and ctx.goal._unread("ANTx/USD", candle)["action"] == "none"
+async def test_tokens_rest_when_the_market_is_closed(ctx, provider, market):  # noqa: F811
+    provider.prices["SPYx/USD"] = 100.0
+    while market.now[0] // 86400 % 7 != 2:  # sábado
+        market.now[0] += 86400
+    assert ctx.goal._unread("SPYx/USD")["action"] == "closed"
+    market.now[0] += 2 * 86400
+    assert ctx.goal._unread("SPYx/USD")["action"] == "none"
+    shut(provider, "SPYx/USD")
+    assert ctx.goal._unread("SPYx/USD")["action"] == "closed"
 
 
 async def test_the_reason_for_not_opening_is_the_real_one(client, ctx, provider, bars4, liquid):
@@ -298,4 +291,4 @@ async def test_the_reason_for_not_opening_is_the_real_one(client, ctx, provider,
         await db.commit()
     await bars4(**{"BTC": (0, 4), "ETH": (0, 4), "GLDx": (0, 4), "QQQx": (0, 2), "AMDx": (0, 0)})
     texts = {r["symbol"]: r["text"] for r in (await view(client))["readings"]}
-    assert "su máximo" in texts["QQQx/USD"] and "ahora pide" in texts["AMDx/USD"]
+    assert "ya tiene apostado" in texts["QQQx/USD"] and "ahora pide" in texts["AMDx/USD"]
