@@ -193,7 +193,7 @@ class SimBot:
 
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     enabled: Mapped[bool] = mapped_column(Boolean, default=False)
-    budget: Mapped[Decimal] = mapped_column(Money, default=Decimal(200))
+    budget: Mapped[Decimal] = mapped_column(Money, default=Decimal(500))
     daily_loss_pct: Mapped[float] = mapped_column(Float, default=2)
     leverage: Mapped[int] = mapped_column(Integer, default=2)
     minute: Mapped[bool] = mapped_column(Boolean, default=True)

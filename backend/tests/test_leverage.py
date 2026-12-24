@@ -33,7 +33,7 @@ def balance(b):
 async def test_starts_off_at_the_lowest_level_and_shows_every_result(client, ctx, lev):
     await lev()
     b = await view(client)
-    assert not b["enabled"] and b["equity"] == 200 and b["leverage"] == 2 and b["minute"] and b["open"] == []
+    assert not b["enabled"] and b["equity"] == 500 and b["leverage"] == 2 and b["minute"] and b["open"] == []
     assert b["levels"] == [2, 3, 5, 10] and [x["leverage"] for x in b["evidence"]["levels"]] == [1, *b["levels"]]
 
 
@@ -223,3 +223,30 @@ async def test_it_also_closes_and_opens_again_within_the_day(client, ctx, provid
     assert b["open"] == [] and b["closed"][0]["exit_label"] == "La subida se ha acabado" and "cerrar ETH/USD" in b["headline"]
     assert len((await second(4))["open"]) == 1  # al segundo siguiente puede volver
     balance((await client.get(url)).json())
+
+
+async def test_more_money_makes_what_it_has_bigger_without_counting_as_a_win(client, ctx, provider, lev):
+    async def second(eth=3):
+        lev.now[0] += 1
+        for s in ("BTC/USD", "ETH/USD"):
+            await set_price(ctx, provider, s, provider.prices[s])
+        ctx.eye.now = {"BTC/USD": reading(2, provider.prices["BTC/USD"]), "ETH/USD": reading(eth, provider.prices["ETH/USD"])}
+        ctx.eye.at = lev.now[0]
+        await ctx.leverage.step()
+        return await view(client)
+
+    now = {**ON, "minute": True, "leverage": 2, "daily_loss_pct": 100}
+    await client.put(URL, json=now)
+    await lev(BTC=2, ETH=2)
+    before = (await second())["open"][0]
+    lost = (await view(client))["pnl"]
+    await client.put(URL, json={**now, "budget": 500})
+    b = await view(client)
+    assert b["equity"] == pytest.approx(500 + lost) and b["pnl"] == pytest.approx(lost)
+    for eth, times in ((2, 1), (3, 2.5), (3, 2.5)):  # solo agranda lo que sigue viendo claro, y una vez
+        b = await second(eth)
+        assert len(b["open"]) == 1 and b["open"][0]["value"] == pytest.approx(before["value"] * times, rel=0.03)
+    t = b["open"][0]
+    assert t["stop_loss"] == before["stop_loss"] and t["fees"] == pytest.approx(before["fees"] * 2.5, rel=0.03) and "agrandó" in t["why"]
+    assert "Agranda" in b["diary"][0]["text"] and b["margin"] <= 0.95 * b["equity"]
+    balance(b)
