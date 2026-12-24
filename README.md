@@ -143,7 +143,7 @@ Para ejecutar las del backend sobre PostgreSQL y Redis, define `DARTAN_TEST_DATA
 ## Límites conocidos
 
 - La cuenta simulada opera al contado: solo compras. Las señales bajistas son informativas.
-- Los stops se vigilan cada 2 segundos y solo con el servidor encendido. Las órdenes son de mercado; no hay órdenes límite.
+- Los stops se vigilan cada segundo y solo con el servidor encendido. Las órdenes son de mercado; no hay órdenes límite.
 - La API tiene que ejecutarse en un solo proceso, porque las tareas de vigilancia viven dentro de ella.
 - Ni las señales ni las estrategias han demostrado ventaja después de costes: los resultados están en [docs/FASE-2.md](docs/FASE-2.md). La confluencia mide coincidencia de evidencias, no probabilidad de acierto.
 - **AI Intelligence no predice si el precio subirá o bajará:** en los siete casos medidos ningún modelo superó a la referencia. Sí mejora la estimación de cuánto puede moverse. Las cifras están en [docs/FASE-3.md](docs/FASE-3.md).

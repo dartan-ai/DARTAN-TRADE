@@ -1,4 +1,4 @@
-"""Lo que ven los bots: la lectura del último cierre diario y, cada minuto, la de hoy tal como va hasta ahora.
+"""Lo que ven los bots diarios: la lectura del último cierre y, cada segundo, la de hoy tal como va hasta ahora.
 
 La comparten el bot sin apalancar y el apalancado, para pedir cada precio una sola vez.
 """
@@ -7,14 +7,14 @@ import asyncio
 
 from app.analysis.indicators import frame
 from app.bot import rules
+from app.bot.live import Live
 from app.bot.rules import Reading
 from app.core.clock import TF_SECONDS
 from app.core.errors import DartanError
 from app.market.service import MarketService
 
 DAY = TF_SECONDS["1d"]
-EVERY = 60
-OLD = 180  # con más edad ya no sirve para comprar
+OLD = 30  # con más edad ya no sirve para operar
 VIEWED = 90  # la pantalla abierta pide datos cada 5 segundos
 
 
@@ -22,8 +22,8 @@ class Eye:
     def __init__(self, market: MarketService, currency: str) -> None:
         self._market, self._currency = market, currency
         self._closed: dict[str, tuple[int, Reading | None]] = {}
-        self._lock = asyncio.Lock()
-        self._tried = self._seen_at = 0.0
+        self._live = Live(market, "1d")
+        self._seen_at = 0.0
         self.at = 0.0  # última mirada completa
         self.now: dict[str, Reading] = {}
 
@@ -63,26 +63,20 @@ class Eye:
         return self._market._clock() - self._seen_at < VIEWED
 
     async def refresh(self) -> None:
-        """Vuelve a mirar si ha pasado un minuto. Si falla un activo, conserva los demás."""
-        clock = self._market._clock()
-        if clock - self._tried < EVERY or clock % DAY < 5:
-            return
-        self._tried = clock
-        async with self._lock:
-            base, _ = await self.closed()
-            found = {}
-            for symbol, r in base.items():
-                if r is None:
-                    continue
-                try:
-                    cs = await self._market.candles(symbol, "1d")
-                except DartanError:
-                    continue
-                if not cs.quality.usable or int(cs.rows[-1][0]) != self.today * DAY:
-                    continue
-                found[symbol] = await asyncio.to_thread(rules.read_now, frame(cs.rows), r)
-            if self.leader in found:
-                self.now, self.at = found, self._market._clock()
+        """Deja preparadas las velas de cada día nuevo."""
+        if self._market._clock() % DAY >= 5:
+            await self.closed()
+            await self._live.refresh(await self._symbols())
+
+    async def look(self) -> None:
+        """Las condiciones con el precio de ahora. La previsión y el impulso siguen siendo los del último cierre."""
+        found = {s: r for s in await self._symbols() if (r := self._live.read(s))}
+        if self.leader in found:
+            self.now = {
+                s: Reading(r["close"], {k: k in r["up"] for k in rules.CHECKS}, r["move"], r["momentum"], {k: k in r["down"] for k in rules.CHECKS})
+                for s, r in found.items()
+            }  # fmt: skip
+            self.at = self._market._clock()
 
     def current(self) -> dict[str, Reading]:
         """Lecturas de ahora mismo, o nada si se han quedado viejas o son de otro día."""
@@ -95,7 +89,7 @@ class Eye:
         top = now.get(self.leader)
         coins = [(s, r, r.side(both)) for s, r in now.items()]
         return {
-            "at": int(self.at) if now else None, "every": EVERY, "leader_needed": rules.LEADER_MIN,
+            "at": int(self.at) if now else None, "leader_needed": rules.LEADER_MIN,
             "leader": {"up": top.count(1), "down": top.count(-1)} if top else None,
             "coins": [
                 {"symbol": s, "side": side, "score": r.count(side), "price": r.close, "checks": explained(r, side)}

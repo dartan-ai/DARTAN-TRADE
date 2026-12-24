@@ -18,8 +18,8 @@ def follow(ctx: Ctx, shown: dict) -> dict:
 class DailyBody(BaseModel):
     enabled: bool
     budget: Decimal = Field(ge=50, le=1_000_000)
-    daily_loss_pct: float = Field(ge=0.5, le=20)
-    minute: bool  # abre en cualquier minuto y no solo al cierre
+    daily_loss_pct: float = Field(ge=0.5, le=100)  # 100: sin tope
+    minute: bool  # opera en cualquier segundo y no solo al cierre
     both: bool  # apuesta también a la baja
 
 
@@ -70,7 +70,7 @@ async def leverage_restart(ctx: Ctx, user: CurrentUser) -> dict:
 class PracticeBody(BaseModel):
     enabled: bool
     budget: Decimal = Field(ge=50, le=1_000_000)
-    daily_loss_pct: float = Field(ge=0.5, le=20)
+    daily_loss_pct: float = Field(ge=0.5, le=100)  # 100: sin tope
 
 
 @router.get("/practice")

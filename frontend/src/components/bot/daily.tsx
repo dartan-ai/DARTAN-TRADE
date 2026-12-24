@@ -49,14 +49,14 @@ function Hero({ b }: { b: DailyView }) {
       </p>
       {b.enabled && (
         <p className="mt-1 text-sm text-faint">
-          {b.checked_at && <>Última decisión diaria {ago(b.checked_at)}. </>}La siguiente es el {dateTime(b.next_check)}.{b.minute && " Entre medias puede abrir operaciones en cualquier minuto."}
+          {b.minute ? "Decide cada segundo. Puede abrir y cerrar en cualquier momento." : <>Solo decide una vez al día. La siguiente es el {dateTime(b.next_check)}.</>}
         </p>
       )}
       {(save.error || restart.error) && !asking && <div className="mt-3"><Notice kind="error">{(save.error ?? restart.error)?.message}</Notice></div>}
       <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-line pt-4 md:grid-cols-4">
         <Stat label="Dinero del bot" value={`${money(b.equity)} ${b.currency}`} sub={`de ${money(b.budget)}, ficticios`} />
-        <Stat label="Ganado o perdido" value={<span className={tone(b.pnl)}>{money(b.pnl, true)}</span>} sub={`Costes: ${money(b.fees + b.funding)}`} />
-        <Stat label="Hoy" value={<span className={tone(b.day_pnl)}>{money(b.day_pnl, true)}</span>} sub={`Tope: ${money((-b.equity * b.daily_loss_pct) / 100)}`} />
+        <Stat label="Ganado o perdido" value={<span className={tone(b.pnl)}>{money(b.pnl, true)}</span>} sub={`${money(b.fees + b.funding)} se han ido en comisiones`} />
+        <Stat label="Hoy" value={<span className={tone(b.day_pnl)}>{money(b.day_pnl, true)}</span>} sub={b.daily_loss_pct >= 100 ? "Sin tope de pérdida" : `Tope: ${money((-b.equity * b.daily_loss_pct) / 100)}`} />
         <Stat label="Mueve ahora" value={money(b.moved)} sub={`poniendo ${money(b.margin)}`} />
       </dl>
       {b.liquidation_drop_pct !== null && (
@@ -159,6 +159,7 @@ function Levels({ b }: { b: DailyView }) {
       </div>
       <div className="max-w-[80ch] space-y-2 border-t border-line p-4 text-sm text-soft lg:px-5">
         <p>Fíate más de la segunda parte. Las 12 criptomonedas son grandes hoy porque subieron mucho, sobre todo en 2021, y eso hincha sus cifras. No es lo que puedes esperar.</p>
+        <p>Estas pruebas se hicieron decidiendo una vez al día. Ahora decide cada segundo, así que opera más y paga más comisiones.</p>
         <p>No está demostrado que gane. Falla más veces de las que acierta y depende de unos pocos movimientos grandes.</p>
         {boosted(b) && <p>Ningún nivel pasó la prueba de prudencia: que la probabilidad de perder la mitad en un año no superase el 5 % en los dos grupos. El apalancamiento no hace que acierte más: multiplica lo que gana y también lo que pierde.</p>}
       </div>
@@ -170,7 +171,7 @@ function Settings({ b }: { b: DailyView }) {
   const [budget, setBudget] = useState(editable(b.budget));
   const [loss, setLoss] = useState(editable(b.daily_loss_pct));
   const m = parseDecimal(budget), l = parseDecimal(loss);
-  const wrong = { m: m === null || m < 50 ? "Desde 50" : null, l: l === null || l < 0.5 || l > 20 ? "Entre 0,5 y 20" : null };
+  const wrong = { m: m === null || m < 50 ? "Desde 50" : null, l: l === null || l < 0.5 || l > 100 ? "Entre 0,5 y 100" : null };
   const save = useSave(b), minute = useSave(b), both = useSave(b);
   const [twoWay, upOnly] = [true, false].map((v) => tested(b, v).find((l) => l.leverage === b.leverage)?.own);
   return (
@@ -179,7 +180,7 @@ function Settings({ b }: { b: DailyView }) {
         <Field label={`Dinero para el bot (${b.currency} ficticios)`} error={wrong.m} hint="No sale de tu cuenta de práctica.">
           {(id) => <input id={id} className="field" inputMode="decimal" value={budget} onChange={(e) => setBudget(e.target.value)} />}
         </Field>
-        <Field label="Tope de pérdida diaria (%)" error={wrong.l} hint="Al llegar a él no abre más hasta el día siguiente. No cierra lo que ya tiene, así que ese día puede perder más.">
+        <Field label="Tope de pérdida diaria (%)" error={wrong.l} hint="100 es sin tope. Al llegar a él no abre más hasta el día siguiente. No cierra lo que ya tiene, así que ese día puede perder más.">
           {(id) => <input id={id} className="field" inputMode="decimal" value={loss} onChange={(e) => setLoss(e.target.value)} />}
         </Field>
         {save.error && <Notice kind="error">{save.error.message}</Notice>}
@@ -188,8 +189,8 @@ function Settings({ b }: { b: DailyView }) {
       <Option label="Apostar también a la baja" checked={b.both} busy={both.isPending} error={both.error?.message} onChange={(v) => both.mutate({ both: v })}>
         Encendido, también abre operaciones que ganan si el precio cae. {twoWay && upOnly && <>Con sus 12 criptomonedas, el último año habría acabado con {num(twoWay.last_year, 0)} en los dos sentidos y con {num(upOnly.last_year, 0)} solo al alza. De 2020 a 2025, con {num(twoWay.final, 0)} y {num(upOnly.final, 0)}.</>}
       </Option>
-      <Option label="Abrir en cualquier minuto" checked={b.minute} busy={minute.isPending} error={minute.error?.message} onChange={(v) => minute.mutate({ minute: v })}>
-        Encendido, abre en cuanto se cumplen las condiciones. Apagado, espera al cierre del día. En las pruebas dio casi igual. Los límites de pérdida se vigilan siempre, y cerrar porque el movimiento se acaba lo decide al cierre del día.
+      <Option label="Operar en cualquier segundo" checked={b.minute} busy={minute.isPending} error={minute.error?.message} onChange={(v) => minute.mutate({ minute: v })}>
+        Encendido, abre y cierra en el momento en que cambian las condiciones. Apagado, solo decide al cierre del día. Los límites de pérdida se vigilan siempre.
       </Option>
     </Panel>
   );
@@ -208,7 +209,7 @@ export function Daily({ b }: { b: DailyView }) {
         <Panel title="Diario" flush><Diary b={b} /></Panel>
         <ClosedTrades b={b} />
         <Settings b={b} />
-        <p className="text-xs text-faint">Todo es una simulación: no hay ningún exchange conectado. El límite de pérdida y la liquidación se vigilan cada 2 segundos, solo mientras el PC está encendido con la aplicación en marcha.</p>
+        <p className="text-xs text-faint">Todo es una simulación: no hay ningún exchange conectado. El límite de pérdida y la liquidación se vigilan cada segundo, solo mientras el PC está encendido con la aplicación en marcha.</p>
       </div>
     </div>
   );

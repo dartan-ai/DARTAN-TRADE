@@ -52,3 +52,39 @@ Las diferencias son pequeñas y pueden ser casualidad.
 ## Cómo es en la aplicación
 
 `app/bot/eye.py` pide cada minuto la vela del día en curso de las 12 monedas y calcula las condiciones. La previsión de la IA sigue saliendo del último cierre, como en la prueba. Los dos bots comparten esa lectura. No compra dos veces la misma moneda en un día. Vender porque la subida se acaba solo se decide al cierre; el límite de pérdida se vigila siempre.
+
+# Los cuatro bots, en cualquier segundo (24/12/2026)
+
+La persona pide que los cuatro bots operen cuando quieran, cada segundo, sin esperar a que cierre la vela. Se hace porque lo pide, con dinero ficticio. Lo que se mide es cuánto operan y cuánto se va en comisiones, para enseñárselo y para decidir una sola cosa.
+
+## Protocolo, escrito antes de medir
+
+- Últimos 60 días, minuto a minuto, las 12 criptomonedas, con las mismas reglas y la vela a medias. Un minuto se queda corto frente a un segundo: en vivo operarán algo más.
+- Costes: 0,05 % de comisión y 0,075 % de deslizamiento por lado.
+- **Volver a entrar.** Con el precio justo en el borde de una condición, abriría y cerraría lo mismo sin parar. Se comparan dos formas: sin freno, y pidiendo que el precio se haya movido desde el último cierre de esa moneda, en esa dirección, al menos lo que cuesta entrar y salir (0,3 %). No es una espera: si el precio se mueve, puede volver al segundo.
+- El freno se pone solo si reduce las comisiones a la mitad o más. Si no, se deja sin freno.
+
+## Resultados
+
+60 días hasta el 30/11/2026. Cierres al día, comisiones y dinero al final. Los bots de prácticas, sin apalancar y apalancado empiezan con 200, y «objetivo grande», con 500.
+
+| Bot | Al cierre de la vela | En cualquier momento, sin freno | Con freno |
+|---|---|---|---|
+| Objetivo grande, forma de partida | 0,4 al día, 16, 982 | 0,9 al día, 33, 776 | 0,6 al día, 23, 833 |
+| Objetivo grande, la forma de ahora | 0,4 al día, 13, 1.286 | 1,4 al día, 51, 956 | 0,9 al día, 35, 1.079 |
+| De prácticas | 4,5 al día, 6, 167 | 9,7 al día, 12, 171 | 7,5 al día, 9, 177 |
+| Sin apalancar | 0,2 al día, menos de 1, 207 | 1,2 al día, 1, 200 | 0,8 al día, 1, 201 |
+| Apalancado x2 | 0,2 al día, 1, 205 | 1,5 al día, 3, 192 | 0,9 al día, 2, 196 |
+
+- **Sin freno.** El freno quita entre una cuarta parte y un tercio de las comisiones, no la mitad que pedía la regla.
+- Operar en cualquier momento dio menos dinero en cuatro de las cinco filas. Son 60 días de un solo periodo: no demuestra nada en ninguna dirección. Se hace porque la persona lo ha pedido.
+- No se ha medido segundo a segundo. En vivo puede operar más que en esta tabla.
+
+## Cómo queda
+
+- `app/bot/live.py` prepara las velas cerradas una vez y con cada precio calcula las condiciones en microsegundos. Comprobado: da lo mismo que la tabla entera.
+- Cada segundo miran todos los precios. Deciden en cuanto cambia una condición, y al menos cada 10 segundos lo repasan todo. Las velas nuevas y el repaso de cada 4 horas van aparte, para no frenar las decisiones.
+- Las criptomonedas llegan en directo; las acciones, fondos y metales, cada 4 segundos.
+- Ya no hay máximo de 5 operaciones: abren mientras les quede dinero (hasta el 95 %). «Objetivo grande» sigue con 3 normales y 2 de prueba, que ya usan todo su dinero.
+- Sin tope de pérdida diaria. Se mantiene el límite de pérdida de cada operación.
+- La migración 0014 guarda en `state.before_live` los ajustes anteriores. Volver a la 0013 los devuelve.

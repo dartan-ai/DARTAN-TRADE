@@ -191,13 +191,13 @@ export const SCREENS: Record<string, ScreenHelp> = {
   },
   "/bot": {
     name: "Bot automático",
-    what: "Cuatro programas que operan solos, siempre con dinero ficticio, tanto si los precios suben como si bajan. «Objetivo grande» apuesta muy fuerte para intentar pasar de 500 a 4.000, con criptomonedas y también con acciones como Nvidia o SpaceX, fondos de Wall Street y oro. «Sin apalancar» y «Apalancado» miran velas de un día y siguen las mismas reglas, pero el segundo mueve más dinero del que pone. El de prácticas mira velas de una hora y opera más, para coger experiencia.",
+    what: "Cuatro programas que operan solos, siempre con dinero ficticio, tanto si los precios suben como si bajan. «Objetivo grande» apuesta muy fuerte para intentar pasar de 500 a 4.000, con criptomonedas y también con acciones como Nvidia o SpaceX, fondos de Wall Street y oro. Los cuatro deciden cada segundo, sin esperar a ninguna hora. «Sin apalancar» y «Apalancado» se fijan en la tendencia de los últimos meses y siguen las mismas reglas, pero el segundo mueve más dinero del que pone. El de prácticas se fija en la de los últimos días y opera más, para coger experiencia.",
     steps: [
       "Arriba eliges qué bot quieres ver y comparas cuánto dinero tiene cada uno.",
       "En «Objetivo grande», la barra dice cuánto le falta. Si se queda casi sin nada, empieza otro intento con 500 nuevos y conserva lo que ha aprendido.",
       "Debajo, «Qué ha aprendido» apunta algo de cada operación cerrada. Cada 4 horas repasa su forma de entrar y dice si la cambia.",
-      "Enciéndelo con el interruptor. En «Ajustes» decides su dinero y su tope de pérdida diaria, menos en «Objetivo grande», que siempre empieza con 500 y no tiene tope.",
-      "En «Qué ve ahora mismo» tienes cada criptomoneda, revisada cada minuto, y cuántas condiciones le faltan. El de prácticas puede ver lo contrario que los otros dos, porque mira solo las últimas horas.",
+      "Enciéndelo con el interruptor. En «Ajustes» decides su dinero y su tope de pérdida diaria, que ahora está quitado, menos en «Objetivo grande», que siempre empieza con 500 y no tiene tope.",
+      "En «Qué ve ahora mismo» tienes cada criptomoneda, revisada cada segundo, y cuántas condiciones le faltan. El de prácticas puede ver lo contrario que los otros dos, porque mira solo las últimas horas.",
       "En el apalancado, elige el nivel en «Cuánto apalancamiento». Debajo tienes lo que habría pasado con cada uno.",
       "En el de prácticas, «Qué ha aprendido» dice cuánto apuesta según le ha ido, y «Su cuaderno» resume cómo le sale cada tipo de operación.",
       "Para pararlo del todo, pulsa «Vender todo y apagar». Solo aparece si tiene algo abierto.",

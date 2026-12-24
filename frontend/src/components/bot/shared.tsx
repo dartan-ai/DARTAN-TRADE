@@ -50,7 +50,7 @@ function Coin({ b, c }: { b: BotBase; c: BotBase["now"]["coins"][number] }) {
 
 export function Watching({ b }: { b: BotBase }) {
   const { now } = b;
-  if (now.at === null) return <Panel title="Qué ve ahora mismo" flush><Empty>Está mirando los precios. La primera vez tarda alrededor de un minuto.</Empty></Panel>;
+  if (now.at === null) return <Panel title="Qué ve ahora mismo" flush><Empty>Está mirando los precios. La primera vez puede tardar un par de minutos.</Empty></Panel>;
   const ready = now.coins.filter((c) => c.score >= b.needed);
   const up = ready.filter((c) => c.side > 0).length, down = ready.length - up;
   const blocked = ready.filter((c) => !follows(b, c.side)).length;
@@ -58,7 +58,7 @@ export function Watching({ b }: { b: BotBase }) {
     <Panel title="Qué ve ahora mismo" aside={`Ha mirado ${ago(now.at)}`} flush>
       <p className="border-b border-line/60 px-4 py-3 text-sm lg:px-5">
         {ready.length ? `Cumplen las ${b.needed} condiciones: ${[up && `${up} al alza`, down && `${down} a la baja`].filter(Boolean).join(" y ")}. ` : `Ninguna cumple las ${b.needed} condiciones que pide${b.both ? "" : " al alza"}. `}
-        <span className="text-soft">{blocked ? "Bitcoin no va en esa dirección, así que espera." : `Puede tener ${b.limits.max_positions} abiertas a la vez.`} Mira velas de un día.</span>
+        <span className="text-soft">{blocked ? "Bitcoin no va en esa dirección, así que espera." : "Abre todas las que pueda mientras le quede dinero."} Compara el precio de cada segundo con lo que ha hecho en los últimos meses.</span>
       </p>
       <ul>{now.coins.map((c) => <Coin key={c.symbol} b={b} c={c} />)}</ul>
     </Panel>
