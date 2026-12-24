@@ -18,6 +18,7 @@ from app.bot.rules import BASES
 from app.core.errors import DartanError
 from app.core.logging import get_logger
 from app.db.models import NewsItem
+from app.market.groups import group
 from app.market.service import MarketService
 from app.moves import rules
 from app.news.sources import BY_KEY
@@ -141,7 +142,9 @@ class MoveService:
     async def _symbols(self) -> list[str]:
         """Lo que la persona sigue y las criptomonedas del bot."""
         offered = await self._market.symbols()
-        return [s for s in dict.fromkeys([*await self._watched(), *(f"{b}/{self._currency}" for b in BASES)]) if s in offered]
+        # Lo medido sobre qué pasa después son datos de criptomonedas: no vale para acciones ni divisas.
+        watched = [s for s in await self._watched() if group(s) == "crypto"]
+        return [s for s in dict.fromkeys([*watched, *(f"{b}/{self._currency}" for b in BASES)]) if s in offered]
 
     async def step(self) -> None:
         now = self._market._clock()

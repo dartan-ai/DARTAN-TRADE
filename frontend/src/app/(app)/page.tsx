@@ -16,7 +16,7 @@ import { usePref } from "@/lib/prefs";
 import { useSelection } from "@/lib/selection";
 import type { Overview, Quote } from "@/lib/types";
 
-const PANELS = { account: "Cuenta de práctica", market: "Cómo va el mercado", watchlist: "Tus criptomonedas", reading: "Lectura de la criptomoneda", movers: "Subidas y bajadas", activity: "Actividad" } as const;
+const PANELS = { account: "Cuenta de práctica", market: "Cómo va el mercado", watchlist: "Tu lista", reading: "Lectura del activo", movers: "Subidas y bajadas", activity: "Actividad" } as const;
 type PanelId = keyof typeof PANELS;
 const ALL = Object.keys(PANELS) as PanelId[];
 
@@ -257,7 +257,7 @@ export default function Dashboard() {
         {(on("watchlist") || on("account")) && (
           <div className="flex min-w-0 flex-col gap-5">
             {on("watchlist") && (
-              <Panel title="Tus criptomonedas" flush aside={<Link href="/markets" className="inline-flex min-h-9 items-center text-sm text-info hover:underline">Añadir</Link>}>
+              <Panel title="Tu lista" flush aside={<Link href="/markets" className="inline-flex min-h-9 items-center text-sm text-info hover:underline">Añadir</Link>}>
                 <Watchlist timeframe={timeframe} selected={symbol} onSelect={setSymbol} dense />
               </Panel>
             )}

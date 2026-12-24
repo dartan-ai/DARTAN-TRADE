@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSpeed } from "./prefs";
 import type {
-  Account, AlertEvent, AlertKind, AlertRule, Analysis, BacktestDetail, Backups, BotView, LeverageView, PracticeView, InsightDetail, InsightRow, MovesView, NewsRow, NewsSummary, BacktestRow, CandleData, Overview, Quote, Risk, Side, Signal, Status, StrategyInfo, Timeframe, Trades, WatchRow,
+  Account, Asset, AssetGroup, AlertEvent, AlertKind, AlertRule, Analysis, BacktestDetail, Backups, BotView, LeverageView, PracticeView, InsightDetail, InsightRow, MovesView, NewsRow, NewsSummary, BacktestRow, CandleData, Overview, Quote, Risk, Side, Signal, Status, StrategyInfo, Timeframe, Trades, WatchRow,
 } from "./types";
 
 export class ApiError extends Error {
@@ -69,17 +69,19 @@ export const useWatchlist = (tf: Timeframe) =>
     refetchInterval: (q) => (q.state.data?.some((r) => !r.trend && !r.error) ? 3 * s : 30 * s),
     placeholderData: (p) => p,
   });
-export const useMarkets = (search: string) =>
+/** Con texto de búsqueda se mira en todos los grupos: quien busca «Apple» no tiene por qué saber en cuál está. */
+export const useMarkets = (search: string, group: AssetGroup) =>
   useQuery({
-    queryKey: ["markets", search],
-    queryFn: () => api<{ total: number; rows: Quote[] }>(`/market/list${query({ search, limit: 200 })}`),
+    queryKey: ["markets", search, search ? null : group],
+    queryFn: () => api<{ total: number; rows: (Quote & { name: string | null })[] }>(`/market/list${query({ search, group: search ? undefined : group, limit: 200 })}`),
     refetchInterval: 5 * s,
-    placeholderData: (p) => p,
+    // Al cambiar de grupo no se dejan a la vista los precios del anterior.
+    placeholderData: (p, q) => (q?.queryKey[2] === (search ? null : group) ? p : undefined),
   });
 export const useSymbols = () =>
   useQuery({
     queryKey: ["symbols"],
-    queryFn: () => api<{ symbol: string; providers: string[] }[]>("/market/symbols"),
+    queryFn: () => api<Asset[]>("/market/symbols"),
     staleTime: 3600 * s,
   });
 export const useCandles = (symbol: string, tf: Timeframe) =>

@@ -12,13 +12,14 @@ from app.core.clock import utcnow
 from app.core.errors import Conflict, DartanError, NotFound, TooManyRequests
 from app.db.audit import audit
 from app.db.models import AlertEvent, AlertRule, TelegramLink
+from app.market.groups import SYMBOL
 
 router = APIRouter(prefix="/alerts", tags=["alerts"])
 
 
 class RuleBody(BaseModel):
     kind: str
-    symbol: str | None = Field(default=None, pattern=r"^[A-Z0-9]{1,15}/[A-Z0-9]{2,6}$")
+    symbol: str | None = Field(default=None, pattern=SYMBOL)
     timeframe: Literal["1m", "5m", "15m", "30m", "1h", "4h", "1d", "1w"] | None = None
     threshold: float | None = Field(default=None, gt=0, le=1e12, allow_inf_nan=False)
     telegram: bool = False

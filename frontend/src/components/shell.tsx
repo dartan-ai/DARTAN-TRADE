@@ -66,7 +66,8 @@ function LiveStatus() {
   const connected = useConnected();
   const age = useLastPrice();
   const [speed, setSpeed] = useSpeed();
-  const main = data?.providers.find((p) => p.streaming) ?? data?.providers.find((p) => p.ok);
+  // Las acciones van por su propio canal: aquí se dice cómo llegan los precios principales.
+  const main = data?.providers.find((p) => p.streaming && p.name !== "kraken_tokens") ?? data?.providers.find((p) => p.ok);
   const last = age === null ? "Esperando el primer precio" : `Último precio hace ${age < 60 ? `${age} s` : `${Math.floor(age / 60)} min`}`;
   let dot = "bg-caution";
   let text = "Comprobando datos";

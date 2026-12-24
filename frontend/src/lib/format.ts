@@ -84,7 +84,9 @@ export const day = (t: number) => new Date(t * 1000).toLocaleDateString("es-ES",
 export const editable = (v: number) => v.toFixed(priceDecimals(v)).replace(/\.?0+$/, "").replace(".", ",");
 
 export const BASIS = { "24h": "24 h", utc_day: "desde 00:00 UTC" } as const;
-export const base = (symbol: string) => symbol.split("/")[0] ?? symbol;
+/** Kraken añade una «x» minúscula a las acciones y fondos tokenizados: AAPLx/USD se enseña como AAPL/USD. */
+export const label = (symbol: string) => symbol.replace(/x(?=\/|$)/, "");
+export const base = (symbol: string) => label(symbol).split("/")[0] ?? symbol;
 
-const PROVIDERS: Record<string, string> = { kraken: "Kraken", binance: "Binance", simulated: "el mercado simulado" };
+const PROVIDERS: Record<string, string> = { kraken: "Kraken", kraken_tokens: "Kraken", binance: "Binance", simulated: "el mercado simulado" };
 export const providerName = (id: string | null) => (id ? (PROVIDERS[id] ?? id) : "el proveedor");
