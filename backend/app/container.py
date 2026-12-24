@@ -12,6 +12,7 @@ from app.bot.forecast import ForecastService
 from app.bot.goal import GoalService
 from app.bot.gold import GoldService
 from app.bot.live import Sight
+from app.bot.turbo import TurboService
 from app.core.backup import BackupService
 from app.core.config import Settings
 from app.core.events import EventBus
@@ -68,6 +69,7 @@ class Container:
         self.bots = {
             b.ID: b
             for b in (
+                TurboService(self.sessions, self.market, self.alerts, quote),
                 *(kind(self.sessions, self.market, self.alerts, quote, self.sight) for kind in (GoalService, LeverageService, PlainService, PracticeService)),
                 GoldService(self.sessions, self.market, self.alerts, quote),
             )

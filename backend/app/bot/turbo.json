@@ -1,0 +1,57 @@
+{
+ "levels": [
+  {
+   "leverage": 50,
+   "attempts": 20,
+   "reached_pct": 0.0,
+   "doubled_pct": 40,
+   "minutes": 2340,
+   "win_minutes": null,
+   "trades_day": 34,
+   "mean_final": 40,
+   "fx_attempts": 34,
+   "fx_reached_pct": 0.0,
+   "fx_mean_final": 45
+  },
+  {
+   "leverage": 100,
+   "attempts": 93,
+   "reached_pct": 7.5,
+   "doubled_pct": 32,
+   "minutes": 492,
+   "win_minutes": 380.1,
+   "trades_day": 58,
+   "mean_final": 344,
+   "fx_attempts": 105,
+   "fx_reached_pct": 1.9,
+   "fx_mean_final": 118
+  },
+  {
+   "leverage": 200,
+   "attempts": 260,
+   "reached_pct": 6.9,
+   "doubled_pct": 32,
+   "minutes": 167,
+   "win_minutes": 108.5,
+   "trades_day": 100,
+   "mean_final": 326,
+   "fx_attempts": 296,
+   "fx_reached_pct": 4.1,
+   "fx_mean_final": 200
+  },
+  {
+   "leverage": 500,
+   "attempts": 762,
+   "reached_pct": 3.9,
+   "doubled_pct": 27,
+   "minutes": 45,
+   "win_minutes": 4.2,
+   "trades_day": 173,
+   "mean_final": 206,
+   "fx_attempts": 1063,
+   "fx_reached_pct": 4.0,
+   "fx_mean_final": 202
+  }
+ ],
+ "days": 40
+}

@@ -2,98 +2,13 @@
 
 import { useState } from "react";
 import { AssetName } from "@/components/asset-logo";
-import { ClosedTrades, Day, Diary, Side } from "@/components/bot/shared";
+import { Hero, OpenTrades, REFRESH } from "@/components/bot/hero";
+import { ClosedTrades, Day, Diary } from "@/components/bot/shared";
 import { LivePrice } from "@/components/market";
-import { Button, Confirm, cx, Empty, Notice, Panel, Stat, Toggle } from "@/components/ui";
+import { Button, cx, Empty, Notice, Panel } from "@/components/ui";
 import { api, useAction } from "@/lib/api";
-import { ago, money, num, pct, price, shortDateTime, tone } from "@/lib/format";
-import type { BotId, BotView, TestedPeriod } from "@/lib/types";
-
-const REFRESH = ["bots"];
-
-export const NAMES: Record<BotId, string> = {
-  goal: "Objetivo grande", leverage: "Apalancado", plain: "Sin apalancar", practice: "De prácticas", gold: "Oro y bolsa",
-};
-
-export const about = (b: BotView) => ({
-  goal: `La IA mueve ${b.leverage} veces su dinero para intentar llegar a ${num(b.goal ?? 0, 0)}.`,
-  leverage: `La IA mueve ${b.leverage} veces su dinero.`,
-  plain: `La IA, sin dinero prestado, en ${b.slots} operaciones como mucho.`,
-  practice: `La IA, sin dinero prestado, en ${b.slots} apuestas más pequeñas. Es la que más experiencia coge.`,
-  gold: "Sigue las subidas del oro y de diez acciones y fondos, sin dinero prestado.",
-})[b.id];
-
-function Goal({ b, goal }: { b: BotView; goal: number }) {
-  const at = (v: number) => Math.min(100, Math.max(0, (v / goal) * 100));
-  return (
-    <div className="mt-4">
-      <div role="progressbar" aria-label="Avance hacia el objetivo" aria-valuemin={0} aria-valuemax={goal} aria-valuenow={Math.round(Math.max(0, b.equity))} className="relative h-4 overflow-hidden rounded-full bg-raised">
-        <span className={cx("absolute inset-y-0 left-0 rounded-full", b.equity >= b.budget ? "bg-up" : "bg-down")} style={{ width: `${at(b.equity)}%` }} />
-        <span className="absolute inset-y-0 w-0.5 bg-ink" style={{ left: `${at(b.budget)}%` }} />
-      </div>
-      <div className="figures mt-1.5 flex justify-between text-xs text-faint"><span>La raya es su punto de partida: {num(b.budget, 0)}</span><span>Objetivo: {num(goal, 0)}</span></div>
-      {!b.reached && <p className="mt-2 text-sm text-soft">Le faltan {money(goal - b.equity)}. Lo máximo que ha tenido en este intento son {money(b.best ?? b.equity)}.</p>}
-    </div>
-  );
-}
-
-function Hero({ b }: { b: BotView }) {
-  const [selling, setSelling] = useState(false);
-  const save = useAction((enabled: boolean) => api(`/bot/${b.id}`, { method: "PUT", body: { enabled } }), REFRESH);
-  const stop = useAction(() => api(`/bot/${b.id}/stop`, { method: "POST" }), REFRESH, () => setSelling(false));
-  const restart = useAction(() => api(`/bot/${b.id}/restart`, { method: "POST" }), REFRESH);
-  const problem = save.error ?? restart.error, on = b.enabled || b.reached;
-  return (
-    <section className="rounded-2xl border border-line bg-panel p-5 lg:p-6">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h2 className="text-sm text-soft">{NAMES[b.id]}, intento {b.attempt}</h2>
-          <p className={cx("mt-0.5 text-xl font-semibold", on ? "text-up" : "text-soft")}>{b.reached ? "Objetivo conseguido" : b.enabled ? "Encendido" : "Apagado"}</p>
-        </div>
-        {!b.reached && <Toggle checked={b.enabled} label={`Encender el bot «${NAMES[b.id]}»`} disabled={save.isPending} onChange={(v) => save.mutate(v)} />}
-      </div>
-      <div className="figures mt-5 flex flex-wrap items-baseline justify-between gap-x-4">
-        <span className="text-3xl font-semibold">{money(b.equity)} <span className="text-base font-normal text-soft">{b.currency}</span></span>
-        <span className={cx("font-medium", tone(b.pnl) || "text-soft")}>{money(b.pnl, true)} ({pct((b.pnl / b.budget) * 100, true, 1)})</span>
-      </div>
-      {b.goal !== undefined && <Goal b={b} goal={b.goal} />}
-      <p className="mt-3 max-w-[75ch]">{b.headline}</p>
-      {b.enabled && b.checked_at !== null && <p className="mt-1 text-sm text-faint">Ha mirado el mercado {ago(b.checked_at)}. Decide cada segundo.</p>}
-      {problem && <div className="mt-3"><Notice kind="error">{problem.message}</Notice></div>}
-      <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-line pt-4 md:grid-cols-4">
-        <Stat label="Mueve ahora" value={money(b.moved)} sub={b.moved ? `${num(b.moved / Math.max(b.equity, 1), 1)} veces lo que tiene` : "Nada abierto"} />
-        <Stat label="Lo perdería todo" value={b.liquidation_drop_pct === null ? "Sin riesgo ahora" : pct(b.liquidation_drop_pct, false, 0)} sub={b.liquidation_drop_pct === null ? "Nada abierto" : "si todo va en contra a la vez"} />
-        <Stat label="Costes" value={money(b.fees + b.funding)} sub="en este intento" />
-        <Stat label="Operaciones" value={`${b.open.length} abiertas`} sub={`${b.closed.length} cerradas`} />
-      </dl>
-      <div className="mt-4 flex flex-wrap gap-3">
-        {b.open.length > 0 && <Button small onClick={() => setSelling(true)}>Vender todo y apagar</Button>}
-        {(b.reached || !b.enabled) && !b.open.length && b.closed.length > 0 && <Button small busy={restart.isPending} onClick={() => restart.mutate(undefined)}>Empezar otro intento con {num(b.budget, 0)}</Button>}
-      </div>
-      <Confirm open={selling} title={`Vender todo y apagar «${NAMES[b.id]}»`} action="Vender y apagar" busy={stop.isPending} error={stop.error?.message} onConfirm={() => stop.mutate(undefined)} onClose={() => setSelling(false)}>
-        <p>Cierra sus {b.open.length} operaciones al precio actual y lo apaga. Los otros bots no se tocan.</p>
-      </Confirm>
-    </section>
-  );
-}
-
-function OpenTrades({ b }: { b: BotView }) {
-  if (!b.open.length) return <Empty>Ahora no tiene nada abierto.</Empty>;
-  return (
-    <ul>
-      {b.open.map((p) => (
-        <li key={p.id} className="border-b border-line/60 p-4 last:border-b-0 lg:px-5">
-          <div className="flex items-center justify-between gap-3">
-            <span className="flex items-center gap-2"><AssetName symbol={p.symbol} short /><Side side={p.side} />{p.leverage > 1 && <span className="text-sm text-soft">x{p.leverage}</span>}</span>
-            <span className={cx("figures font-semibold", tone(p.pnl))}>{money(p.pnl, true)}</span>
-          </div>
-          <p className="mt-2 max-w-[75ch] text-sm text-soft">{p.why}</p>
-          <p className="figures mt-1 text-xs text-faint">Abierta {ago(p.opened_at)} a {price(p.entry_price)}. Ahora está a <LivePrice symbol={p.symbol} fallback={p.mark} /> y cierra si {p.side > 0 ? "baja" : "sube"} a {price(p.stop_loss)}. Costes hasta ahora: {money(p.fees + p.funding)}.</p>
-        </li>
-      ))}
-    </ul>
-  );
-}
+import { ago, money, num, pct, shortDateTime, tone } from "@/lib/format";
+import type { BotView, TestedPeriod } from "@/lib/types";
 
 function Sees({ b }: { b: BotView }) {
   return (

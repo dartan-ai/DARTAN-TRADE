@@ -149,6 +149,7 @@ Para ejecutar las del backend sobre PostgreSQL y Redis, define `DARTAN_TEST_DATA
 - **AI Intelligence no predice si el precio subirá o bajará:** en los siete casos medidos ningún modelo superó a la referencia. Sí mejora la estimación de cuánto puede moverse. Las cifras están en [docs/FASE-3.md](docs/FASE-3.md).
 - **Ningún bot garantiza ganancias.** Desde el 24/12/2026 cuatro los opera la IA en 12 criptomonedas y uno sigue las subidas del oro y la bolsa. Reglas, pruebas y límites en [docs/BOT-CAMBIO-DE-ESTRATEGIA.md](docs/BOT-CAMBIO-DE-ESTRATEGIA.md).
 - **Con dinero prestado se puede perder casi todo.** En las pruebas, la mitad de las cuentas del bot «objetivo grande» empezadas entre 2021 y 2025 perdió dinero, y llegaron a 4.000 entre 3 y 5 de cada 100.
+- **El bot «estilo MetaTrader» pierde casi todos sus intentos.** Mueve hasta 500 veces su dinero para pasar de 500 a 4.000: en las pruebas llegaron unos 4 de cada 100 ([docs/BOT-METATRADER.md](docs/BOT-METATRADER.md)).
 - **La IA opera con dinero ficticio mientras se mide.** Hacen falta 1.800 predicciones, alrededor de un año, para saber si acierta con precios nuevos ([docs/BOT-IA-A-PRUEBA.md](docs/BOT-IA-A-PRUEBA.md)).
 - El sentimiento solo entiende titulares en inglés y acierta alrededor del 68 %. No interviene en las señales ni en las estrategias.
 - Una estrategia activada solo opera con el servidor encendido. Si una señal llega tarde, se descarta.

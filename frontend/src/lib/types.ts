@@ -860,12 +860,11 @@ export interface BotSees {
   text: string;
 }
 
-export type BotId = "goal" | "leverage" | "plain" | "practice" | "gold";
+export type BotId = "goal" | "leverage" | "plain" | "practice" | "gold" | "turbo";
 
-export interface BotView {
+/** Lo que tienen todos los bots. */
+export interface BotBase {
   id: BotId;
-  /** `ai`: decide la IA. `trend`: sigue subidas de oro y bolsa. */
-  kind: "ai" | "trend";
   enabled: boolean;
   leverage: number;
   levels: number[];
@@ -885,13 +884,11 @@ export interface BotView {
   late_since: number | null;
   checked_at: number | null;
   headline: string;
+  /** Su dinero segundo a segundo, del más antiguo al más nuevo. */
+  curve: number[];
   open: LeverageTrade[];
   closed: LeverageTrade[];
-  sees: BotSees[];
   diary: { at: string; kind: string; symbol: string | null; text: string }[];
-  past: { attempt: number; trades: number; wins: number; pnl: number; costs: number; ended: string; same_rules: boolean }[];
-  lessons: { total: Omit<LessonGroup, "name">; side: LessonGroup[]; what: LessonGroup[] };
-  tested: { accounts: number; levels: { leverage: number; periods: TestedPeriod[] }[] };
   fee_pct: number;
   funding_day_pct: number;
   slots?: number;
@@ -899,6 +896,44 @@ export interface BotView {
   reached?: boolean;
   best?: number;
 }
+
+export interface BotView extends BotBase {
+  /** `ai`: decide la IA. `trend`: sigue subidas de oro y bolsa. */
+  kind: "ai" | "trend";
+  sees: BotSees[];
+  past: { attempt: number; trades: number; wins: number; pnl: number; costs: number; ended: string; same_rules: boolean }[];
+  lessons: { total: Omit<LessonGroup, "name">; side: LessonGroup[]; what: LessonGroup[] };
+  tested: { accounts: number; levels: { leverage: number; periods: TestedPeriod[] }[] };
+}
+
+export interface TurboLevel {
+  leverage: number;
+  attempts: number;
+  reached_pct: number;
+  doubled_pct: number;
+  /** Minutos que duró la mitad de los intentos, y los que tardaron los que llegaron. */
+  minutes: number;
+  win_minutes: number | null;
+  trades_day: number;
+  mean_final: number;
+  fx_attempts: number;
+  fx_reached_pct: number;
+  fx_mean_final: number;
+}
+
+/** «Estilo MetaTrader»: jugadas de segundos y un intento detrás de otro. */
+export interface TurboView extends BotBase {
+  kind: "burst";
+  sees: { symbol: string; name: string; side: 1 | -1; held: boolean; price: number | null; strength_pct: number | null; text: string }[];
+  tested: { days: number; levels: TurboLevel[] };
+  /** Segundos desde 1970 en que cierra la jugada abierta como tarde. */
+  until: number | null;
+  started: string | null;
+  totals: { attempts: number; reached: number; put: number; got: number; best: number };
+  attempts: { number: number; result: "goal" | "ruin" | "manual"; final: number; best: number; seconds: number; leverage: number; plays: number; trades: number; ended: string }[];
+}
+
+export type AnyBot = BotView | TurboView;
 
 export type MoveGroup = "up_strong" | "up_huge" | "down_strong" | "down_huge" | "usual";
 /** Precio `h` horas después de casos parecidos: `up` de cada 100 más altos, y lo típico (`mid`) con uno de cada diez peores y mejores. */

@@ -312,6 +312,18 @@ class FastTrade(SimTrade, Base):
     )
 
 
+class TurboBot(SimBot, Base):
+    __tablename__ = "turbo_bots"
+
+
+class TurboTrade(SimTrade, Base):
+    __tablename__ = "turbo_trades"
+    __table_args__ = (
+        UniqueConstraint("user_id", "key"),
+        Index("ix_turbo_trades_user_id_run_status", "user_id", "run", "status"),
+    )
+
+
 class InvestPlan(Base):
     """Dinero ficticio repartido entre varios activos y guardado a largo plazo, aparte de la cuenta de práctica."""
 

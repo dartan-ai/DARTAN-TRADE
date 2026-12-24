@@ -191,7 +191,7 @@ export const SCREENS: Record<string, ScreenHelp> = {
   },
   "/bot": {
     name: "Bot automático",
-    what: "Cinco programas que operan solos, siempre con dinero ficticio y precios reales. En cuatro decide la IA: calcula cuánto espera ganar en cada una de 12 criptomonedas, tanto si suben como si bajan, y entra en cualquier momento si la ocasión aguanta 4 horas. Se diferencian en cuánto dinero mueven. El quinto, «Oro y bolsa», sigue las subidas del oro y de diez acciones y fondos, como Nvidia o SpaceX.",
+    what: "Seis programas que operan solos, siempre con dinero ficticio y precios reales. En cuatro decide la IA: calcula cuánto espera ganar en cada una de 12 criptomonedas, tanto si suben como si bajan, y entra en cualquier momento si la ocasión aguanta 4 horas. Se diferencian en cuánto dinero mueven. El quinto, «Oro y bolsa», sigue las subidas del oro y de diez acciones y fondos, como Nvidia o SpaceX. El sexto, «Estilo MetaTrader», hace jugadas de segundos moviendo hasta 500 veces su dinero para pasar de 500 a 4.000.",
     steps: [
       "Arriba eliges qué bot quieres ver y comparas cuánto dinero tiene cada uno.",
       "Enciéndelo con el interruptor. Todos empiezan con 500 ficticios.",
@@ -199,10 +199,11 @@ export const SCREENS: Record<string, ScreenHelp> = {
       "En «Lo que tiene abierto», cada operación explica por qué la abrió y cuándo la cerrará.",
       "En «Qué habría hecho en el pasado» ves con cuánto habrían acabado sus cuentas de 500, y cuántas perdieron.",
       "En el apalancado puedes elegir cuántas veces mueve su dinero.",
+      "En «Estilo MetaTrader» ves qué está mirando cada segundo, cómo cambia su dinero, y todos sus intentos: cuántos llegaron a 4.000 y cuántos lo perdieron.",
       "Si uno se queda casi sin nada, empieza otro intento con 500 nuevos. Los anteriores se guardan en «Intentos anteriores».",
       "Para pararlo del todo, pulsa «Vender todo y apagar». Solo aparece si tiene algo abierto.",
     ],
-    careful: "Ninguno gana siempre. En las pruebas, la IA sin dinero prestado ganó más veces de las que perdió, pero también tuvo años malos. Cuanto más dinero prestado mueve, más cuentas acabaron perdiendo. El PC tiene que estar encendido para que trabajen.",
+    careful: "Ninguno gana siempre. «Estilo MetaTrader» pierde casi todos sus intentos: en las pruebas llegaron unos 4 de cada 100. En las pruebas, la IA sin dinero prestado ganó más veces de las que perdió, pero también tuvo años malos. Cuanto más dinero prestado mueve, más cuentas acabaron perdiendo. El PC tiene que estar encendido para que trabajen.",
     terms: ["estrategia", "apalancamiento", "liquidacion", "financiacion", "stop", "comision", "azar"],
   },
   "/strategies": {
