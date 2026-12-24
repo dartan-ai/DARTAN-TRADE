@@ -48,6 +48,7 @@ EVIDENCE = json.loads((Path(__file__).parent / "leverage.json").read_text(encodi
 WHY = {
     "stop_loss": "Límite de pérdida", "signal": "La subida se ha acabado", "trim": "Pesaba demasiado",
     "manual": "Vender todo y apagar", "liquidation": "Liquidada", "goal": "Objetivo alcanzado", "ruin": "Fin del intento",
+    "target": "Ganancia buscada", "time": "Pasaron 15 minutos",
 }  # fmt: skip
 WORDS = {1: "al alza", -1: "a la baja"}
 MINUTE_ON = "Ahora puede abrir y cerrar operaciones en cualquier segundo."

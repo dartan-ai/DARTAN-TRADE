@@ -1,0 +1,90 @@
+{
+ "trades": 2949,
+ "days": 92,
+ "per_day": 32,
+ "wins": 35,
+ "gross_bps": -0.53,
+ "net_bps": -2.17,
+ "accounts": 65,
+ "clear": [
+  {
+   "checks": 2,
+   "trades": 1993,
+   "wins": 36,
+   "net_bps": -1.91
+  },
+  {
+   "checks": 3,
+   "trades": 956,
+   "wins": 33,
+   "net_bps": -2.7
+  }
+ ],
+ "levels": [
+  {
+   "leverage": 30,
+   "lost": 83,
+   "day": 0,
+   "week": 0,
+   "month": 0,
+   "days": 35.1,
+   "doubled": 2,
+   "eightfold": 0,
+   "best": 526,
+   "top": 1081,
+   "trades": 660
+  },
+  {
+   "leverage": 50,
+   "lost": 100,
+   "day": 0,
+   "week": 8,
+   "month": 92,
+   "days": 12.6,
+   "doubled": 11,
+   "eightfold": 0,
+   "best": 556,
+   "top": 2553,
+   "trades": 274
+  },
+  {
+   "leverage": 100,
+   "lost": 100,
+   "day": 2,
+   "week": 75,
+   "month": 100,
+   "days": 5.3,
+   "doubled": 14,
+   "eightfold": 0,
+   "best": 600,
+   "top": 3541,
+   "trades": 121
+  },
+  {
+   "leverage": 200,
+   "lost": 100,
+   "day": 26,
+   "week": 100,
+   "month": 100,
+   "days": 1.6,
+   "doubled": 26,
+   "eightfold": 0,
+   "best": 691,
+   "top": 3378,
+   "trades": 47
+  },
+  {
+   "leverage": 500,
+   "lost": 100,
+   "day": 88,
+   "week": 100,
+   "month": 100,
+   "days": 0.4,
+   "doubled": 28,
+   "eightfold": 2,
+   "best": 749,
+   "top": 7010,
+   "trades": 16
+  }
+ ]
+}

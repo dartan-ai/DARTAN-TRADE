@@ -115,3 +115,28 @@ async def goal_stop(ctx: Ctx, user: CurrentUser) -> dict:
 @router.post("/goal/restart")
 async def goal_restart(ctx: Ctx, user: CurrentUser) -> dict:
     return await ctx.goal.restart(user.id)
+
+
+class FastBody(BaseModel):
+    enabled: bool
+    leverage: int
+
+
+@router.get("/fast")
+async def fast_view(ctx: Ctx, user: CurrentUser) -> dict:
+    return await ctx.fast.view(user.id)
+
+
+@router.put("/fast")
+async def fast_save(body: FastBody, ctx: Ctx, user: CurrentUser) -> dict:
+    return await ctx.fast.switch(user.id, body.enabled, body.leverage)
+
+
+@router.post("/fast/stop")
+async def fast_stop(ctx: Ctx, user: CurrentUser) -> dict:
+    return await ctx.fast.stop(user.id)
+
+
+@router.post("/fast/restart")
+async def fast_restart(ctx: Ctx, user: CurrentUser) -> dict:
+    return await ctx.fast.restart(user.id)

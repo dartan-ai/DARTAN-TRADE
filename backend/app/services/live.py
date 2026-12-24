@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.alerts.service import AlertService
 from app.bot.eye import Eye
+from app.bot.fast import FastService
 from app.bot.goal import GoalService
 from app.bot.leverage import LeverageService, PlainService
 from app.bot.practice import PracticeService
@@ -47,13 +48,14 @@ class LiveService:
         leverage: LeverageService,
         practice: PracticeService,
         goal: GoalService,
+        fast: FastService,
         eye: Eye,
         moves: MoveService,
     ) -> None:
         self._sessions, self._market, self._analysis = sessions, market, analysis
         self._paper, self._alerts, self._bus, self._settings = paper, alerts, bus, settings
         self._strategies, self._bot, self._leverage, self._eye, self._moves = strategies, bot, leverage, eye, moves
-        self._bots = (bot, leverage, practice, goal)
+        self._bots = (bot, leverage, practice, goal, fast)
         self._tasks: list[asyncio.Task] = []
         self._streams: dict[str, tuple[frozenset[str], asyncio.Task]] = {}
         self.streaming: dict[str, bool] = {}

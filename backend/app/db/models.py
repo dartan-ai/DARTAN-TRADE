@@ -276,6 +276,18 @@ class GoalTrade(SimTrade, Base):
     )
 
 
+class FastBot(SimBot, Base):
+    __tablename__ = "fast_bots"
+
+
+class FastTrade(SimTrade, Base):
+    __tablename__ = "fast_trades"
+    __table_args__ = (
+        UniqueConstraint("user_id", "key"),
+        Index("ix_fast_trades_user_id_run_status", "user_id", "run", "status"),
+    )
+
+
 class InvestPlan(Base):
     """Dinero ficticio repartido entre varios activos y guardado a largo plazo, aparte de la cuenta de práctica."""
 

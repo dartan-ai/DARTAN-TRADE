@@ -2,27 +2,29 @@
 
 import { useState } from "react";
 import { Daily } from "@/components/bot/daily";
+import { Fast } from "@/components/bot/fast";
 import { Goal } from "@/components/bot/goal";
 import { InUse } from "@/components/bot/shared";
 import { Practice } from "@/components/bot/practice";
 import { cx, Notice, Page, Result } from "@/components/ui";
-import { useBot, useGoal, useLeverage, usePractice } from "@/lib/api";
+import { useBot, useFast, useGoal, useLeverage, usePractice } from "@/lib/api";
 import { money, num, pct, shortDateTime, tone } from "@/lib/format";
-import type { DailyView, GoalView, PracticeView } from "@/lib/types";
+import type { DailyView, FastView, GoalView, PracticeView } from "@/lib/types";
 
-type Which = "goal" | "plain" | "leveraged" | "practice";
+type Which = "fast" | "goal" | "plain" | "leveraged" | "practice";
 
 const sides = (b: DailyView) => (b.both ? ", al alza y a la baja" : ", solo al alza");
 
-function Compare({ goal, plain, lev, practice, which, onChange }: { goal: GoalView; plain: DailyView; lev: DailyView; practice: PracticeView; which: Which; onChange: (w: Which) => void }) {
+function Compare({ fast, goal, plain, lev, practice, which, onChange }: { fast: FastView; goal: GoalView; plain: DailyView; lev: DailyView; practice: PracticeView; which: Which; onChange: (w: Which) => void }) {
   const cards = [
+    { id: "fast" as const, name: `Rápido x${fast.leverage}`, b: fast, text: `Divisas y oro, en operaciones de minutos. Va por el intento ${fast.attempt}.` },
     { id: "goal" as const, name: "Objetivo grande", b: goal, text: `Quiere llegar a ${num(goal.goal, 0)}. Va por el intento ${goal.attempt}.` },
     { id: "plain" as const, name: "Sin apalancar", b: plain, text: `Mueve solo lo que pone${sides(plain)}.` },
     { id: "leveraged" as const, name: `Apalancado x${lev.leverage}`, b: lev, text: `Mueve ${lev.leverage} veces lo que pone${sides(lev)}.` },
     { id: "practice" as const, name: "De prácticas", b: practice, text: "Hace apuestas pequeñas, al alza y a la baja." },
   ];
   return (
-    <div role="group" aria-label="Elige qué bot quieres ver" className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div role="group" aria-label="Elige qué bot quieres ver" className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
       {cards.map(({ id, name, b, text }) => (
         <button
           key={id} type="button" aria-pressed={which === id} onClick={() => onChange(id)}
@@ -58,19 +60,19 @@ function Late({ bots }: { bots: [string, { late_since: number | null }][] }) {
 }
 
 export default function BotPage() {
-  const goal = useGoal(), plain = useBot(), leverage = useLeverage(), practice = usePractice();
-  const [which, setWhich] = useState<Which>("goal");
-  const all = [goal, plain, leverage, practice];
-  const data = goal.data && plain.data && leverage.data && practice.data ? { g: goal.data, b: plain.data, l: leverage.data, p: practice.data } : undefined;
+  const fast = useFast(), goal = useGoal(), plain = useBot(), leverage = useLeverage(), practice = usePractice();
+  const [which, setWhich] = useState<Which>("fast");
+  const all = [fast, goal, plain, leverage, practice];
+  const data = fast.data && goal.data && plain.data && leverage.data && practice.data ? { f: fast.data, g: goal.data, b: plain.data, l: leverage.data, p: practice.data } : undefined;
   const query = { data, error: all.find((q) => q.error)?.error ?? null, isPending: !data, refetch: () => all.forEach((q) => void q.refetch()) };
   return (
-    <Page title="Bot automático" intro="Cuatro bots que operan solos, con dinero ficticio y precios reales. Pueden abrir y cerrar en cualquier segundo. Cada uno tiene su propio dinero y te cuenta por qué hace cada cosa.">
+    <Page title="Bot automático" intro="Cinco bots que operan solos, con dinero ficticio y precios reales. Pueden abrir y cerrar en cualquier segundo. Cada uno tiene su propio dinero y te cuenta por qué hace cada cosa.">
       <Result of={query}>
-        {({ g, b, l, p }) => (
+        {({ f, g, b, l, p }) => (
           <>
-            <Late bots={[["Objetivo grande", g], ["Sin apalancar", b], ["Apalancado", l], ["De prácticas", p]]} />
-            <Compare goal={g} plain={b} lev={l} practice={p} which={which} onChange={setWhich} />
-            {which === "goal" ? <Goal b={g} /> : which === "practice" ? <Practice b={p} /> : <Daily key={which} b={which === "plain" ? b : l} />}
+            <Late bots={[["Rápido", f], ["Objetivo grande", g], ["Sin apalancar", b], ["Apalancado", l], ["De prácticas", p]]} />
+            <Compare fast={f} goal={g} plain={b} lev={l} practice={p} which={which} onChange={setWhich} />
+            {which === "fast" ? <Fast b={f} /> : which === "goal" ? <Goal b={g} /> : which === "practice" ? <Practice b={p} /> : <Daily key={which} b={which === "plain" ? b : l} />}
           </>
         )}
       </Result>
