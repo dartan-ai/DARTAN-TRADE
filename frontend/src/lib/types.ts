@@ -887,7 +887,9 @@ export interface GoalView extends Omit<BotBase, "now" | "minute" | "both" | "rea
   lessons: LessonGroups;
   open: LeverageTrade[];
   closed: LeverageTrade[];
-  readings: PracticeView["readings"];
+  readings: SideReading[];
+  markets: number;
+  fee_tokens_pct: number;
   diary: { at: string; kind: BotBase["diary"][number]["kind"] | "learn" | "goal"; symbol: string | null; text: string }[];
   fee_pct: number;
   evidence: { start: number; goal: number; ruin: number; groups: number; periods: { name: string; reach: number; ruin: number; days: number; ruin_days: number }[] };
@@ -896,6 +898,7 @@ export interface GoalView extends Omit<BotBase, "now" | "minute" | "both" | "rea
 export interface LessonGroups {
   total: Omit<LessonGroup, "name">;
   kind?: LessonGroup[];
+  market?: LessonGroup[];
   side: LessonGroup[];
   clear: LessonGroup[];
   coin: LessonGroup[];
@@ -918,6 +921,17 @@ interface PracticePeriod {
   fees: number;
 }
 
+export interface SideReading {
+  symbol: string;
+  up: number;
+  down: number;
+  action: BotReading["action"] | "closed";
+  text: string;
+  price: number | null;
+  checks: string[];
+  name?: string | null;
+}
+
 export interface PracticeView extends Omit<BotBase, "now" | "minute" | "both" | "readings"> {
   run: number;
   moved: number;
@@ -927,7 +941,7 @@ export interface PracticeView extends Omit<BotBase, "now" | "minute" | "both" | 
   open: LeverageTrade[];
   closed: LeverageTrade[];
   fee_pct: number;
-  readings: { symbol: string; up: number; down: number; action: BotReading["action"]; text: string; price: number; checks: string[] }[];
+  readings: SideReading[];
   lessons: LessonGroups & {
     size: { checks: number; size: number }[];
     memory: { own: number; total: number };

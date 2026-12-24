@@ -26,8 +26,9 @@ from app.core.errors import Conflict, DartanError
 from app.core.logging import get_logger
 from app.db.audit import audit
 from app.db.models import AlertRule, LeverageBot, LeverageTrade, PlainBot, PlainTrade, RiskSettings
-from app.market.service import MarketService
+from app.market.service import CLOSED, MarketService
 from app.paper.execution import simulate_fill
+from app.plans.service import FEE_TOKENS
 
 log = get_logger("leverage")
 D = Decimal
@@ -69,6 +70,15 @@ def _tell(state: dict, news: list[tuple[str, str | None, str]]) -> None:
         _note(state, kind, symbol, text)
 
 
+def is_token(symbol: str) -> bool:
+    """Acción, fondo o metal de Kraken: tiene horario de bolsa y otra comisión."""
+    return symbol.split("/")[0].endswith("x")
+
+
+def fee_of(symbol: str) -> float:
+    return FEE_TOKENS if is_token(symbol) else FEE_PCT
+
+
 def _dec(x: float) -> Decimal:
     return D(str(round(x, 8)))
 
@@ -102,8 +112,14 @@ class LeverageService:
             q = select(self.Trade).where(self.Trade.user_id == user_id, self.Trade.run == c.run).order_by(self.Trade.id)
             return c, list((await db.scalars(q)).all())
 
+    def _shut(self, symbol: str) -> bool:
+        """Con la bolsa cerrada hay precio, pero no se puede comprar ni vender."""
+        return any(symbol in p.closed for p in self._market.providers)
+
     def _mark(self, t: LeverageTrade) -> tuple[float, bool]:
         q = self._market.cached_quote(t.symbol, t.provider)
+        if q and self._shut(t.symbol):
+            return q.last, True  # vale el último precio hasta que abra: no debe frenar lo demás
         return ((q.bid if t.side > 0 else q.ask) or q.last, self._market.fresh(q)) if q else (float(t.entry_price), False)
 
     def _funding(self, t: LeverageTrade, price: float) -> float:
@@ -270,8 +286,10 @@ class LeverageService:
     # ---- operaciones ---------------------------------------------------------------------
     async def _sell(self, t: LeverageTrade, reason: str, part: float = 1.0) -> float:
         """Vende al precio del libro. Devuelve lo ganado o perdido con esa parte."""
+        if self._shut(t.symbol):
+            raise Conflict(CLOSED.format(t.symbol.split("/")[0].removesuffix("x")))
         qty = t.qty if part >= 1 else _dec(float(t.qty) * part)
-        fill = simulate_fill(await self._market.order_book(t.symbol, t.provider), "sell" if t.side > 0 else "buy", qty, FEE_PCT, SLIPPAGE_BPS)
+        fill = simulate_fill(await self._market.order_book(t.symbol, t.provider), "sell" if t.side > 0 else "buy", qty, fee_of(t.symbol), SLIPPAGE_BPS)
         return await self._book(t.id, reason, float(fill.price), float(fill.fee), qty)
 
     async def _book(self, trade_id: int, reason: str, price: float, fee: float, qty: Decimal | None = None) -> float:
@@ -314,7 +332,7 @@ class LeverageService:
             return
         for t in trades:
             mark, fresh = self._mark(t)
-            if not fresh:
+            if not fresh or self._shut(t.symbol):
                 continue
             if t.side * (mark - float(t.stop_loss)) <= 0:
                 try:

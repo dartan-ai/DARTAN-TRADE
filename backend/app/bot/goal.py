@@ -1,12 +1,13 @@
 """Bot «objetivo grande»: intenta pasar de 500 a 4.000 ficticios apostando fuerte, al alza y a la baja.
 
-Mira velas de 4 horas y mueve 5 veces lo que tiene, en un máximo de 3 operaciones, más 2 de prueba a mitad de tamaño. Cada 4 horas repasa el pasado reciente y,
+Opera criptomonedas y las acciones, fondos y metales más negociados de Kraken. Mira velas de 4 horas y mueve 5 veces lo que tiene, en un máximo de 3 operaciones, más 2 de prueba a mitad de tamaño. Cada 4 horas repasa el pasado reciente y,
 si otra forma de entrar demuestra ser mejor, la cambia. Si se queda casi sin nada, empieza otro intento sin olvidar lo
 aprendido. En las pruebas lo perdió casi todo la mayoría de las veces. No existe ninguna vía hacia dinero real.
 """
 
 import asyncio
 import json
+import time
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -15,25 +16,48 @@ from sqlalchemy import select
 
 from app.analysis.trend import _n, price_text
 from app.bot import rules, ways
-from app.bot.leverage import DAY, FEE_PCT, KEY, SLIPPAGE_BPS, WORDS, LeverageService, _dec, _note, _tell, log
-from app.bot.practice import PracticeService, lessons
+from app.bot.leverage import DAY, KEY, SLIPPAGE_BPS, WORDS, LeverageService, _dec, _note, _tell, fee_of, is_token, log
+from app.bot.practice import PracticeService, lessons, look
 from app.core.clock import utcnow
 from app.core.errors import Conflict, DartanError
 from app.db.audit import audit
 from app.db.models import AlertRule, GoalBot, GoalTrade, RiskSettings
+from app.market import groups
 from app.market.history import HistoryService
 from app.paper.execution import simulate_fill
+from app.plans.service import FEE_TOKENS, broken
 
 START, GOAL, RUIN = 500, 4000, 50
 TRIALS, TRIAL_SIZE, TRIAL_CHECKS = 2, 0.5, 3  # apuestas de prueba, a mitad de tamaño, donde su forma de entrar no entraría
 HISTORY = 365 * DAY  # para repasar 90 días hace falta mucha historia previa: la previsión aprende con ella
 KEEP = 40
+# Los que en diciembre de 2026 tenían compradores y vendedores de sobra. De los demás tokens, casi ninguno se negocia.
+TOKENS = (
+    "SPYx", "QQQx", "GLDx", "NVDAx", "SPCXx", "AAPLx", "MSFTx", "GOOGLx", "AMZNx", "METAx", "TSLAx", "AMDx", "INTCx",
+    "SNDKx", "SKHYx", "MSTRx", "COINx", "HOODx", "CRCLx", "ANTx",
+)  # fmt: skip
+GUIDE = "SPYx"  # el S&P 500 hace con ellos el papel de Bitcoin
+DEAR = 0.15  # % que puede costar cruzar el libro de un token, con deslizamiento: por encima no abre
+MARKETS = {"crypto": "Criptomonedas", "stock": "Acciones", "fund": "Fondos de bolsa", "metal": "Metales", "forex": "Divisas"}
 TEXTS = {
     "supertrend": ("Sube con un límite detrás.", "Baja con un límite detrás."),
     "averages": ("Su precio medio reciente supera al de antes.", "Su precio medio reciente está por debajo del de antes."),
     "breakout": ("Lo último que hizo fue superar su máximo de 3 días.", "Lo último que hizo fue perder su mínimo de 3 días."),
     "long_mean": ("Está más cara que su media de 17 días.", "Está más barata que su media de 17 días."),
 }
+
+
+def sessions(rows: list) -> list:
+    """Solo días laborables, como en las pruebas: el fin de semana casi no se negocia."""
+    return [r for r in rows if weekday(int(r[0]))]
+
+
+def weekday(t: int) -> bool:
+    return time.gmtime(t).tm_wday < 5
+
+
+def label(symbol: str) -> str:
+    return (groups.name(symbol) if is_token(symbol) else None) or symbol.split("/")[0]
 
 
 class GoalService(PracticeService):
@@ -56,7 +80,7 @@ class GoalService(PracticeService):
         for k in ("now", "minute", "both", "levels", "needed", "risk_pct", "daily_loss_pct", "paused"):
             out.pop(k)
         return out | {
-            "next_check": self._next(), "goal": GOAL, "ruin": RUIN, "best": max(state.get("best", START), out["equity"]),
+            "next_check": self._next(), "fee_tokens_pct": FEE_TOKENS, "markets": len(await self._offered()), "goal": GOAL, "ruin": RUIN, "best": max(state.get("best", START), out["equity"]),
             "attempt": len(attempts) + (0 if state.get("reached") else 1), "attempts": attempts[::-1], "reached": bool(state.get("reached")),
             "way": ways.WAYS[current].text, "changes": state.get("changes", []), "learned": state.get("learned", []),
             "review": review and {
@@ -72,7 +96,11 @@ class GoalService(PracticeService):
     @staticmethod
     def _notebook(ended: list[GoalTrade]) -> dict:
         kinds = (("Con su forma de entrar", [t for t in ended if t.seen["size"] >= 1]), ("Apuestas de prueba", [t for t in ended if t.seen["size"] < 1]))
-        return lessons(ended) | {"kind": [{"name": name, **lessons(items)["total"]} for name, items in kinds if items]}
+        where: dict[str, list[GoalTrade]] = {}
+        for t in ended:
+            where.setdefault(MARKETS[groups.group(t.symbol)], []).append(t)
+        market = [{"name": name, **lessons(items)["total"]} for name, items in where.items()]
+        return lessons(ended) | {"market": sorted(market, key=lambda g: -g["pnl"]), "kind": [{"name": name, **lessons(items)["total"]} for name, items in kinds if items]}
 
     # ---- encender, apagar y volver a empezar ----------------------------------------------
     async def switch(self, user_id: int, enabled: bool) -> dict:
@@ -150,12 +178,16 @@ class GoalService(PracticeService):
         if state.get("reached") or not trades or not m["fresh"] or RUIN < m["equity"] < GOAL:
             return
         won = m["equity"] >= GOAL
-        for t in (t for t in trades if t.status == "open"):
+        opened = [t for t in trades if t.status == "open"]
+        waiting = [t for t in opened if self._shut(t.symbol)]  # se cierran en cuanto abra la bolsa
+        for t in (t for t in opened if t not in waiting):
             try:
                 await self._sell(t, "goal" if won else "ruin")
             except DartanError as exc:
                 log.error("exit_failed", trade_id=t.id, error=exc.message)
                 return  # se reintenta en 2 segundos
+        if waiting:
+            return
         c, trades = await self._load(user_id)
         self._lessons(state, await self._ended(user_id))
         final = self._finish(c, trades, state, "goal" if won else "ruin")
@@ -244,7 +276,7 @@ class GoalService(PracticeService):
             same = [x for x in ended[: i + 1] if x.side == t.side]
             wins, pnl = sum(x.pnl > 0 for x in same), float(t.pnl)
             text = (
-                f"{t.symbol.split('/')[0]} {WORDS[t.side]}: {'gana' if pnl > 0 else 'pierde'} {_n(abs(pnl))} {self._currency}. {'Era de prueba y entró' if t.seen['size'] < 1 else 'Entró'} viendo {len(t.seen['checks'])} de 4 condiciones. "
+                f"{label(t.symbol)} {WORDS[t.side]}: {'gana' if pnl > 0 else 'pierde'} {_n(abs(pnl))} {self._currency}. {'Era de prueba y entró' if t.seen['size'] < 1 else 'Entró'} viendo {len(t.seen['checks'])} de 4 condiciones. "
                 f"Apunta que {WORDS[t.side]} lleva {wins} {'ganada' if wins == 1 else 'ganadas'} de {len(same)}. "
                 f"En la siguiente no cambia nada: decide si cambia en su repaso de cada 4 horas, y ahora pide {ways.WAYS[state.get('way', 0)].text}."
             )
@@ -252,6 +284,31 @@ class GoalService(PracticeService):
         state["told"] = len(ended)
 
     # ---- decisiones --------------------------------------------------------------------------
+    async def _hourly(self, candle: int) -> tuple[dict[str, dict], list[str]]:
+        found, failed = await super()._hourly(candle)
+        seen, late = await self._tokens(candle)
+        return found | seen, failed + late
+
+    async def _offered(self) -> list[str]:
+        offered = await self._market.symbols()
+        return [s for s in (f"{b}/{self._currency}" for b in TOKENS) if s in offered]
+
+    async def _tokens(self, candle: int) -> tuple[dict[str, dict], list[str]]:
+        """Acciones, fondos y metales con la bolsa abierta. Lo que no tiene datos suficientes se salta sin frenar lo demás."""
+        out, failed = {}, []
+        for symbol in await self._offered() if weekday(candle) else []:
+            if self._shut(symbol):
+                continue
+            try:
+                cs = await self._market.candles(symbol, self.TF, closed_only=True)
+            except DartanError:
+                failed.append(symbol)
+                continue
+            rows = sessions(cs.closed(self._market._clock()))
+            if cs.quality.usable and rows and int(rows[-1][0]) == candle and not broken(rows) and (r := await asyncio.to_thread(look, rows)):
+                out[symbol] = r
+        return out, failed
+
     async def _practice(self, user_id: int, candle: int, found: dict[str, dict] | None, failed: list[str]) -> None:
         c, trades = await self._load(user_id)
         before = c.state
@@ -260,14 +317,15 @@ class GoalService(PracticeService):
         if (m := self._money(c, trades))["fresh"]:
             state["best"] = round(max(state.get("best", START), m["equity"]), 2)
         if found:
-            lead = found.get(self._eye.leader)
-            state["top"] = [len(lead["up"]), len(lead["down"])] if lead else None
+            for key, guide in (("top", self._eye.leader), ("top_tokens", f"{GUIDE}/{self._currency}")):
+                lead = found.get(guide)
+                state[key] = [len(lead["up"]), len(lead["down"])] if lead else None
             said = await self._close_ended(trades, found, news)
             said |= await self._open_new(c, state, candle, {s: r for s, r in found.items() if said.get(s, ("",))[0] != "hold"}, news)
-            state["readings"] = {s: self._reading(s, r, *said[s]) for s, r in found.items()}
+            state["readings"] = {s: self._reading(s, r, *said[s]) for s, r in found.items()} | {s: self._unread(s, candle) for s in await self._offered() if s not in found}
             state["checked_at"] = utcnow().isoformat()
             held = sum(t.status == "open" for t in (await self._load(user_id))[1])
-            moved = [s.split("/")[0] for k, s, _ in news if k == "buy"]
+            moved = [label(s) for k, s, _ in news if k == "buy"]
             state["headline"] = (
                 f"Acaba de abrir {', '.join(moved)}." if moved
                 else f"Tiene {held} {'operación abierta' if held == 1 else 'operaciones abiertas'} y las vigila cada 2 segundos." if held
@@ -286,15 +344,15 @@ class GoalService(PracticeService):
             risk = await db.get(RiskSettings, c.user_id)
         way, said = ways.WAYS[state.get("way", 0)], {}
         clear = {s: max(len(r["up"]), len(r["down"])) for s, r in found.items()}
-        own = {s: way.side(len(r["up"]), len(r["down"]), state["top"]) for s, r in found.items()}
+        own = {s: way.side(len(r["up"]), len(r["down"]), state["top_tokens" if is_token(s) else "top"]) for s, r in found.items()}
         trial = {s: 0 if clear[s] < TRIAL_CHECKS else 1 if len(r["up"]) >= len(r["down"]) else -1 for s, r in found.items()}
         for sides, most, size in ((own, ways.POSITIONS, 1.0), (trial, TRIALS, TRIAL_SIZE)):  # primero las suyas y después las de prueba
             count = {s: len(found[s]["up" if side > 0 else "down"]) if side else 0 for s, side in sides.items()}
             for symbol in sorted(found, key=lambda s: (-count[s], -sides[s] * found[s]["momentum"])):
                 r = found[symbol]
                 trades = (await self._load(c.user_id))[1]
-                if said.get(symbol, ("",))[0] == "buy":
-                    continue
+                if said.get(symbol, ("",))[0] == "buy" or (symbol in said and not sides[symbol]):
+                    continue  # ya ha entrado, o ya se dijo por qué no y tampoco sirve de prueba
                 if not sides[symbol]:
                     why = f"cumple {len(r['up'])} de 4 al alza y {len(r['down'])} de 4 a la baja, y ahora pide {way.text}"
                 elif off := self._off(c, risk):
@@ -319,19 +377,24 @@ class GoalService(PracticeService):
         m, far = self._money(c, trades), rules.stop_distance(r["move"])
         if not m["fresh"]:
             return "falta un precio reciente de lo que ya tiene", ""
+        if m["equity"] >= GOAL:
+            return "ya ha llegado a su objetivo y está cerrando lo que tiene", ""
         value = m["equity"] * ways.LEVERAGE / ways.POSITIONS * size
         if value < rules.MIN_ORDER:
             return "no le queda dinero suficiente", ""
         checks = r["up" if side > 0 else "down"]
         book = await self._market.order_book(symbol)
+        fee = fee_of(symbol)
         qty = _dec(value / float((book.asks if side > 0 else book.bids)[0][0]))
-        fill = simulate_fill(book, "buy" if side > 0 else "sell", qty, FEE_PCT, SLIPPAGE_BPS)
+        fill = simulate_fill(book, "buy" if side > 0 else "sell", qty, fee, SLIPPAGE_BPS)
+        if is_token(symbol) and fill.cost_pct() > DEAR:
+            return "ahora mismo hay demasiada diferencia entre su precio de compra y el de venta", ""
         price = float(fill.price)
         moved, stop = price * float(qty), price * (1 - side * far)
         text = (
-            f"{'Apuesta de prueba, a mitad de tamaño. ' if size < 1 else ''}Abre {symbol} {WORDS[side]}, moviendo {_n(moved)} {self._currency}: gana unos {_n(moved / 100)} por cada 1 % que {'suba' if side > 0 else 'baje'}, y pierde lo mismo al revés. "
+            f"{'Apuesta de prueba, a mitad de tamaño. ' if size < 1 else ''}Abre {f'{label(symbol)} ({symbol})' if is_token(symbol) else symbol} {WORDS[side]}, moviendo {_n(moved)} {self._currency}: gana unos {_n(moved / 100)} por cada 1 % que {'suba' if side > 0 else 'baje'}, y pierde lo mismo al revés. "
             f"Cumple {len(checks)} de 4 condiciones. Cerrará si {'baja' if side > 0 else 'sube'} hasta {price_text(stop)}, y entonces perdería unos "
-            f"{_n(moved * (far + 2 * FEE_PCT / 100))} {self._currency}."
+            f"{_n(moved * (far + 2 * fee / 100))} {self._currency}."
         )
         context = await self._context(symbol)
         async with self._sessions() as db:
@@ -348,7 +411,12 @@ class GoalService(PracticeService):
             await self._market.refresh_quotes([symbol])
         return "", text
 
+    def _unread(self, symbol: str, candle: int) -> dict:
+        shut = self._shut(symbol) or not weekday(candle)
+        text = "La bolsa está cerrada. La revisará cuando abra." if shut else "Todavía no hay datos suficientes para valorarla."
+        return {"symbol": symbol, "up": 0, "down": 0, "action": "closed" if shut else "none", "text": text, "price": None, "checks": [], "name": label(symbol)}
+
     @staticmethod
     def _reading(symbol: str, r: dict, action: str, text: str) -> dict:
         up = len(r["up"]) >= len(r["down"])
-        return PracticeService._reading(symbol, r, action, text) | {"checks": [TEXTS[k][0 if up else 1] for k in r["up" if up else "down"]]}
+        return PracticeService._reading(symbol, r, action, text) | {"checks": [TEXTS[k][0 if up else 1] for k in r["up" if up else "down"]], "name": label(symbol) if is_token(symbol) else None}

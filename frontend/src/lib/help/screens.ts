@@ -191,7 +191,7 @@ export const SCREENS: Record<string, ScreenHelp> = {
   },
   "/bot": {
     name: "Bot automático",
-    what: "Cuatro programas que operan solos, siempre con dinero ficticio, tanto si los precios suben como si bajan. «Objetivo grande» apuesta muy fuerte para intentar pasar de 500 a 4.000. «Sin apalancar» y «Apalancado» miran velas de un día y siguen las mismas reglas, pero el segundo mueve más dinero del que pone. El de prácticas mira velas de una hora y opera más, para coger experiencia.",
+    what: "Cuatro programas que operan solos, siempre con dinero ficticio, tanto si los precios suben como si bajan. «Objetivo grande» apuesta muy fuerte para intentar pasar de 500 a 4.000, con criptomonedas y también con acciones como Nvidia o SpaceX, fondos de Wall Street y oro. «Sin apalancar» y «Apalancado» miran velas de un día y siguen las mismas reglas, pero el segundo mueve más dinero del que pone. El de prácticas mira velas de una hora y opera más, para coger experiencia.",
     steps: [
       "Arriba eliges qué bot quieres ver y comparas cuánto dinero tiene cada uno.",
       "En «Objetivo grande», la barra dice cuánto le falta. Si se queda casi sin nada, empieza otro intento con 500 nuevos y conserva lo que ha aprendido.",
