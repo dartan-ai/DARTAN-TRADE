@@ -6,8 +6,8 @@ import { Diary, Side } from "@/components/bot/shared";
 import { LivePrice } from "@/components/market";
 import { Button, Confirm, cx, Empty, Field, Notice, Panel, Stat, Toggle } from "@/components/ui";
 import { api, useAction } from "@/lib/api";
-import { ago, dateTime, editable, money, num, parseDecimal, pct, price, shortDateTime, tone } from "@/lib/format";
-import type { LessonGroup, LessonGroups, PracticeView } from "@/lib/types";
+import { ago, base, dateTime, editable, money, num, parseDecimal, pct, price, shortDateTime, tone } from "@/lib/format";
+import type { LessonGroup, LessonGroups, PracticeView, SideReading } from "@/lib/types";
 
 const REFRESH = ["practice"];
 const ENOUGH = 100; // con menos operaciones no se enseñan conclusiones
@@ -75,13 +75,13 @@ export function OpenTrades({ b }: { b: Pick<PracticeView, "open"> }) {
 }
 
 export function Notebook({ groups }: { groups: LessonGroups }) {
-  const { total, kind, side, clear, coin } = groups;
+  const { total, kind, market, side, clear, coin } = groups;
   const rows = (title: string, groups: LessonGroup[]) => (
     <tbody>
       <tr><th colSpan={4} className="pt-4! text-left font-medium text-ink!">{title}</th></tr>
       {groups.map((g) => (
         <tr key={g.name}>
-          <td className="whitespace-normal! text-soft">{g.name.split("/")[0]}</td>
+          <td className="whitespace-normal! text-soft">{base(g.name)}</td>
           <td className="num">{g.trades}</td>
           <td className="num">{pct((g.wins / g.trades) * 100, false, 0)}</td>
           <td className={cx("num font-medium", tone(g.pnl))}>{money(g.pnl, true)}</td>
@@ -102,9 +102,10 @@ export function Notebook({ groups }: { groups: LessonGroups }) {
             <table className="grid-table table-fixed">
               <thead><tr><th className="w-2/5" /><th className="num">Cerradas</th><th className="num">Aciertos</th><th className="num">Resultado</th></tr></thead>
               {kind && rows("Según el tipo de apuesta", kind)}
+              {market && rows("Según el mercado", market)}
               {rows("Según la dirección", side)}
               {rows("Según lo claro que lo veía", clear)}
-              {rows("Según la criptomoneda", coin)}
+              {rows(market ? "Según lo que operó" : "Según la criptomoneda", coin)}
             </table>
           </div>
         </>
@@ -157,19 +158,20 @@ export function ClosedTrades({ b }: { b: Pick<PracticeView, "closed"> }) {
   );
 }
 
-export function Watching({ b, title, needed }: { b: Pick<PracticeView, "readings" | "enabled">; title: string; needed: number }) {
-  const strength = (r: PracticeView["readings"][number]) => Math.max(r.up, r.down);
+export function Watching({ b, title, needed }: { b: { readings: SideReading[]; enabled: boolean }; title: string; needed: number }) {
+  const strength = (r: SideReading) => Math.max(r.up, r.down);
   return (
     <Panel title={title} flush>
-      {!b.readings.length ? <Empty>{b.enabled ? "La primera revisión está en marcha." : "Enciéndelo para ver qué opina de cada criptomoneda."}</Empty> : (
+      {!b.readings.length ? <Empty>{b.enabled ? "La primera revisión está en marcha." : "Enciéndelo para ver qué opina de cada una."}</Empty> : (
         <ul>
           {[...b.readings].sort((x, y) => strength(y) - strength(x)).map((r) => (
             <li key={r.symbol} className="border-b border-line/60 last:border-b-0">
               <details>
                 <summary className="flex min-h-12 list-none items-center gap-3 px-4 py-2 hover:bg-raised/60 lg:px-5 [&::-webkit-details-marker]:hidden">
                   <span className="w-20 shrink-0"><AssetName symbol={r.symbol} short /></span>
-                  <span className={cx("ml-auto text-sm font-medium", strength(r) < needed ? "text-soft" : r.up >= r.down ? "text-up" : "text-down")}>
-                    {strength(r) < needed ? "Sin dirección clara" : r.up >= r.down ? `Subiendo, ${r.up} de 4` : `Bajando, ${r.down} de 4`}
+                  {r.name && <span className="min-w-0 truncate text-sm text-soft">{r.name}</span>}
+                  <span className={cx("ml-auto shrink-0 text-sm font-medium", strength(r) < needed ? "text-soft" : r.up >= r.down ? "text-up" : "text-down")}>
+                    {r.action === "closed" ? "Bolsa cerrada" : r.action === "none" ? "Faltan datos" : strength(r) < needed ? "Sin dirección clara" : r.up >= r.down ? `Subiendo, ${r.up} de 4` : `Bajando, ${r.down} de 4`}
                   </span>
                 </summary>
                 <div className="space-y-2 px-4 pb-4 text-sm lg:px-5">

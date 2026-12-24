@@ -81,7 +81,7 @@ function Learned({ b }: { b: GoalView }) {
         <p className="text-sm text-soft">Ahora, para entrar, pide:</p>
         <p className="font-semibold">{b.way}.</p>
         <p className="text-sm text-soft">
-          {b.changes.length === 0 ? "Todavía no ha cambiado su forma de entrar." : `La ha cambiado ${b.changes.length} ${b.changes.length === 1 ? "vez" : "veces"}.`} Cada 4 horas la compara con otras 17 usando los últimos 90 días de precios. Solo la cambia si otra gana dos veces seguidas y con operaciones suficientes. Además hace hasta 2 apuestas de prueba, a mitad de tamaño, donde esa forma no entraría.
+          Vale para las {b.markets > 0 ? `12 criptomonedas y para ${b.markets} acciones, fondos y metales. En estos últimos, el S&P 500 hace el papel de Bitcoin` : "criptomonedas"}. {b.changes.length === 0 ? "Todavía no ha cambiado su forma de entrar." : `La ha cambiado ${b.changes.length} ${b.changes.length === 1 ? "vez" : "veces"}.`} Cada 4 horas la compara con otras 17 usando los últimos 90 días de precios de las criptomonedas. De las acciones todavía no hay historia suficiente en Kraken para repasarlas aparte. Solo la cambia si otra gana dos veces seguidas y con operaciones suficientes. Además hace hasta 2 apuestas de prueba, a mitad de tamaño, donde esa forma no entraría.
         </p>
         {b.review && <p className="text-sm"><span className="text-soft">Último repaso, {shortDateTime(b.review.at)}: </span>{b.review.text}</p>}
       </div>
@@ -147,7 +147,7 @@ function Odds({ b }: { b: GoalView }) {
         ))}
       </ul>
       <p className="mt-4 text-sm text-soft">
-        Los que llegaron tardaron unos {now.days} días. En {periods.slice(0, -1).map((p) => `${p.name} llegó ${p.reach} de cada 100 y lo perdió casi todo ${p.ruin}`).join("; en ")}. Son pruebas con {groups} grupos de 12 criptomonedas. Lo normal es que pierda.
+        Los que llegaron tardaron unos {now.days} días. En {periods.slice(0, -1).map((p) => `${p.name} llegó ${p.reach} de cada 100 y lo perdió casi todo ${p.ruin}`).join("; en ")}. Son pruebas con {groups} grupos de 12 criptomonedas y 12 acciones o fondos. Solo con criptomonedas llegó 9 desde 2024: añadir acciones reparte más, pero no ha demostrado que gane más. Lo normal es que pierda.
       </p>
     </Panel>
   );
@@ -188,7 +188,7 @@ export function Goal({ b }: { b: GoalView }) {
         <Watching b={b} title="Qué vio en la última revisión" needed={Number(b.way[0])} />
         <Panel title="Diario" flush><Diary b={b} /></Panel>
         <ClosedTrades b={b} />
-        <p className="text-xs text-faint">Todo es una simulación: no hay ningún exchange conectado. Mira velas de 4 horas, mueve hasta 5 veces lo que tiene, y hasta 6,7 con las apuestas de prueba, y no tiene tope de pérdida diaria. Paga un {pct(b.fee_pct, false)} de comisión sobre lo movido al abrir y al cerrar. Los límites de pérdida se vigilan cada 2 segundos, solo mientras el PC está encendido con la aplicación en marcha.</p>
+        <p className="text-xs text-faint">Todo es una simulación: no hay ningún exchange conectado. Mira velas de 4 horas, mueve hasta 5 veces lo que tiene, y hasta 6,7 con las apuestas de prueba, y no tiene tope de pérdida diaria. Paga un {pct(b.fee_pct, false)} de comisión sobre lo movido al abrir y al cerrar, y un {pct(b.fee_tokens_pct, false)} en acciones, fondos y metales, que solo puede abrir y cerrar con la bolsa abierta. Los límites de pérdida se vigilan cada 2 segundos, solo mientras el PC está encendido con la aplicación en marcha.</p>
       </div>
     </div>
   );
