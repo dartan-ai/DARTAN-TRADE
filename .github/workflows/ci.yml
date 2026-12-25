@@ -79,6 +79,10 @@ jobs:
           Invoke-RestMethod http://localhost:55055/api/auth/setup -Method Post -ContentType application/json -Body '{"username":"prueba","password":"clave-de-prueba-1"}'
       - name: Se recupera sola si se cae
         run: |
+          # Lo crea Windows: así sobrevive si se cierra la aplicación desde la que se arrancó.
+          $v = Get-Content .local/procesos.json -Raw | ConvertFrom-Json | ForEach-Object { $_ } | Where-Object { $_.nombre -eq "vigilante" }
+          $padre = (Get-Process -Id (Get-CimInstance Win32_Process -Filter "ProcessId=$($v.id)").ParentProcessId).ProcessName
+          if ($padre -ne "WmiPrvSE") { throw "El vigilante cuelga de $padre" }
           foreach ($n in "api", "web") {
             $p = Get-Content .local/procesos.json -Raw | ConvertFrom-Json | ForEach-Object { $_ } | Where-Object { $_.nombre -eq $n }
             taskkill.exe /PID $p.id /T /F

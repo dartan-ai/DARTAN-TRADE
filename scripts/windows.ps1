@@ -28,6 +28,7 @@ $Tailscale = Join-Path $env:ProgramFiles "Tailscale\tailscale.exe"
 $Enlace = Join-Path $Estado "enlace"
 $ProgramaEnlace = Join-Path $Enlace "enlace.exe"
 $Copias = Join-Path $Backend "backups"
+$Entorno = Join-Path $Estado "entorno.json"
 $Acceso = Join-Path ([Environment]::GetFolderPath("Startup")) "DARTAN TRADE.lnk"
 
 function Invoke-Paso([string]$Texto, [scriptblock]$Orden) {
@@ -46,30 +47,63 @@ function Invoke-SiCambia([string]$Nombre, [string]$Valor, [scriptblock]$Paso) {
 
 function Stop-Dartan {
     if (-not (Test-Path $Procesos)) { return }
-    foreach ($p in @(Get-Content $Procesos -Raw | ConvertFrom-Json | ForEach-Object { $_ })) {
+    $lista = @(Get-Content $Procesos -Raw | ConvertFrom-Json | ForEach-Object { $_ })
+    foreach ($p in $lista) {
         # Windows reutiliza los identificadores: la hora de inicio confirma que es el nuestro.
         if (Get-Vivo $p) { taskkill.exe /PID $p.id /T /F | Out-Null }
     }
+    # Hasta que no se cierran del todo, no sueltan los puertos.
+    for ($i = 0; $i -lt 20 -and @($lista | Where-Object { Get-Vivo $_ }); $i++) { Start-Sleep -Milliseconds 500 }
     Remove-Item $Procesos
 }
 
-function Start-Servicio([string]$Nombre, [string]$Programa, [string[]]$Argumentos, [string]$Carpeta) {
-    # Windows vacía estos registros al arrancar: los de antes explican por qué se paró.
+# Windows vacía estos registros al arrancar: los de antes explican por qué se paró.
+function Save-Registros([string]$Nombre) {
     foreach ($r in $Nombre, "$Nombre-errores") {
         if (Test-Path "$Estado\$r.log") { Copy-Item "$Estado\$r.log" "$Estado\$r-anterior.log" -Force }
     }
+}
+
+function Start-Servicio([string]$Nombre, [string]$Programa, [string[]]$Argumentos, [string]$Carpeta) {
+    Save-Registros $Nombre
     $p = Start-Process $Programa -ArgumentList $Argumentos -WorkingDirectory $Carpeta -WindowStyle Hidden -PassThru `
         -RedirectStandardOutput (Join-Path $Estado "$Nombre.log") -RedirectStandardError (Join-Path $Estado "$Nombre-errores.log")
     [pscustomobject]@{ nombre = $Nombre; id = $p.Id; inicio = $p.StartTime.Ticks.ToString(); programa = $Programa; argumentos = $Argumentos; carpeta = $Carpeta }
 }
 
+# Lo crea Windows, no este programa. Si se arrancó desde otra aplicación y esa se cierra o se actualiza, se lleva
+# por delante la API y la web, pero no al vigilante, que las vuelve a poner en marcha.
+function Start-Vigilante {
+    # Un proceso creado así no hereda las variables: las lee de aquí.
+    $variables = @{}
+    Get-ChildItem env: | Where-Object { $_.Name -like "DARTAN_*" -or $_.Name -in "BACKEND_URL", "PYTHONUTF8", "Path" } | ForEach-Object { $variables[$_.Name] = $_.Value }
+    ConvertTo-Json $variables | Set-Content $Entorno -Encoding UTF8
+    $argumentos = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "`"$Raiz\scripts\windows.ps1`"", "vigilar")
+    try {
+        Save-Registros "vigilante"
+        $orden = "cmd.exe /d /c `"powershell.exe $($argumentos -join ' ') > `"$Estado\vigilante.log`" 2> `"$Estado\vigilante-errores.log`"`""
+        $oculta = New-CimInstance -ClassName Win32_ProcessStartup -Namespace root/cimv2 -ClientOnly -Property @{ ShowWindow = [uint16]0 }
+        $nuevo = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $orden; CurrentDirectory = $Raiz; ProcessStartupInformation = $oculta }
+        if ($nuevo.ReturnValue -ne 0) { throw "Windows ha respondido $($nuevo.ReturnValue)" }
+        $p = Get-Process -Id $nuevo.ProcessId
+        [pscustomobject]@{ nombre = "vigilante"; id = $p.Id; inicio = $p.StartTime.Ticks.ToString() }
+    } catch {
+        Write-Host "El vigilante no se ha podido arrancar aparte: $($_.Exception.Message)"
+        Start-Servicio "vigilante" "powershell.exe" $argumentos $Raiz
+    }
+}
+
 function Get-Vivo($Servicio) {
     $vivo = Get-Process -Id $Servicio.id -ErrorAction SilentlyContinue
-    if ($vivo -and $vivo.StartTime.Ticks.ToString() -eq $Servicio.inicio) { $vivo }
+    # Mientras se cierra sigue en la lista, pero ya sin hora de inicio.
+    if ($vivo -and $vivo.StartTime -and $vivo.StartTime.Ticks.ToString() -eq $Servicio.inicio) { $vivo }
 }
 
 # Cada 30 segundos comprueba que todo sigue en marcha. Si la aplicación no contesta en unos 2 minutos, también la reinicia.
 function Watch-Dartan {
+    if (Test-Path $Entorno) {
+        (Get-Content $Entorno -Raw -Encoding UTF8 | ConvertFrom-Json).PSObject.Properties | ForEach-Object { Set-Item "env:$($_.Name)" $_.Value }
+    }
     Add-Type -Namespace Dartan -Name Energia -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint f);'
     [Dartan.Energia]::SetThreadExecutionState([uint32]"0x80000001") | Out-Null  # sin suspender el PC; la pantalla sí se apaga
     $fallos = 0
@@ -369,7 +403,7 @@ try {
         ConvertTo-Json $lista -Depth 4 | Set-Content $Procesos
     }
     # El primero de la lista: al parar, tiene que caer antes que lo que vigila.
-    $lista = @(Start-Servicio "vigilante" "powershell.exe" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "`"$Raiz\scripts\windows.ps1`"", "vigilar") $Raiz) + $lista
+    $lista = @(Start-Vigilante) + $lista
     ConvertTo-Json $lista -Depth 4 | Set-Content $Procesos
     Set-Content $Modo $(if ($Movil) { "movil" } else { "pc" })
     Write-Host "DARTAN TRADE está en marcha en $Url"
