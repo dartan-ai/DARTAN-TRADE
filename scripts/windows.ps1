@@ -47,10 +47,13 @@ function Invoke-SiCambia([string]$Nombre, [string]$Valor, [scriptblock]$Paso) {
 
 function Stop-Dartan {
     if (-not (Test-Path $Procesos)) { return }
-    foreach ($p in @(Get-Content $Procesos -Raw | ConvertFrom-Json | ForEach-Object { $_ })) {
+    $lista = @(Get-Content $Procesos -Raw | ConvertFrom-Json | ForEach-Object { $_ })
+    foreach ($p in $lista) {
         # Windows reutiliza los identificadores: la hora de inicio confirma que es el nuestro.
         if (Get-Vivo $p) { taskkill.exe /PID $p.id /T /F | Out-Null }
     }
+    # Hasta que no se cierran del todo, no sueltan los puertos.
+    for ($i = 0; $i -lt 20 -and @($lista | Where-Object { Get-Vivo $_ }); $i++) { Start-Sleep -Milliseconds 500 }
     Remove-Item $Procesos
 }
 
@@ -92,7 +95,8 @@ function Start-Vigilante {
 
 function Get-Vivo($Servicio) {
     $vivo = Get-Process -Id $Servicio.id -ErrorAction SilentlyContinue
-    if ($vivo -and $vivo.StartTime.Ticks.ToString() -eq $Servicio.inicio) { $vivo }
+    # Mientras se cierra sigue en la lista, pero ya sin hora de inicio.
+    if ($vivo -and $vivo.StartTime -and $vivo.StartTime.Ticks.ToString() -eq $Servicio.inicio) { $vivo }
 }
 
 # Cada 30 segundos comprueba que todo sigue en marcha. Si la aplicación no contesta en unos 2 minutos, también la reinicia.
