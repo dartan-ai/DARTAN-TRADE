@@ -7,73 +7,73 @@
     "periods": [
      {
       "name": "2022 y 2023",
-      "middle": 230,
-      "low": 178,
-      "high": 305,
+      "middle": 120,
+      "low": 84,
+      "high": 164,
       "lost_pct": 100,
       "ruined_pct": 0,
       "reached_pct": 0,
-      "trades_day": 10
+      "trades_day": 38
      },
      {
       "name": "2024 y 2025",
-      "middle": 235,
-      "low": 169,
-      "high": 360,
-      "lost_pct": 96,
-      "ruined_pct": 0,
+      "middle": 115,
+      "low": 70,
+      "high": 259,
+      "lost_pct": 99,
+      "ruined_pct": 1,
       "reached_pct": 0,
-      "trades_day": 12
+      "trades_day": 36
      },
      {
       "name": "2026",
-      "middle": 288,
-      "low": 220,
-      "high": 353,
+      "middle": 107,
+      "low": 81,
+      "high": 197,
       "lost_pct": 100,
       "ruined_pct": 0,
       "reached_pct": 0,
-      "trades_day": 9
+      "trades_day": 37
      }
     ]
    }
   ]
  },
  "leverage": {
-  "accounts": 345,
+  "accounts": 1035,
   "levels": [
    {
     "leverage": 2,
     "periods": [
      {
       "name": "2022 y 2023",
-      "middle": 385,
-      "low": 310,
-      "high": 559,
-      "lost_pct": 79,
+      "middle": 398,
+      "low": 311,
+      "high": 545,
+      "lost_pct": 82,
       "ruined_pct": 0,
       "reached_pct": 0,
-      "trades_day": 6
+      "trades_day": 12
      },
      {
       "name": "2024 y 2025",
-      "middle": 362,
-      "low": 267,
-      "high": 786,
+      "middle": 370,
+      "low": 284,
+      "high": 724,
       "lost_pct": 86,
       "ruined_pct": 0,
       "reached_pct": 0,
-      "trades_day": 7
+      "trades_day": 13
      },
      {
       "name": "2026",
-      "middle": 368,
-      "low": 280,
-      "high": 456,
-      "lost_pct": 98,
+      "middle": 380,
+      "low": 260,
+      "high": 526,
+      "lost_pct": 82,
       "ruined_pct": 0,
       "reached_pct": 0,
-      "trades_day": 7
+      "trades_day": 13
      }
     ]
    },
@@ -82,33 +82,33 @@
     "periods": [
      {
       "name": "2022 y 2023",
-      "middle": 321,
-      "low": 235,
-      "high": 553,
-      "lost_pct": 84,
+      "middle": 344,
+      "low": 239,
+      "high": 530,
+      "lost_pct": 87,
       "ruined_pct": 0,
       "reached_pct": 0,
-      "trades_day": 6
+      "trades_day": 12
      },
      {
       "name": "2024 y 2025",
-      "middle": 291,
-      "low": 180,
-      "high": 860,
+      "middle": 306,
+      "low": 206,
+      "high": 786,
       "lost_pct": 86,
       "ruined_pct": 0,
       "reached_pct": 0,
-      "trades_day": 7
+      "trades_day": 13
      },
      {
       "name": "2026",
-      "middle": 303,
-      "low": 204,
-      "high": 409,
-      "lost_pct": 100,
+      "middle": 323,
+      "low": 184,
+      "high": 515,
+      "lost_pct": 83,
       "ruined_pct": 0,
       "reached_pct": 0,
-      "trades_day": 7
+      "trades_day": 13
      }
     ]
    },
@@ -117,33 +117,33 @@
     "periods": [
      {
       "name": "2022 y 2023",
-      "middle": 208,
-      "low": 125,
-      "high": 484,
-      "lost_pct": 90,
+      "middle": 235,
+      "low": 129,
+      "high": 469,
+      "lost_pct": 92,
       "ruined_pct": 0,
       "reached_pct": 0,
-      "trades_day": 6
+      "trades_day": 12
      },
      {
       "name": "2024 y 2025",
-      "middle": 177,
-      "low": 75,
-      "high": 907,
+      "middle": 204,
+      "low": 100,
+      "high": 842,
       "lost_pct": 87,
-      "ruined_pct": 3,
+      "ruined_pct": 1,
       "reached_pct": 0,
-      "trades_day": 7
+      "trades_day": 13
      },
      {
       "name": "2026",
-      "middle": 183,
-      "low": 102,
-      "high": 296,
-      "lost_pct": 100,
+      "middle": 220,
+      "low": 92,
+      "high": 462,
+      "lost_pct": 98,
       "ruined_pct": 0,
       "reached_pct": 0,
-      "trades_day": 7
+      "trades_day": 13
      }
     ]
    }
@@ -157,33 +157,33 @@
     "periods": [
      {
       "name": "2022 y 2023",
-      "middle": 451,
-      "low": 383,
-      "high": 550,
-      "lost_pct": 75,
+      "middle": 457,
+      "low": 384,
+      "high": 529,
+      "lost_pct": 79,
       "ruined_pct": 0,
       "reached_pct": 0,
-      "trades_day": 4
+      "trades_day": 6
      },
      {
       "name": "2024 y 2025",
-      "middle": 422,
-      "low": 331,
-      "high": 766,
-      "lost_pct": 82,
+      "middle": 445,
+      "low": 377,
+      "high": 818,
+      "lost_pct": 76,
       "ruined_pct": 0,
       "reached_pct": 0,
-      "trades_day": 5
+      "trades_day": 6
      },
      {
       "name": "2026",
-      "middle": 415,
-      "low": 351,
-      "high": 492,
-      "lost_pct": 91,
+      "middle": 450,
+      "low": 378,
+      "high": 532,
+      "lost_pct": 75,
       "ruined_pct": 0,
       "reached_pct": 0,
-      "trades_day": 5
+      "trades_day": 6
      }
     ]
    }

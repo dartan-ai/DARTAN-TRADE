@@ -110,7 +110,7 @@ function Learning({ b }: { b: BotView }) {
     <Panel title="Qué ha aprendido y qué ha cambiado" aside={trades > 0 ? `${trades} ${trades === 1 ? "operación" : "operaciones"}, ganó en ${wins}` : undefined} flush>
       <p className="max-w-[80ch] p-4 text-sm lg:px-5">
         {ai
-          ? "Cada vez que cierra una operación compara lo que esperaba con lo que ha pasado. Si le ha ido peor, la próxima vez espera menos de esa moneda y puede dejarla pasar. Si le ha ido mejor, la elige antes. Lo reciente cuenta más, y no lo olvida al empezar otro intento."
+          ? "Cada vez que cierra una operación compara lo que esperaba con lo que ha pasado. Si le ha ido peor, la próxima vez espera menos de esa moneda, la deja para el final y, si espera perder demasiado, pone solo la cuarta parte. Si le ha ido mejor, la elige antes. Lo reciente cuenta más, y no lo olvida al empezar otro intento."
           : "Cada vez que vende apunta cómo le ha ido con ese activo. Si gana, la próxima vez pone más dinero en él. Si pierde, pone menos. No lo olvida al empezar otro intento."}
       </p>
       {!trades ? <Empty>Todavía no ha cerrado ninguna. Aquí verás qué cambia con la primera.</Empty> : (

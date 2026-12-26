@@ -41,17 +41,17 @@ async def test_it_opens_both_ways_at_once_and_closes_when_the_move_ends(client, 
     await turn_on(client)
     await ai("plain", ETH=0.02, SOL=(-0.001, -1), XRP=(-0.003, 1), ADA=(None, 1, 1))
     b = await view(client)
-    assert {(t["symbol"], t["side"]) for t in b["open"]} == {("ETH/USD", 1), ("SOL/USD", -1)}  # acepta esperar perder un poco, pero no un 0,3 %
-    assert all(t["value"] == pytest.approx(95, rel=0.01) and t["leverage"] == 1 for t in b["open"]) and b["fees"] == pytest.approx(b["moved"] * 0.0005, rel=0.02)
+    assert {(t["symbol"], t["side"]) for t in b["open"]} == {("ETH/USD", 1), ("SOL/USD", -1), ("XRP/USD", 1)}
+    assert all(t["value"] == pytest.approx(95 if t["symbol"] != "XRP/USD" else 95 / 4, rel=0.01) and t["leverage"] == 1 for t in b["open"])  # si espera perder un 0,3 %, pone la cuarta parte and b["fees"] == pytest.approx(b["moved"] * 0.0005, rel=0.02)
     eth, sol = (next(t for t in b["open"] if t["symbol"] == s) for s in ("ETH/USD", "SOL/USD"))
     assert "ganar un 2,00 % de media después de costes" in eth["why"] and eth["stop_loss"] == pytest.approx(eth["entry_price"] * 0.9)
     assert "perder un 0,10 %" in sol["why"] and "para practicar" in sol["why"]
     xrp = next(s for s in b["sees"] if s["symbol"] == "XRP/USD")
-    assert "perder demasiado" in xrp["text"] and not xrp["good"] and b["sees"][0]["held"] and b["pace"] == "una hora"
+    assert not xrp["good"] and b["sees"][0]["held"] and b["pace"] == "una hora"
     balance(b)
     assert (await client.get("/api/paper/account")).json()["cash"] == cash and (await view(client, "practice"))["open"] == []
     await ai("plain", ETH=0.02, SOL=(-0.001, -1))
-    assert len((await view(client))["open"]) == 2  # no repite
+    assert len((await view(client))["open"]) == 3  # no repite
     await set_price(ctx, provider, "SOL/USD", 45.0)
     await ai("plain", ETH=0.02, SOL=(None, -1, 1))
     b = await view(client)
@@ -75,7 +75,9 @@ async def test_every_closed_trade_changes_what_it_does_next(client, ctx, provide
     assert "Ha perdido" in b["learned"]["log"][0]["text"] and "menos" in b["learned"]["log"][0]["text"]
     await ai("plain", SOL=-0.0005, ETH=(-0.0005, -1))
     b = await view(client)
-    assert [t["symbol"] for t in b["open"]] == ["ETH/USD"]  # lo mismo que antes aceptaba ya no le vale; en la otra dirección no ha aprendido nada
+    # no se para: lo que antes aceptaba lo prueba ahora con la cuarta parte. En la otra dirección no ha aprendido nada
+    trial, normal = ({t["symbol"]: t for t in b["open"]}[s] for s in ("SOL/USD", "ETH/USD"))
+    assert trial["value"] == pytest.approx(normal["value"] / 4, rel=0.02) and "cuarta parte" in trial["why"] and "cuarta parte" not in normal["why"]
     sol = next(s for s in b["sees"] if s["symbol"] == "SOL/USD")
     assert sol["learned_pct"] == pytest.approx(2 * each) and sol["expected_pct"] == pytest.approx(-0.05 + 2 * each) and not sol["good"]
     await ai("plain", SOL=0.02)

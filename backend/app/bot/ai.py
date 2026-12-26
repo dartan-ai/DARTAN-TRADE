@@ -1,7 +1,7 @@
 """Los bots que opera la IA: al alza y a la baja, en 12 criptomonedas y en cualquier segundo.
 
 La IA dice cuánto espera ganar en cada ocasión y cada bot lo corrige con lo que le ha pasado a él (learn.py). Llenan sus
-huecos con lo mejor que hay en cada momento, sin esperar, y salen en cuanto el movimiento se acaba o llega a su límite de
+huecos con lo mejor que hay en cada momento, sin esperar (con poco dinero si esperan perder), y salen en cuanto el movimiento se acaba o llega a su límite de
 pérdida. En las pruebas operar tanto pierde dinero: es lo que se eligió para que practiquen. docs/BOT-MAS-ACTIVOS.md.
 """
 
@@ -47,6 +47,7 @@ from app.paper.execution import simulate_fill
 EVIDENCE = json.loads((Path(__file__).parent / "quick_tests.json").read_text(encoding="utf-8"))
 AGAIN = 300  # segundos antes de volver a entrar en la misma moneda
 PACES = {"15m": "15 minutos", "1h": "una hora"}
+TRIAL = 0.25  # parte de una operación normal que pone cuando espera perder demasiado
 SPARE = 0.95  # sin dinero prestado deja algo libre para las comisiones
 
 
@@ -61,7 +62,7 @@ class AiService(SimService):
     TEXTS, HOW = rules.CHECKS, "ia activa"
     SLOTS = 8  # operaciones a la vez
     PACE: ClassVar[str]  # tamaño de las velas que mira
-    LEAST_HOPE = -0.002  # entra aunque espere perder un poco: sin operar no aprende
+    LEAST_HOPE = -0.002  # por debajo entra con menos dinero, no se para: sin operar no aprende
 
     def __init__(self, sessions, market, alerts, currency: str, sight: Sight) -> None:
         super().__init__(sessions, market, alerts, currency)
@@ -111,7 +112,7 @@ class AiService(SimService):
         elif hope is None:
             text = "No hay un movimiento claro en ninguna dirección."
         elif not good:
-            text = f"Se mueve {WORDS[side]}, pero espera perder demasiado en ocasiones así."
+            text = f"Se mueve {WORDS[side]}, pero espera perder demasiado en ocasiones así. Si le sobra un hueco, entra con la cuarta parte, para seguir aprendiendo."
         elif used >= self.SLOTS:
             text = f"Entraría {WORDS[side]}, pero ya tiene todas sus operaciones ocupadas. Va por orden, de la que más espera a la que menos."
         else:
@@ -128,7 +129,7 @@ class AiService(SimService):
         if not self._sight.current():
             return "Está cargando los últimos precios. Tarda un par de minutos."
         if not n:
-            return "Ahora no tiene nada abierto. Entra en cuanto vea un movimiento en el que no espere perder demasiado."
+            return "Ahora no tiene nada abierto. Entra en cuanto vea un movimiento claro en alguna moneda."
         rest = " En cuanto cierre una, entra en la siguiente mejor." if n >= self.SLOTS else " Llena las que faltan en cuanto vea otra ocasión."
         return f"Tiene {plural(n, 'operación abierta', 'operaciones abiertas')} de {self.SLOTS} posibles.{rest}"
 
@@ -163,7 +164,7 @@ class AiService(SimService):
             risk = await db.get(RiskSettings, user_id)
         if self._off(c, risk) is None and not c.state.get("reached"):
             c, _ = await self._load(user_id)  # con lo que acaba de aprender al cerrar
-            best = {s: b for s, n in now.items() if (b := self._best(s, n, c.state.get("notebook", {}))) and b[1] + b[2] > self.LEAST_HOPE}
+            best = {s: b for s, n in now.items() if (b := self._best(s, n, c.state.get("notebook", {})))}
             for symbol in sorted(best, key=lambda s: -(best[s][1] + best[s][2])):
                 try:
                     if text := await self._enter(c, symbol, now[symbol], *best[symbol]):
@@ -184,6 +185,9 @@ class AiService(SimService):
         value = size(m["equity"], m["moved"], c.leverage, self.SLOTS)
         if not value:
             return ""
+        trial = expected + learned <= self.LEAST_HOPE
+        if trial:
+            value = max(MIN_ORDER, value * TRIAL)
         far = rules.stop_distance(n.snap.move)
         book = await self._market.order_book(symbol)
         qty = _dec(value / float((book.asks if side > 0 else book.bids)[0][0]))
@@ -193,7 +197,7 @@ class AiService(SimService):
         checks = n.snap.checks(side)
         puts = f", poniendo {_n(moved / c.leverage)} (x{c.leverage})" if c.leverage > 1 else ""
         text = (
-            f"Abre {symbol} {WORDS[side]} con {_n(moved)} {self._currency}{puts}: gana si {'sube' if side > 0 else 'baja'}. {self._why(expected, learned)} "
+            f"Abre {symbol} {WORDS[side]} con {_n(moved)} {self._currency}{puts}: gana si {'sube' if side > 0 else 'baja'}. {self._why(expected, learned, trial)} "
             f"Cumple {len(checks)} de {len(rules.CHECKS)} condiciones. "
             f"Cierra si {'baja' if side > 0 else 'sube'} hasta {price_text(stop)}, y entonces perdería unos {_n(moved * (far + 2 * FEE_PCT / 100))} {self._currency}."
         )
@@ -213,7 +217,7 @@ class AiService(SimService):
             await self._market.refresh_quotes([symbol])
         return text
 
-    def _why(self, expected: float, learned: float) -> str:
+    def _why(self, expected: float, learned: float, trial: bool) -> str:
         """Qué espera y cuánto de eso sale de lo que le ha pasado a él."""
 
         def words(x: float) -> str:
@@ -222,7 +226,7 @@ class AiService(SimService):
         text = f"En ocasiones parecidas, la IA calcula {words(expected)} de media después de costes"
         if abs(learned) >= 0.00005:
             text += f", y con lo que ha aprendido de sus operaciones espera {words(expected + learned)}"
-        return text + ("." if expected + learned > 0 else ". Entra igualmente, para practicar.")
+        return text + ("." if expected + learned > 0 else ". Entra solo con la cuarta parte de lo normal, para seguir aprendiendo." if trial else ". Entra igualmente, para practicar.")
 
 
 class PlainService(AiService):
