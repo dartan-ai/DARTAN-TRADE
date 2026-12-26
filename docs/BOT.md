@@ -74,3 +74,9 @@ En `.claude/skills`, de [wshobson/agents](https://github.com/wshobson/agents) (l
 
 - `backtesting-frameworks`: lista de sesgos con la que se repasó la medición (mirar al futuro, supervivencia, sobreajuste, costes).
 - `risk-metrics-calculation`: de aquí sale la idea de medir la suerte con simulaciones. Su ejemplo supone rendimientos con distribución normal y 252 días al año; aquí se mezclan días reales y el año tiene 365.
+
+Añadidas el 26/12/2026 desde skills.sh, sin cambios (licencia MIT; origen y huella en `skills-lock.json`):
+
+- `strategy-pivot-designer`, de tradermonty: cuándo dejar de ajustar una estrategia y qué formas distintas probar. Sus programas leen evaluaciones con el formato de otra skill, `backtest-expert`, que no está instalada; por eso fallan 3 de sus 86 pruebas. Hay que darle los datos en ese formato.
+- `mle-workflow`, de affaan-m: método para entrenar la IA, medirla con datos nuevos y volver atrás. Solo texto. No se instala nada de lo que recomienda de su propio paquete.
+- `mt5-robot-tester`, de tradermonty: prueba robots de MetaTrader 5 con precios pasados. Necesita Windows y una copia de MetaTrader 5 solo para pruebas, sin ninguna cuenta real iniciada. No se usa `--allow-auto-detect`, que podría abrir un terminal con una cuenta real.
