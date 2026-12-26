@@ -1,4 +1,5 @@
 import itertools
+from datetime import UTC, datetime
 
 import pytest
 from bots import WEDNESDAY, balance
@@ -143,3 +144,39 @@ async def test_stop_sells_and_the_emergency_stop_holds_it(client, ctx, play):
     assert b["open"] == []
     async with ctx.sessions() as db:
         assert (await db.get(TurboTrade, 1)).run == 1
+
+
+def plays(run: int, symbol: str, results: list[float]) -> list[TurboTrade]:
+    at = datetime.fromtimestamp(WEDNESDAY, UTC)
+    return [
+        TurboTrade(
+            user_id=1, run=run, key=f"{symbol}-{run}-{i}", symbol=symbol, provider="kraken", status="closed", leverage=500, side=1, qty=237.5, entry_price=1000, stop_loss=999, fees=1, funding=0,
+            funded_at=0, why="", seen={"how": "arreón", "until": i, "first": 1000, "target": 1010}, opened_at=at, closed_at=at, exit_price=999, exit_reason="liquidation", pnl=r,
+        )
+        for i, r in enumerate(results)
+    ]  # fmt: skip
+
+
+async def test_it_learns_from_every_play_what_to_let_pass(client, ctx, provider, play, monkeypatch):
+    monkeypatch.setitem(turbo.SPREADS, "SOL", 0.0)
+    provider.prices["SOL/USD"] = 1000.0
+    provider.candles[("SOL/USD", "1m")] = provider.candles[(BTC, "1m")]
+    async with ctx.sessions() as db:
+        db.add_all([*plays(1, "SOL/USD", [-300.0] * 25), *plays(2, BTC, [-100.0] * 25)])
+        await db.commit()
+    await client.put(URL, json={"enabled": True})
+    b = await play(symbol="SOL/USD", seconds=3)
+    groups = {g["name"]: g for g in b["learned"]["groups"]}
+    assert b["learned"]["trades"] == 50 and groups["Solana"]["avoided"] and not groups["Bitcoin"]["avoided"] and groups["Solana"]["change_pct"] < groups["Bitcoin"]["change_pct"] - 10
+    assert "Ha repasado sus 50 jugadas" in b["learned"]["log"][0]["text"] and "Solana" in b["learned"]["log"][0]["text"]
+    bot, burst = ctx.bots["turbo"], {"SOL/USD": 4.0}
+    for _ in range(turbo.RETRY - 1):
+        await bot._decide(1, burst)
+    assert (await bot.view(1))["open"] == []
+    await bot._decide(1, burst)
+    b = await bot.view(1)
+    assert len(b["open"]) == 1 and "juega uno de cada 5" in b["open"][0]["why"]
+    b = await play(998.0, symbol="SOL/USD")
+    assert b["open"] == [] and b["learned"]["trades"] == 51 and "Ha perdido" in b["learned"]["log"][0]["text"] and "menos de Solana" in b["learned"]["log"][0]["text"]
+    await bot._decide(1, burst | {BTC: 3.5})
+    assert [t["symbol"] for t in (await bot.view(1))["open"]] == [BTC]

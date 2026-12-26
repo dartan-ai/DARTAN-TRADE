@@ -18,10 +18,10 @@ def total(book: dict, keys: list[str]) -> float:
     return sum(correction(book, k) for k in keys)
 
 
-def learn(book: dict, keys: dict[str, float], got: float, expected: float, pnl: float) -> tuple[float, float]:
+def learn(book: dict, keys: dict[str, float], got: float, expected: float, pnl: float, cap: float = CAP) -> tuple[float, float]:
     """`keys`: grupo y cuánto recuerda (0,98: olvida un 2 % con cada operación nueva). Devuelve la corrección antes y después."""
     before = total(book, list(keys))
-    miss = max(-CAP, min(CAP, got)) - expected
+    miss = max(-cap, min(cap, got)) - expected
     groups = book.setdefault("groups", {})
     for key, memory in keys.items():
         g = groups.setdefault(key, {"sum": 0.0, "weight": 0.0, "trades": 0, "wins": 0, "pnl": 0.0})

@@ -2,20 +2,22 @@
 
 Cuando un precio da un arreón, pone casi todo a que sigue, y añade operaciones hasta 5 con lo que va ganando. El bróker
 lo cierra todo si pierde la mitad de la garantía. Un intento va de 500 a 4.000 o a quedarse casi sin nada, y entonces
-empieza otro solo. Pruebas en docs/BOT-METATRADER.md. No existe ninguna vía hacia dinero real.
+empieza otro solo. Pruebas en docs/BOT-METATRADER.md. Aprende con cada jugada qué
+activos le salen peor y deja pasar casi todos sus arreones. No existe ninguna vía hacia dinero real.
 """
 
 import json
 import math
 from collections import deque
 from datetime import UTC, datetime, timedelta
-from itertools import pairwise
+from itertools import groupby, pairwise
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 
 from app.analysis.trend import _n, price_text
+from app.bot import learn
 from app.bot.account import KEY, RUIN, START, WORDS, D, SimService, _dec, _note, log, plural
 from app.core.clock import utcnow
 from app.db.models import RiskSettings, SimBot, TurboBot, TurboTrade
@@ -37,6 +39,9 @@ WARM, SILENCE, MEMORY = 600, 60, 1800
 YORK = ZoneInfo("America/New_York")
 EVIDENCE = json.loads((Path(__file__).parent / "turbo.json").read_text(encoding="utf-8"))
 KEPT = 60  # intentos que enseña
+WORSE = 0.10  # deja pasar los arreones del activo que espera al menos esta parte de lo puesto peor que el mejor
+RETRY = 5  # de cada tantos que deja pasar, juega uno: así puede volver a fiarse
+BEST = 2.0  # ganar más de dos veces lo puesto cuenta como dos: una jugada enorme no decide sola
 
 
 def market_open(t: float) -> bool:
@@ -108,6 +113,7 @@ class TurboService(SimService):
         self._at = 0.0
         self._best: dict[tuple[int, int], float] = {}
         self._days: dict[int, tuple[float, dict]] = {}
+        self._reviewed: set[int] = set()  # con las jugadas anteriores ya repasadas
 
     def _new(self, user_id: int) -> SimBot:
         c = super()._new(user_id)
@@ -184,14 +190,20 @@ class TurboService(SimService):
         c, trades = await self._load(user_id)
         opened = [t for t in trades if t.status == "open"]
         out = await super().view(user_id)
-        totals = c.state.get("totals", {})
+        totals, book = c.state.get("totals", {}), c.state.get("notebook", {})
+        avoided = self._avoided(c.leverage, book)
+        for g, key in zip(sorted(out["learned"]["groups"], key=lambda g: g["name"]), sorted(book.get("groups", {}), key=self._called), strict=True):
+            peers = [k for k in book["groups"] if (k.split("/")[0] in WORLD) == (key.split("/")[0] in WORLD)]
+            g["change_pct"] = (self._hope(key, c.leverage, book) - max(self._hope(k, c.leverage, book) for k in peers)) * 100
+            g["avoided"] = key in avoided
+        out["learned"]["groups"].sort(key=lambda g: -g["change_pct"])
         started = min((t.opened_at for t in trades), default=None)
         if opened:
             mid, _, _ = self._price(opened[0].symbol, opened[0].provider)
             out["liquidation_drop_pct"] = abs(mid / float(opened[0].stop_loss) - 1) * 100 if mid else None
         return out | {
             "kind": "burst", "checked_at": self._at or None, "goal": GOAL, "best": self._best.get((user_id, c.run), max(START, out["equity"])), "reached": False, "slots": TRADES,
-            "sees": [self._reading(s, opened) for s in self._home], "tested": EVIDENCE,
+            "sees": [self._reading(s, opened, avoided) for s in self._home], "tested": EVIDENCE,
             "until": opened[0].seen["until"] if opened else None, "started": started.isoformat() if started else None,
             "totals": {"attempts": 0, "reached": 0, "put": 0, "got": 0.0, "best": 0.0} | totals, "attempts": c.state.get("attempts", []),
         }  # fmt: skip
@@ -206,7 +218,7 @@ class TurboService(SimService):
             self._days[user_id] = (self._market._clock(), day)
         return day
 
-    def _reading(self, symbol: str, opened: list[TurboTrade]) -> dict:
+    def _reading(self, symbol: str, opened: list[TurboTrade], avoided: set[str]) -> dict:
         z, held = self._now.get(symbol), any(t.symbol == symbol for t in opened)
         if self._resting(symbol):
             text = "El mercado mundial está cerrado. Vuelve a mirarlo cuando abra."
@@ -219,6 +231,8 @@ class TurboService(SimService):
             text = f"En el último minuto {did} {_n(abs(z), 1)} veces lo normal. Entra cuando pasa de {_n(BURST, 0)}."
             if abs(z) >= BURST:
                 text = f"Este arreón ya lo {'vio con otra jugada abierta' if opened else 'aprovechó'}. Espera al siguiente."
+            if symbol in avoided:
+                text += f" Le sale peor que otros, así que solo juega uno de cada {RETRY} de sus arreones."
         return {
             "symbol": symbol, "name": self._called(symbol), "side": -1 if z is not None and z < 0 else 1, "held": held, "price": self._price(symbol)[0] or None,
             "strength_pct": None if z is None else min(100.0, abs(z) / BURST * 100), "text": text,
@@ -238,6 +252,73 @@ class TurboService(SimService):
             return "Está juntando precios. Tarda menos de un minuto."
         s = max(seen, key=lambda s: abs(seen[s]))
         return f"Espera un arreón. El que más se mueve ahora es {self._called(s)}: {'sube' if seen[s] > 0 else 'baja'} {_n(abs(seen[s]), 1)} veces lo normal, y entra a partir de {_n(BURST, 0)}."
+
+    # ---- lo que aprende ------------------------------------------------------------------------
+    def _hope(self, symbol: str, level: int, book: dict) -> float:
+        """Parte de lo puesto que espera ganar o perder: empieza en lo que cuesta jugar y lo va cambiando lo que le pasa."""
+        g = book.get("groups", {}).get(symbol, {"sum": 0.0, "weight": 0.0})
+        cost = (SPREADS[symbol.split("/")[0]] + 2 * SLIP) / 100 * level
+        return (g["sum"] - learn.SHRINK * cost) / (g["weight"] + learn.SHRINK)
+
+    def _avoided(self, level: int, book: dict) -> set[str]:
+        """Los activos que ahora le salen claramente peor que el mejor de los suyos. Las criptomonedas y las divisas se comparan aparte."""
+        out = set()
+        for world in (True, False):
+            hopes = {s: self._hope(s, level, book) for s in self._home if (s.split("/")[0] in WORLD) == world}
+            out |= {s for s, x in hopes.items() if x < max(hopes.values()) - WORSE}
+        return out
+
+    @staticmethod
+    def _note_play(book: dict, trades: list[TurboTrade]) -> tuple[float, float]:
+        """Apunta una jugada cerrada. Devuelve lo ganado y qué parte es de lo que tenía al empezarla."""
+        first, pnl = trades[0], sum(float(t.pnl) for t in trades)
+        got = min(BEST, pnl / (float(first.qty * first.entry_price) / first.leverage / PUT))
+        total, weight = (0.99 * x for x in book.get("usual", (0.0, 0.0)))
+        book["usual"] = [total + got, weight + 1]
+        learn.learn(book, {first.symbol: 0.98}, got, book["usual"][0] / book["usual"][1], pnl, cap=BEST)
+        return pnl, got
+
+    async def _remember(self, user_id: int) -> None:
+        """La primera vez, repasa todas las jugadas que ya había hecho."""
+        async with self._sessions() as db:
+            row = await db.get(TurboBot, user_id)
+            if row is None or "notebook" in row.state:
+                return
+            done = (await db.scalars(select(TurboTrade).where(TurboTrade.user_id == user_id, TurboTrade.status == "closed").order_by(TurboTrade.id))).all()
+            left = {(t.run, t.seen["until"]) for t in (await db.scalars(select(TurboTrade).where(TurboTrade.user_id == user_id, TurboTrade.status == "open"))).all()}
+            book: dict = {}
+            for key, play in groupby(done, key=lambda t: (t.run, t.seen["until"])):
+                if key not in left:
+                    self._note_play(book, list(play))
+            if book:
+                avoided = [self._called(s) for s in sorted(self._avoided(row.leverage, book))]
+                then = f"Deja pasar casi todos los arreones de {' y '.join(avoided)}, porque le salen peor que los demás." if avoided else "Ningún activo le sale claramente peor que los demás."
+                learn.write(book, utcnow().isoformat(), f"Ha repasado sus {book['trades']} jugadas anteriores. {then}")
+            row.state = json.loads(json.dumps(row.state)) | {"notebook": book}
+            await db.commit()
+
+    async def _learn(self, user_id: int, ids: list[int]) -> None:
+        async with self._sessions() as db:
+            row = await db.get(TurboBot, user_id)
+            state = json.loads(json.dumps(row.state))
+            book = state.setdefault("notebook", {})
+            play = (await db.scalars(select(TurboTrade).where(TurboTrade.id.in_(ids)).order_by(TurboTrade.id))).all()
+            before = self._avoided(row.leverage, book)
+            symbol = play[0].symbol
+            was = self._hope(symbol, row.leverage, book)
+            pnl, _ = self._note_play(book, list(play))
+            after, now = self._avoided(row.leverage, book), self._hope(symbol, row.leverage, book)
+            text = f"{'Ha ganado' if pnl > 0 else 'Ha perdido'} {_n(abs(pnl))} con {self._called(symbol)} {WORDS[play[0].side]}. Ahora se fía {'más' if now > was else 'menos'} de {self._called(symbol)}."
+            if new := after - before:
+                text += f" Desde ahora deja pasar casi todos los arreones de {' y '.join(self._called(s) for s in sorted(new))}."
+            if back := before - after:
+                text += f" Vuelve a jugar todos los arreones de {' y '.join(self._called(s) for s in sorted(back))}."
+            learn.write(book, utcnow().isoformat(), text)
+            row.state = state
+            await db.commit()
+
+    def _group_name(self, key: str) -> str:
+        return self._called(key)
 
     # ---- jugadas ------------------------------------------------------------------------------
     def _state(self, c: SimBot, trades: list[TurboTrade]) -> tuple[float, float, list[TurboTrade]]:
@@ -268,7 +349,18 @@ class TurboService(SimService):
             risk = await db.get(RiskSettings, user_id)
         if self._off(c, risk) or any(t.status == "open" for t in trades) or self._money(c, trades)["equity"] <= RUIN:
             return
-        symbol = max(new, key=lambda s: abs(new[s]))
+        book = json.loads(json.dumps(c.state.get("notebook", {})))
+        avoided, passed = self._avoided(c.leverage, book), book.setdefault("passed", {})
+        for s in avoided & new.keys():
+            passed[s] = passed.get(s, 0) + 1
+        ready = [s for s in new if s not in avoided or passed[s] >= RETRY]
+        for s in avoided & set(ready):
+            passed[s] = 0
+        if avoided & new.keys():
+            await self._write(user_id, [], notebook=book)
+        if not ready:
+            return
+        symbol = max(ready, key=lambda s: abs(new[s]))
         z, side, level = new[symbol], 1 if new[symbol] > 0 else -1, c.leverage
         mid, _, _ = self._price(symbol)
         far = TARGET * CLOSE_OUT / level
@@ -276,6 +368,7 @@ class TurboService(SimService):
         text = (
             f"{self._called(symbol)} ha dado un arreón: en un minuto {'sube' if side > 0 else 'baja'} {_n(abs(z), 1)} veces lo normal. Apuesta a que sigue. Pone {_n(put)} {self._currency} y mueve {_n(put * level, 0)} (x{level}): "
             f"con un 0,1 % a favor gana {_n(put * level / 1000)}, y en contra pierde lo mismo. Si va ganando, añade hasta {TRADES} operaciones."
+            + (f" {self._called(symbol)} le suele salir peor: juega uno de cada {RETRY} arreones para ver si sigue igual." if symbol in avoided else "")
         )
         play = {"how": self.HOW, "checks": [], "burst": z, "first": mid, "target": mid * (1 + side * far), "until": self._market._clock() + HOLD, "context": await self._context(symbol)}
         await self._open(c, trades, symbol, side, level, put, text, play)
@@ -302,6 +395,9 @@ class TurboService(SimService):
 
     async def _watch(self, user_id: int) -> None:
         """Cada segundo: cierre forzoso, meta, objetivo, tiempo y operaciones que añade."""
+        if user_id not in self._reviewed and self._home:
+            await self._remember(user_id)
+            self._reviewed.add(user_id)
         c, trades = await self._load(user_id)
         equity, margin, opened = self._state(c, trades)
         if not opened:
@@ -334,6 +430,7 @@ class TurboService(SimService):
             if i == len(opened) - 1 and left < 0:
                 extra += left  # lo que falte lo asume el bróker: no puede deber dinero
             await self._book(t.id, reason, mid, extra)
+        await self._learn(user_id, [t.id for t in opened])
         lasted = self._market._clock() - first.opened_at.timestamp()
         text = f"Cierra la jugada de {self._called(first.symbol)} a los {self._time(lasted)}: {why}. Le quedan {_n(max(0.0, left))} {self._currency}."
         await self._write(user_id, [("liquidated" if reason == "liquidation" else "sell", first.symbol, text)])
