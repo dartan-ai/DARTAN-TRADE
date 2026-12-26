@@ -4,7 +4,7 @@ La persona pidió que los cinco bots hagan muchas más operaciones, sin esperar 
 
 ## Qué hacen ahora
 
-| Bot | Velas que mira | Operaciones a la vez | Mueve | Entra si espera más de |
+| Bot | Velas que mira | Operaciones a la vez | Mueve | Pone lo normal si espera más de |
 |---|---|---|---|---|
 | De prácticas | 15 minutos | 8 | x1 | siempre, está lleno |
 | Objetivo grande | 15 minutos | 8 | x3 | -0,2 % |
@@ -45,3 +45,22 @@ Cuentas de 500 durante tres meses, empezadas cada 5 días, con precios de cada 5
 **Límites.** Las formas se eligieron para operar más, no para ganar, y se miraron nueve en estos mismos años. La aplicación decide cada segundo y la prueba cada 5 minutos, así que puede entrar y salir algo más. La prueba no incluye monedas que desaparecieron.
 
 Estudio: `bot/estudio/activos/` en los archivos del proyecto.
+
+## No se paran cuando les va mal (26/12/2026)
+
+**Qué pasaba.** El tope de -0,2 % incluía lo aprendido. Cada pérdida bajaba lo que esperaban, hasta que casi nada lo pasaba. Sin operaciones nuevas tampoco cambiaba lo aprendido, así que se quedaban parados. El 26/12 «Objetivo grande» tenía 1 operación de 8 y «Apalancado» 6 de 8. La persona lo vio como una avería y pidió corregirlo.
+
+**Qué hacen ahora.** Llenan siempre sus huecos con lo mejor que haya. Si esperan perder más de un 0,2 %, ponen la cuarta parte de lo normal (al menos 10 dólares). «De prácticas» no cambia.
+
+**Pruebas**, mismas cuentas de tres meses, empezadas cada 12 días. Dinero final de la cuenta de en medio en 2022-2023, 2024-2025 y 2026:
+
+| Forma | Objetivo grande x3 | Apalancado x2 | Sin apalancar |
+|---|---|---|---|
+| Antes: no entra | 229, 235, 268 | 404, 360, 369 | 458, 424, 420 |
+| Siempre lleno, con lo normal | 50, 50, 50 | 340, 301, 246 | 446, 423, 396 |
+| Siempre lleno, con la mitad | 73, 87, 79 | 384, 347, 337 | 456, 442, 428 |
+| **Siempre lleno, con la cuarta parte (puesta)** | 113, 115, 110 | 394, 378, 375 | 463, 444, 449 |
+
+«Apalancado» y «Sin apalancar» quedan parecido o algo mejor operando más. **«Objetivo grande» pierde más**: pasa de unas 11 a unas 37 operaciones al día y paga más comisiones. Todos siguen perdiendo en la cuenta de en medio. Se miraron 10 formas. Estudio: `unstick*.py`.
+
+Las tablas de «Pruebas» de arriba son de la regla anterior; la pantalla enseña las nuevas (`quick_tests.json`).
