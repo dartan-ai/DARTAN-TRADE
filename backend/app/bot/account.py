@@ -110,12 +110,14 @@ class SimService:
             if c is None:
                 c = self._new(user_id)
             mine = (self.Trade.user_id == user_id, self.Trade.run == c.run)
-            opened = list((await db.scalars(select(self.Trade).where(*mine, self.Trade.status == "open"))).all())
+            # Las cerradas ya no cambian: se vuelven a leer solo cuando hay una más. Van antes que las abiertas, porque la
+            # sesión no refresca lo que ya ha leído: una que se cierre a medias quedaría guardada como abierta para siempre.
             count = await db.scalar(select(func.count()).select_from(self.Trade).where(*mine, self.Trade.status != "open"))
             known = self._closed.get(user_id)
-            if known is None or known[:2] != (c.run, count):  # las cerradas ya no cambian: se vuelven a leer solo cuando hay una más
+            if known is None or known[:2] != (c.run, count):
                 done = list((await db.scalars(select(self.Trade).where(*mine, self.Trade.status != "open"))).all())
-                known = self._closed[user_id] = (c.run, count, done)
+                known = self._closed[user_id] = (c.run, len(done), done)
+            opened = list((await db.scalars(select(self.Trade).where(*mine, self.Trade.status == "open"))).all())
             return c, sorted((*known[2], *opened), key=lambda t: t.id)
 
     def _new(self, user_id: int) -> SimBot:

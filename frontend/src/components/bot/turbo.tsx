@@ -75,6 +75,35 @@ function Attempts({ b }: { b: TurboView }) {
   );
 }
 
+function Learning({ b }: { b: TurboView }) {
+  const { trades, wins, groups, log } = b.learned;
+  return (
+    <Panel title="Qué ha aprendido y qué ha cambiado" aside={trades > 0 ? `${trades} ${trades === 1 ? "jugada" : "jugadas"}, ganó en ${wins}` : undefined} flush>
+      <p className="max-w-[80ch] p-4 text-sm lg:px-5">Cada jugada que cierra cambia cuánto se fía de ese activo. Si uno le sale claramente peor que otro, deja pasar casi todos sus arreones y solo juega uno de cada cinco, para ver si mejora. No lo olvida al empezar otro intento.</p>
+      {!trades ? <Empty>Todavía no ha cerrado ninguna jugada.</Empty> : (
+        <>
+          <div className="overflow-x-auto border-t border-line">
+            <table className="grid-table table-fixed">
+              <thead><tr><th className="w-1/4">En qué</th><th className="num whitespace-normal!">Ganó en</th><th className="num whitespace-normal!">Resultado</th><th className="num whitespace-normal!">Frente al mejor, por cada 100</th><th className="num whitespace-normal!">Ahora juega</th></tr></thead>
+              <tbody>
+                {groups.map((g) => (
+                  <tr key={g.name}>
+                    <td className="whitespace-normal! text-soft">{g.name}</td><td className="num">{g.wins} de {g.trades}</td><td className={cx("num", tone(g.pnl))}>{money(g.pnl, true)}</td>
+                    <td className={cx("num font-medium", tone(g.change_pct))}>{Math.round(g.change_pct) === 0 ? "Igual" : num(g.change_pct, 0)}</td><td className="num whitespace-normal!">{g.avoided ? "Uno de cada 5" : "Todos"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <ul className="max-h-72 overflow-y-auto border-t border-line" aria-label="Lo último que ha aprendido">
+            {log.map((l, i) => <li key={`${l.at}-${i}`} className="border-b border-line/60 px-4 py-3 text-sm last:border-b-0 lg:px-5"><p>{l.text}</p><p className="mt-0.5 text-xs text-faint">{shortDateTime(l.at)}</p></li>)}
+          </ul>
+        </>
+      )}
+    </Panel>
+  );
+}
+
 function Levels({ b }: { b: TurboView }) {
   const save = useAction((leverage: number) => api("/bot/turbo", { method: "PUT", body: { enabled: b.enabled, leverage } }), REFRESH);
   const now = b.tested.levels.find((l) => l.leverage === b.leverage)!;
@@ -113,6 +142,7 @@ export function Turbo({ b }: { b: TurboView }) {
         <Hero b={b} />
         <Panel title="La jugada" aside={b.until !== null ? <Left until={b.until} /> : undefined} flush><OpenTrades b={b} /></Panel>
         <Attempts b={b} />
+        <Learning b={b} />
         <Day b={b} />
         <ClosedTrades b={b} />
       </div>

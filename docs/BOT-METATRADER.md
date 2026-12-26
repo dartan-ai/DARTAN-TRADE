@@ -46,3 +46,22 @@ En euro, libra, dólar australiano y oro, de febrero a mayo, con x500: 4,0 % de 
 - En las divisas y el oro se midió cada activo por separado. El bot los mira todos a la vez y juega con el primero que se mueve.
 - Los precios de la prueba son de Binance y Dukascopy, y el bot usa los de Kraken.
 - Con x50 y x100 hay pocos intentos para fiarse del porcentaje.
+
+## Aprende de cada jugada (26/12/2026)
+
+A petición de la persona («aplícale todo lo aprendido»). Lo hecho en el PC del 24/12 a las 23:13 al 26/12 a las 09:17: 24 intentos terminados, uno llega a 4.000 (4,2 %; con un 95 % de confianza, entre el 0,1 % y el 21 %). Son 107 jugadas y gana en 11. Por activo: Bitcoin +406 en 35 jugadas, Ethereum -3.718 en 43 y Solana -3.914 en 29.
+
+**Qué se ha puesto.** Cada activo empieza con lo que cuesta jugarlo a ese nivel (con x500, de cada 100 puestos: unos 11 en Bitcoin, 16 en Ethereum y 31 en Solana) y cada jugada cambia esa nota: diferencia entre su resultado y el resultado habitual del bot, olvidando un 2 % cada vez, como si el coste valiera por 20 jugadas. Si un activo queda 10 puntos por debajo del mejor de los suyos, solo juega uno de cada 5 de sus arreones. Al instalarlo repasa todas las jugadas que ya tenía. Criptomonedas y divisas se comparan aparte.
+
+**Pruebas**, 40 días sueltos de cada año, x500, tres criptomonedas. Entre paréntesis, el margen del 95 %.
+
+| Variante | 2025: llegan | 2025: quedan de 500 | 2026: llegan | 2026: quedan de 500 |
+|---|---|---|---|---|
+| Como antes | 4,8 % (±1,5) | 246 (±67) | 3,9 % (±1,4) | 206 (±62) |
+| Aprende, límite de 5 puntos | 6,0 % (±2,1) | 297 (±96) | 4,3 % (±1,8) | 220 (±80) |
+| **Aprende, límite de 10 puntos (puesta)** | 5,8 % (±1,9) | 289 (±88) | 4,5 % (±1,7) | 231 (±74) |
+| Aprende, límite de 15 puntos | 5,9 % (±1,8) | 286 (±81) | 4,7 % (±1,6) | 237 (±73) |
+| Nunca Solana | 6,8 % (±2,1) | 335 (±94) | 5,4 % (±1,9) | 274 (±86) |
+| Solo Bitcoin | 6,8 % (±2,9) | 343 (±134) | 6,0 % (±2,6) | 303 (±117) |
+
+Mejora algo en los dos años, pero la diferencia cabe en el margen y **sigue perdiendo de media**. Se miraron 13 variantes, así que parte de la mejora puede ser casualidad. Se eligió la de 10 puntos porque sale igual que las otras dos y deja más jugadas que la de 5. No se ha quitado ningún activo, porque eso no se ha pedido. Entrar solo en arreones de menos de 3,5 veces lo normal no ayudó, aunque las cifras del PC lo sugerían. Estudio: `turbo_learn*.py` en `bot/estudio/metatrader/`.

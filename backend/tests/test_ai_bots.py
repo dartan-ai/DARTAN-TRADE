@@ -2,6 +2,7 @@ import pytest
 from bots import ai, balance  # noqa: F401
 from conftest import set_price
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.ai import size
 from app.db.models import GoalBot, GoalTrade, LeverageTrade, PlainTrade
@@ -256,3 +257,27 @@ async def test_each_trade_notes_what_was_being_said(client, ctx, ai):  # noqa: F
         await ai(name, ETH=0.02)
         async with ctx.sessions() as db:
             assert set((await db.scalar(select(table))).seen["context"]) == want
+
+
+async def test_a_trade_that_closes_while_reading_is_not_kept_as_open(client, ctx, ai, monkeypatch):  # noqa: F811
+    await turn_on(client)
+    await ai("plain", ETH=0.02)
+    bot = ctx.bots["plain"]
+    real, done = AsyncSession.scalars, []
+
+    async def scalars(self, *args, **kwargs):
+        """La cierra otra tarea justo después de la primera lectura de operaciones."""
+        out = await real(self, *args, **kwargs)
+        if not done and "plain_trades" in str(args[0]):
+            done.append(1)
+            async with ctx.sessions() as db:
+                t = await db.scalar(select(PlainTrade))
+                t.status, t.exit_price, t.pnl, t.exit_reason, t.closed_at = "closed", t.entry_price, -1, "signal", t.opened_at
+                await db.commit()
+        return out
+
+    bot._closed.clear()
+    monkeypatch.setattr(AsyncSession, "scalars", scalars)
+    await bot._load(1)
+    assert done
+    assert [t.status for t in (await bot._load(1))[1]] == ["closed"]

@@ -833,7 +833,7 @@ export interface Learned {
   wins: number;
   pnl: number;
   /** `change_pct`: cuánto cambia lo que espera ganar o, en oro y bolsa, el dinero que pone. */
-  groups: { name: string; trades: number; wins: number; pnl: number; change_pct: number }[];
+  groups: { name: string; trades: number; wins: number; pnl: number; change_pct: number; avoided?: boolean }[];
   log: { at: string; text: string }[];
 }
 
@@ -933,6 +933,8 @@ export interface TurboLevel {
 /** «Estilo MetaTrader»: jugadas de segundos y un intento detrás de otro. */
 export interface TurboView extends BotBase {
   kind: "burst";
+  /** `change_pct`: cuánto peor que el mejor espera que le salga, de cada 100 que pone. `avoided`: deja pasar casi todos sus arreones. */
+  learned: Learned;
   sees: { symbol: string; name: string; side: 1 | -1; held: boolean; price: number | null; strength_pct: number | null; text: string }[];
   tested: { days: number; levels: TurboLevel[] };
   /** Segundos desde 1970 en que cierra la jugada abierta como tarde. */
