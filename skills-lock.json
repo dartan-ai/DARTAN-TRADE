@@ -14,12 +14,36 @@
       "source": "tradermonty/claude-trading-skills",
       "sourceType": "github"
     },
+    "mle-workflow": {
+      "computedHash": "b38883ff6e7ad2ba0eec03b8cb982440bc34ee92cf8a60e08ebd3fd035126550",
+      "downloaded": "2026-12-26",
+      "installMode": "copy",
+      "skillPath": ".claude/skills/mle-workflow/SKILL.md",
+      "source": "affaan-m/ecc",
+      "sourceType": "skills.sh"
+    },
+    "mt5-robot-tester": {
+      "computedHash": "63c900156c1ad554b6e9b6d7ac0bb19dd61cb5fe6ec57b9f673ebd49abce297f",
+      "downloaded": "2026-12-26",
+      "installMode": "copy",
+      "skillPath": ".claude/skills/mt5-robot-tester/SKILL.md",
+      "source": "tradermonty/claude-trading-skills",
+      "sourceType": "skills.sh"
+    },
     "risk-metrics-calculation": {
       "commit": "686b028124a874656895023872be5d02966b29bd",
       "installMode": "copy",
       "skillPath": ".claude/skills/risk-metrics-calculation/SKILL.md",
       "source": "wshobson/agents",
       "sourceType": "github"
+    },
+    "strategy-pivot-designer": {
+      "computedHash": "1ad66f8339b7c132c4c54b869789df7f5ae65a0b26a01ae8eb2be1ba85f3dda9",
+      "downloaded": "2026-12-26",
+      "installMode": "copy",
+      "skillPath": ".claude/skills/strategy-pivot-designer/SKILL.md",
+      "source": "tradermonty/claude-trading-skills",
+      "sourceType": "skills.sh"
     },
     "ui-ux-pro-max": {
       "commit": "96cb393334889490f551333ebbc0257852df712e",
