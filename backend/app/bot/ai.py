@@ -1,8 +1,8 @@
 """Los bots que opera la IA: al alza y a la baja, en 12 criptomonedas y en cualquier segundo.
 
 La IA dice cuánto espera ganar en cada ocasión y cada bot lo corrige con lo que le ha pasado a él (learn.py). Llenan sus
-huecos con lo mejor que hay en cada momento, sin esperar (con poco dinero si esperan perder), y salen en cuanto el movimiento se acaba o llega a su límite de
-pérdida. En las pruebas operar tanto pierde dinero: es lo que se eligió para que practiquen. docs/BOT-MAS-ACTIVOS.md.
+huecos con lo mejor que hay en cada momento, sin esperar (con poco dinero si esperan perder), y salen cuando el movimiento lleva un rato parado o llegan a su
+límite de pérdida. En las pruebas operar tanto pierde dinero: es lo que se eligió para que practiquen. docs/BOT-MAS-ACTIVOS.md.
 """
 
 import json
@@ -48,6 +48,7 @@ EVIDENCE = json.loads((Path(__file__).parent / "quick_tests.json").read_text(enc
 AGAIN = 300  # segundos antes de volver a entrar en la misma moneda
 PACES = {"15m": "15 minutos", "1h": "una hora"}
 TRIAL = 0.25  # parte de una operación normal que pone cuando espera perder demasiado
+CALM = 3600  # segundos que debe llevar parado el movimiento para cerrar: casi todos los que cerraban antes eran falsas alarmas
 SPARE = 0.95  # sin dinero prestado deja algo libre para las comisiones
 
 
@@ -93,22 +94,26 @@ class AiService(SimService):
     # ---- lo que se ve ---------------------------------------------------------------------
     async def view(self, user_id: int) -> dict:
         out = await super().view(user_id)
-        c, _ = await self._load(user_id)
+        c, trades = await self._load(user_id)
+        faded = {t.symbol: t.seen["faded"] for t in trades if t.status == "open" and "faded" in t.seen}
         held, now, book = {t["symbol"]: t["side"] for t in out["open"]}, self._sight.current(), c.state.get("notebook", {})
-        sees = [self._reading(s, n, held.get(s, 0), len(held), book) for s, n in now.items()]
+        sees = [self._reading(s, n, held.get(s, 0), len(held), book, faded.get(s)) for s, n in now.items()]
         test = EVIDENCE[self.ID]
         return out | {
             "kind": "ai", "slots": self.SLOTS, "checked_at": self._sight.at or None, "pace": PACES[self.PACE],
             "sees": sorted(sees, key=lambda r: (not r["held"], r["expected_pct"] is None, -(r["expected_pct"] or 0))), "tested": test,
         }  # fmt: skip
 
-    def _reading(self, symbol: str, n: Now, held: int, used: int, book: dict) -> dict:
+    def _reading(self, symbol: str, n: Now, held: int, used: int, book: dict, faded: float | None) -> dict:
         best = self._best(symbol, n, book)
         side = held or (best[0] if best else 1 if len(n.snap.up) >= len(n.snap.down) else -1)
         checks, hope = n.snap.checks(side), self._hope(symbol, n, side, book)
         good = hope is not None and sum(hope) > self.LEAST_HOPE
-        if held:
-            text = f"Tiene una operación {WORDS[held]}. El movimiento sigue: la cierra en cuanto se acabe."
+        if held and faded:
+            left = max(1, math.ceil((faded + CALM - self._market._clock()) / 60))
+            text = f"Tiene una operación {WORDS[held]}. El movimiento se ha parado: si no vuelve, la cierra dentro de {plural(left, 'minuto', 'minutos')}."
+        elif held:
+            text = f"Tiene una operación {WORDS[held]}. El movimiento sigue. Si se para una hora seguida, la cierra."
         elif hope is None:
             text = "No hay un movimiento claro en ninguna dirección."
         elif not good:
@@ -153,13 +158,15 @@ class AiService(SimService):
     async def _decide(self, user_id: int, now: dict[str, Now]) -> None:
         c, trades = await self._load(user_id)
         news: list = []
-        for t in (t for t in trades if t.status == "open" and t.symbol in now and now[t.symbol].over(t.side)):
+        for t in (t for t in trades if t.status == "open" and t.symbol in now):
+            if not await self._calm(t, now[t.symbol].over(t.side)):
+                continue
             try:
                 pnl = await self._sell(t, "signal")
             except DartanError as exc:
                 log.error("exit_failed", trade_id=t.id, error=exc.message)
                 continue
-            news.append(("sell", t.symbol, f"Cierra {t.symbol}, {WORDS[t.side]}, porque el movimiento se ha acabado. {self._result(pnl)}"))
+            news.append(("sell", t.symbol, f"Cierra {t.symbol}, {WORDS[t.side]}, porque el movimiento se ha acabado: lleva una hora parado. {self._result(pnl)}"))
         async with self._sessions() as db:
             risk = await db.get(RiskSettings, user_id)
         if self._off(c, risk) is None and not c.state.get("reached"):
@@ -175,6 +182,19 @@ class AiService(SimService):
             self._acted[user_id] = ((), self._market._clock() - PASS)  # ha cambiado algo: lo vuelve a mirar en el siguiente segundo
             await self._write(user_id, news)
             await self._send(user_id, news)
+
+    async def _calm(self, t: SimTrade, over: bool) -> bool:
+        """Si el movimiento lleva parado lo bastante para cerrar. Apunta cuándo se paró y lo borra si vuelve."""
+        clock, since = self._market._clock(), t.seen.get("faded")
+        if over == (since is not None):
+            return over and clock - since >= CALM
+        seen = {k: v for k, v in t.seen.items() if k != "faded"} | ({"faded": clock} if over else {})
+        async with self._sessions() as db:
+            row = await db.get(self.Trade, t.id)
+            if row.status == "open":
+                row.seen = seen
+                await db.commit()
+        return False
 
     async def _enter(self, c: SimBot, symbol: str, n: Now, side: int, expected: float, learned: float) -> str:
         """Explicación de lo que abre, o vacío si no puede."""
