@@ -55,6 +55,12 @@ async def test_it_opens_both_ways_at_once_and_closes_when_the_move_ends(client, 
     await set_price(ctx, provider, "SOL/USD", 45.0)
     await ai("plain", ETH=0.02, SOL=(None, -1, 1))
     b = await view(client)
+    assert b["closed"] == [] and "dentro de 60 minutos" in next(s for s in b["sees"] if s["symbol"] == "SOL/USD")["text"]
+    await ai("plain", hours=0.9, ETH=0.02, SOL=(-0.001, -1))  # vuelve: era una falsa alarma
+    await ai("plain", hours=0.9, ETH=0.02, SOL=(None, -1, 1))
+    assert (await view(client))["closed"] == [] and "El movimiento sigue" in next(s for s in (await view(client))["sees"] if s["symbol"] == "ETH/USD")["text"]
+    await ai("plain", ETH=0.02, SOL=(None, -1, 1))  # lleva una hora parado
+    b = await view(client)
     t = b["closed"][0]
     assert t["symbol"] == "SOL/USD" and t["pnl"] > 8 and t["exit_label"] == "La bajada se ha acabado" and "se ha acabado" in b["diary"][0]["text"]
     assert t["story"].startswith("Apostó a que bajaría y el precio bajó un ") and b["day"]["closed"] == 1
@@ -66,6 +72,7 @@ async def test_every_closed_trade_changes_what_it_does_next(client, ctx, provide
     await turn_on(client)
     await ai("plain", SOL=-0.0005)
     await set_price(ctx, provider, "SOL/USD", 47.0)
+    await ai("plain", hours=0.1, SOL=(None, 1, 1))
     await ai("plain", SOL=(None, 1, 1))  # pierde un 6 %
     b = await view(client)
     lost, groups = b["closed"][0], {g["name"]: g for g in b["learned"]["groups"]}
