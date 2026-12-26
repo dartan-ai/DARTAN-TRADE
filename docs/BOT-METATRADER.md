@@ -65,3 +65,18 @@ A petición de la persona («aplícale todo lo aprendido»). Lo hecho en el PC d
 | Solo Bitcoin | 6,8 % (±2,9) | 343 (±134) | 6,0 % (±2,6) | 303 (±117) |
 
 Mejora algo en los dos años, pero la diferencia cabe en el margen y **sigue perdiendo de media**. Se miraron 13 variantes, así que parte de la mejora puede ser casualidad. Se eligió la de 10 puntos porque sale igual que las otras dos y deja más jugadas que la de 5. No se ha quitado ningún activo, porque eso no se ha pedido. Entrar solo en arreones de menos de 3,5 veces lo normal no ayudó, aunque las cifras del PC lo sugerían. Estudio: `turbo_learn*.py` en `bot/estudio/metatrader/`.
+
+## Retira lo que gana (26/12/2026)
+
+Regla pedida por la persona: «cada vez que gane que se retire el dinero […] yo lo que quiero es simplemente jugar con 500». Al cerrar cada jugada, todo lo que pase de 500 se aparta (`safe` en total, `taken` en el intento) y el bot no lo vuelve a jugar. No hay mínimo. Si pierde, sigue con lo que le quede hasta 50 o menos, y entonces empieza otro intento con otros 500. Ya no hay meta de 4.000 para el intento; con 4.000 en juego la jugada se cierra en el acto, como antes. Lo que la jugada va ganando sin cerrar puede bajar todavía.
+
+La fiabilidad pasa a ser en cuántos intentos vuelve más de lo puesto, y lo que importa es cuánto vuelve de cada 500. Mismos 40 días por año, x500, tres criptomonedas, con el aprendizaje puesto:
+
+| Regla | 2025: vuelven de 500 | 2026: vuelven de 500 | 2026: intentos que acaban ganando |
+|---|---|---|---|
+| Seguir hasta 4.000 (antes) | 289 (±88) | 231 (±74) | 4,5 % |
+| **Retirar lo que pase de 500 (puesta)** | 328 (±95) | 271 (±69) | 8,9 % |
+| Además, cerrar la jugada al llegar a 1.000 | 279 (±39) | 298 (±39) | 30,7 % |
+| Además, cerrarla al llegar a 2.000 | 325 (±70) | 254 (±53) | 11,9 % |
+
+Sale mejor que antes en los dos años, aunque la diferencia cabe en el margen, y **sigue perdiendo de media**. Cerrar antes la jugada no mejora la media de forma clara, solo reparte las ganancias en más intentos. No se ha puesto porque no se ha pedido. La pantalla enseña 2026 con los cuatro niveles (`turbo.json`). Estudio: `turbo_withdraw*.py` en `bot/estudio/metatrader/`.

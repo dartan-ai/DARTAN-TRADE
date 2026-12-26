@@ -48,23 +48,38 @@ function Watching({ b }: { b: TurboView }) {
   );
 }
 
+function Kept({ b }: { b: TurboView }) {
+  const put = b.totals.put + b.budget, back = b.totals.got + b.taken + b.equity;
+  return (
+    <Panel title="Dinero retirado">
+      <p className="figures text-3xl font-semibold">{money(b.safe)} <span className="text-base font-normal text-soft">{b.currency}</span></p>
+      <p className="mt-2 max-w-[75ch] text-sm text-soft">Está guardado y el bot no lo vuelve a jugar. Es dinero ficticio, como todo lo demás.</p>
+      <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-line pt-4 md:grid-cols-3">
+        <Stat label="Ha puesto" value={money(put)} sub={`${num(b.budget, 0)} en cada uno de sus ${num(b.attempt, 0)} intentos`} />
+        <Stat label="Tiene en total" value={money(back)} sub="lo retirado, lo que juega y los restos" />
+        <Stat label="Va" value={<span className={tone(back - put)}>{money(back - put, true)}</span>} sub={`vuelven ${num((back / put) * 100, 0)} de cada 100 puestos`} />
+      </dl>
+    </Panel>
+  );
+}
+
 function Attempts({ b }: { b: TurboView }) {
-  const { attempts, reached, put, got, best } = b.totals;
+  const { attempts, reached, put, got } = b.totals;
   return (
     <Panel title="Todos sus intentos" aside={`Va por el ${b.attempt}`} flush>
       <dl className="grid grid-cols-2 gap-x-6 gap-y-4 p-4 md:grid-cols-4 lg:px-5">
-        <Stat label="Terminados" value={num(attempts, 0)} sub={best ? `Lo máximo: ${money(best)}` : "Va por el primero"} />
-        <Stat label={`Llegaron a ${num(b.goal ?? 0, 0)}`} value={num(reached, 0)} sub={attempts ? `${num((reached / attempts) * 100, 0)} de cada 100` : "Todavía ninguno"} />
+        <Stat label="Terminados" value={num(attempts, 0)} sub={attempts ? "sin contar el de ahora" : "Va por el primero"} />
+        <Stat label="Acabaron ganando" value={num(reached, 0)} sub={attempts ? `${num((reached / attempts) * 100, 0)} de cada 100` : "Todavía ninguno"} />
         <Stat label="Puesto en total" value={money(put)} sub="500 por intento" />
-        <Stat label="Le ha quedado" value={money(got)} sub={<span className={tone(got - put)}>{money(got - put, true)}</span>} />
+        <Stat label="Han vuelto" value={money(got)} sub={<span className={tone(got - put)}>{money(got - put, true)}</span>} />
       </dl>
       {b.attempts.length > 0 && (
         <ul className="max-h-96 overflow-y-auto border-t border-line">
           {b.attempts.map((a) => (
             <li key={a.number} className="flex items-baseline justify-between gap-3 border-b border-line/60 px-4 py-3 text-sm last:border-b-0 lg:px-5">
               <span>
-                <span className="block font-medium">Intento {a.number}: {a.result === "goal" ? "llegó a la meta" : a.result === "ruin" ? "lo perdió" : "lo paraste tú"} en {lasts(a.seconds)}</span>
-                <span className="text-xs text-faint">x{a.leverage}, {a.plays} {a.plays === 1 ? "jugada" : "jugadas"} y {a.trades} {a.trades === 1 ? "operación" : "operaciones"}. Llegó a tener {money(a.best)}. {shortDateTime(a.ended)}</span>
+                <span className="block font-medium">Intento {a.number}: {a.final > b.budget ? "acabó ganando" : a.result === "manual" ? "lo paraste tú" : "lo perdió"} en {lasts(a.seconds)}</span>
+                <span className="text-xs text-faint">x{a.leverage}, {a.plays} {a.plays === 1 ? "jugada" : "jugadas"} y {a.trades} {a.trades === 1 ? "operación" : "operaciones"}. {a.taken ? `Retiró ${money(a.taken)}.` : `Llegó a tener ${money(a.best)}.`} {shortDateTime(a.ended)}</span>
               </span>
               <span className={cx("figures font-semibold", tone(a.final - b.budget))}>{money(a.final)}</span>
             </li>
@@ -117,20 +132,20 @@ function Levels({ b }: { b: TurboView }) {
       {save.error && <div className="mt-3"><Notice kind="error">{save.error.message}</Notice></div>}
       <p className="mt-3 text-sm text-soft">El cambio vale para las jugadas nuevas. Un bróker europeo solo permite x30 a un particular; x500 lo dan algunos de fuera.</p>
       <h3 className="mt-5 border-t border-line pt-4 font-medium">Qué pasó con precios de 2026</h3>
-      <p className="mt-2 text-sm">Con x{now.leverage}, llegaron a 4.000 {num(now.reached_pct, 0)} de cada 100 intentos{now.leverage < 200 && ", aunque son pocos para fiarse"}. De media, de cada 500 puestos quedaron {num(now.mean_final, 0)}.</p>
+      <p className="mt-2 text-sm">Con x{now.leverage} y retirando lo ganado, acabaron ganando {num(now.ahead_pct, 0)} de cada 100 intentos{now.leverage < 200 && ", aunque son pocos para fiarse"}. De media, de cada 500 puestos volvieron {num(now.mean_back, 0)}: todavía pierde.</p>
       <div className="mt-3 overflow-x-auto">
         <table className="grid-table table-fixed">
-          <thead><tr><th>Nivel</th><th className="num whitespace-normal!">Intentos</th><th className="num whitespace-normal!">Llegan a 4.000</th><th className="num whitespace-normal!">Duran</th><th className="num whitespace-normal!">Quedan de 500</th></tr></thead>
+          <thead><tr><th>Nivel</th><th className="num whitespace-normal!">Intentos</th><th className="num whitespace-normal!">Acaban ganando</th><th className="num whitespace-normal!">Duran</th><th className="num whitespace-normal!">Vuelven de 500</th></tr></thead>
           <tbody>
             {b.tested.levels.map((l) => (
               <tr key={l.leverage} className={l.leverage === b.leverage ? "font-semibold" : "text-soft"}>
-                <td>x{l.leverage}</td><td className="num">{num(l.attempts, 0)}</td><td className="num">{pct(l.reached_pct, false, 0)}</td><td className="num">{lasts(l.minutes * 60)}</td><td className="num">{num(l.mean_final, 0)}</td>
+                <td>x{l.leverage}</td><td className="num">{num(l.attempts, 0)}</td><td className="num">{pct(l.ahead_pct, false, 0)}</td><td className="num">{lasts(l.minutes * 60)}</td><td className="num">{num(l.mean_back, 0)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <p className="mt-3 text-sm text-soft">Son {b.tested.days} días de 2026 al azar de Bitcoin, Ethereum y Solana, segundo a segundo. En euro, libra, dólar australiano y oro salió parecido con x500: {num(b.tested.levels.at(-1)!.fx_reached_pct, 0)} de cada 100.</p>
+      <p className="mt-3 text-sm text-soft">Son {b.tested.days} días de 2026 al azar de Bitcoin, Ethereum y Solana, segundo a segundo.</p>
     </Panel>
   );
 }
@@ -141,6 +156,7 @@ export function Turbo({ b }: { b: TurboView }) {
       <div className="min-w-0 space-y-5">
         <Hero b={b} />
         <Panel title="La jugada" aside={b.until !== null ? <Left until={b.until} /> : undefined} flush><OpenTrades b={b} /></Panel>
+        <Kept b={b} />
         <Attempts b={b} />
         <Learning b={b} />
         <Day b={b} />
@@ -151,7 +167,7 @@ export function Turbo({ b }: { b: TurboView }) {
         <Levels b={b} />
         <Panel title="Diario" flush><Diary b={b} /></Panel>
         <p className="text-xs text-faint">
-          Todo es una simulación: no hay ningún bróker conectado. Paga la diferencia entre compra y venta, como poco un 0,02 % en Bitcoin y un 0,01 % en oro. Si pierde la mitad de la garantía, el bróker le cierra todo. Con {num(b.ruin, 0)} o menos acaba el intento y empieza otro solo. Funciona con el PC encendido.
+          Todo es una simulación: no hay ningún bróker conectado. Paga la diferencia entre compra y venta, como poco un 0,02 % en Bitcoin y un 0,01 % en oro. Si pierde la mitad de la garantía, el bróker le cierra todo. Con {num(b.ruin, 0)} o menos acaba el intento y empieza otro solo, con otros {num(b.budget, 0)}. Funciona con el PC encendido.
         </p>
       </div>
     </div>

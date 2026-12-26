@@ -470,7 +470,8 @@ class SimService:
                     await self._over(user_id)
                 c, trades = await self._load(user_id)
                 if c.enabled or any(t.status == "open" for t in trades):
-                    self._curve[user_id].append(round(self._money(c, trades)["equity"], 2))
+                    m = self._money(c, trades)
+                    self._curve[user_id].append(round(m["budget"] + m["pnl"], 2))
 
     async def _renew(self, user_id: int) -> bool:
         """Si este intento operó con otras reglas, cierra lo que quede y empieza otro: así las cifras no se mezclan."""

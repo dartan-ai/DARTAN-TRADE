@@ -918,16 +918,12 @@ export interface BotView extends BotBase {
 export interface TurboLevel {
   leverage: number;
   attempts: number;
-  reached_pct: number;
-  doubled_pct: number;
-  /** Minutos que duró la mitad de los intentos, y los que tardaron los que llegaron. */
+  /** Intentos en los que volvió más de lo puesto, contando lo retirado. */
+  ahead_pct: number;
+  /** Minutos que duró la mitad de los intentos. */
   minutes: number;
-  win_minutes: number | null;
-  trades_day: number;
-  mean_final: number;
-  fx_attempts: number;
-  fx_reached_pct: number;
-  fx_mean_final: number;
+  /** Lo que volvió de media de cada 500 puestos. */
+  mean_back: number;
 }
 
 /** «Estilo MetaTrader»: jugadas de segundos y un intento detrás de otro. */
@@ -940,8 +936,12 @@ export interface TurboView extends BotBase {
   /** Segundos desde 1970 en que cierra la jugada abierta como tarde. */
   until: number | null;
   started: string | null;
+  /** Lo retirado en este intento y en total. `equity` no lo incluye: es solo lo que tiene en juego. */
+  taken: number;
+  safe: number;
+  /** De los intentos terminados. `reached`: en cuántos volvió más de lo puesto. `final` y `got` cuentan lo retirado. */
   totals: { attempts: number; reached: number; put: number; got: number; best: number };
-  attempts: { number: number; result: "goal" | "ruin" | "manual"; final: number; best: number; seconds: number; leverage: number; plays: number; trades: number; ended: string }[];
+  attempts: { number: number; result: "goal" | "ruin" | "manual"; final: number; taken?: number; best: number; seconds: number; leverage: number; plays: number; trades: number; ended: string }[];
 }
 
 export type AnyBot = BotView | TurboView;

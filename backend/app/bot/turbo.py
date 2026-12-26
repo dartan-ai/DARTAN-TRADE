@@ -1,9 +1,9 @@
 """Bot «estilo MetaTrader»: jugadas de segundos o minutos con hasta 500 veces su dinero, como en los vídeos.
 
 Cuando un precio da un arreón, pone casi todo a que sigue, y añade operaciones hasta 5 con lo que va ganando. El bróker
-lo cierra todo si pierde la mitad de la garantía. Un intento va de 500 a 4.000 o a quedarse casi sin nada, y entonces
-empieza otro solo. Pruebas en docs/BOT-METATRADER.md. Aprende con cada jugada qué
-activos le salen peor y deja pasar casi todos sus arreones. No existe ninguna vía hacia dinero real.
+lo cierra todo si pierde la mitad de la garantía. Juega solo con 500: al cerrar cada jugada retira lo que pase de ahí y no
+lo vuelve a tocar. Cuando pierde esos 500 empieza otro intento solo. Pruebas en docs/BOT-METATRADER.md. Aprende con cada
+jugada qué activos le salen peor y deja pasar casi todos sus arreones. No existe ninguna vía hacia dinero real.
 """
 
 import json
@@ -23,7 +23,7 @@ from app.core.clock import utcnow
 from app.db.models import RiskSettings, SimBot, TurboBot, TurboTrade
 from app.providers.base import ProviderError
 
-GOAL = 4000
+GOAL = 4000  # con esto en juego cierra la jugada sin esperar más
 # Lo que cuesta como poco abrir y cerrar, en % de lo movido. Son supuestos sobre cuentas normales, sin comisión aparte.
 SPREADS = {"BTC": 0.02, "ETH": 0.03, "SOL": 0.06, "EUR": 0.009, "GBP": 0.011, "AUD": 0.017, "PAXG": 0.010}
 NAMES = {"BTC": "Bitcoin", "ETH": "Ethereum", "SOL": "Solana", "EUR": "Euro", "GBP": "Libra", "AUD": "Dólar australiano", "PAXG": "Oro"}
@@ -185,6 +185,23 @@ class TurboService(SimService):
             self._at = clock
         return out
 
+    # ---- lo que retira ----------------------------------------------------------------------
+    def _money(self, c: SimBot, trades: list[TurboTrade]) -> dict:
+        """`equity` es lo que tiene en juego. Lo retirado en este intento va aparte y sigue contando en `pnl`."""
+        m = super()._money(c, trades)
+        return m | {"equity": m["equity"] - c.state.get("taken", 0.0)}
+
+    @staticmethod
+    def _safe(state: dict) -> float:
+        """Todo lo retirado hasta ahora. Antes de esta regla solo guardaba al llegar a la meta."""
+        return state["safe"] if "safe" in state else sum(a["final"] for a in state.get("attempts", []) if a["result"] == "goal")
+
+    async def _take(self, c: SimBot, extra: float) -> None:
+        safe = round(self._safe(c.state) + extra, 2)
+        text = f"Retira {_n(extra)} {self._currency} de ganancia y los guarda. Sigue jugando con {_n(START, 0)}. En total lleva retirados {_n(safe)}."
+        await self._write(c.user_id, [("take", None, text)], safe=safe, taken=c.state.get("taken", 0.0) + extra)
+        await self._alerts.system(KEY, f"{self.NAME}: {text}", user_id=c.user_id, severity="info")
+
     # ---- lo que se ve ----------------------------------------------------------------------
     async def view(self, user_id: int) -> dict:
         c, trades = await self._load(user_id)
@@ -202,7 +219,7 @@ class TurboService(SimService):
             mid, _, _ = self._price(opened[0].symbol, opened[0].provider)
             out["liquidation_drop_pct"] = abs(mid / float(opened[0].stop_loss) - 1) * 100 if mid else None
         return out | {
-            "kind": "burst", "checked_at": self._at or None, "goal": GOAL, "best": self._best.get((user_id, c.run), max(START, out["equity"])), "reached": False, "slots": TRADES,
+            "kind": "burst", "checked_at": self._at or None, "taken": c.state.get("taken", 0.0), "safe": self._safe(c.state), "slots": TRADES,
             "sees": [self._reading(s, opened, avoided) for s in self._home], "tested": EVIDENCE,
             "until": opened[0].seen["until"] if opened else None, "started": started.isoformat() if started else None,
             "totals": {"attempts": 0, "reached": 0, "put": 0, "got": 0.0, "best": 0.0} | totals, "attempts": c.state.get("attempts", []),
@@ -405,7 +422,7 @@ class TurboService(SimService):
         first, (mid, fresh) = opened[0], self._mark(opened[0])
         if not fresh:
             return
-        self._best[user_id, c.run] = max(self._best.get((user_id, c.run), START), equity)
+        self._best[user_id, c.run] = max(self._best.get((user_id, c.run), START), equity + c.state.get("taken", 0.0))
         gone, side = first.side * (mid / first.seen["first"] - 1), first.side
         if equity <= CLOSE_OUT * margin:
             reason, why = "liquidation", "el bróker cierra todo, porque ha perdido la mitad de la garantía"
@@ -450,30 +467,29 @@ class TurboService(SimService):
         if not trades or any(t.status == "open" for t in trades):
             return
         equity = self._money(c, trades)["equity"]
-        if RUIN < equity < GOAL:
-            return
-        text = await self._again(c, equity, enabled=c.enabled)
-        if equity >= GOAL:
-            await self._alerts.system(KEY, f"{self.NAME}: {text}", user_id=user_id, severity="info")
+        if equity >= START + 0.01:
+            await self._take(c, equity - START)
+        elif equity <= RUIN:
+            await self._again(c, equity, enabled=c.enabled)
 
-    async def _again(self, c: SimBot, final: float, enabled: bool) -> str:
-        """Apunta cómo acabó el intento y empieza otro."""
+    async def _again(self, c: SimBot, final: float, enabled: bool) -> None:
+        """Apunta cómo acabó el intento, contando lo retirado, y empieza otro."""
+        lost, taken = final <= RUIN, c.state.get("taken", 0.0)
+        final += taken
         trades = await self._all(c)
         started, ended = min(t.opened_at for t in trades), max(t.closed_at for t in trades)
         seconds = max(1.0, (ended - started).total_seconds())
         best = max(final, self._best.pop((c.user_id, c.run), START))
-        result = "goal" if final >= GOAL else "ruin" if final <= RUIN else "manual"
         done = {
-            "number": c.run, "result": result, "final": round(final, 2), "best": round(best, 2), "seconds": round(seconds), "leverage": trades[-1].leverage,
+            "number": c.run, "result": "ruin" if lost else "manual", "final": round(final, 2), "taken": round(taken, 2), "best": round(best, 2), "seconds": round(seconds), "leverage": trades[-1].leverage,
             "plays": len({t.seen["until"] for t in trades}), "trades": len(trades), "ended": utcnow().isoformat(),
         }  # fmt: skip
         old = {"attempts": 0, "reached": 0, "put": 0, "got": 0.0, "best": 0.0} | c.state.get("totals", {})
         totals = {
-            "attempts": old["attempts"] + 1, "reached": old["reached"] + (result == "goal"), "put": old["put"] + START, "got": round(old["got"] + final, 2), "best": round(max(old["best"], best), 2),
+            "attempts": old["attempts"] + 1, "reached": old["reached"] + (final > START), "put": old["put"] + START, "got": round(old["got"] + final, 2), "best": round(max(old["best"], best), 2),
         }  # fmt: skip
-        ends = {"goal": f"ha llegado a {_n(GOAL, 0)}", "ruin": "lo ha perdido casi todo", "manual": "lo has terminado tú"}[result]
-        text = f"Intento {c.run}: {ends} en {self._time(seconds)}. Acaba con {_n(final)} {self._currency} y llegó a tener {_n(best)}."
-        c.state = c.state | {"attempts": [done, *c.state.get("attempts", [])][:KEPT], "totals": totals}
-        _note(c.state, "goal" if result == "goal" else "liquidated" if result == "ruin" else "off", None, text)
+        ends = f"ha perdido casi todo lo que tenía en juego en {self._time(seconds)}" if lost else "lo has terminado tú"
+        text = f"Intento {c.run}: {ends}. Puso {_n(START, 0)} y vuelven {_n(final)} {self._currency}{f', con {_n(taken)} ya retirados' if taken else ''}."
+        c.state = {k: v for k, v in c.state.items() if k != "taken"} | {"safe": self._safe(c.state), "attempts": [done, *c.state.get("attempts", [])][:KEPT], "totals": totals}
+        _note(c.state, "off" if final > START or not lost else "liquidated", None, text)
         await super()._again(c, final, enabled)
-        return text

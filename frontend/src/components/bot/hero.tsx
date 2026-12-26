@@ -20,7 +20,7 @@ export const about = (b: AnyBot) => ({
   leverage: `La IA mueve ${b.leverage} veces su dinero.`,
   plain: `La IA, sin dinero prestado, en ${b.slots} operaciones como mucho.`,
   practice: `La IA, sin dinero prestado, en ${b.slots} apuestas más pequeñas. Siempre está lleno: es el que más opera.`,
-  turbo: `Jugadas de segundos moviendo ${b.leverage} veces su dinero, para pasar de 500 a ${num(b.goal ?? 0, 0)}.`,
+  turbo: `Jugadas de segundos moviendo ${b.leverage} veces su dinero. Juega solo con ${num(b.budget, 0)} y retira lo que gana.`,
   gold: "Sigue las subidas del oro y de diez acciones y fondos, sin dinero prestado.",
 })[b.id];
 
@@ -82,6 +82,7 @@ export function Hero({ b }: { b: AnyBot }) {
       </div>
       <Curve b={b} />
       {b.goal !== undefined && <Goal b={b} goal={b.goal} />}
+      {b.kind === "burst" && <p className="mt-3 max-w-[75ch] text-sm text-soft">Esto es lo que tiene en juego. Cada vez que cierra una jugada retira lo que pase de {num(b.budget, 0)}{b.taken > 0 ? <>. En este intento ya ha retirado <strong className="text-up">{money(b.taken)}</strong></> : null}.</p>}
       <p className="mt-3 max-w-[75ch]">{b.headline}</p>
       {b.enabled && b.checked_at !== null && <p className="mt-1 text-sm text-faint">Ha mirado el mercado {ago(b.checked_at)}. Decide cada segundo.</p>}
       {problem && <div className="mt-3"><Notice kind="error">{problem.message}</Notice></div>}
