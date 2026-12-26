@@ -6,7 +6,7 @@ from bots import WEDNESDAY, balance
 from conftest import set_price
 
 from app.bot import turbo
-from app.db.models import TurboTrade
+from app.db.models import TurboBot, TurboTrade
 
 URL, BTC, GOLD = "/api/bot/turbo", "BTC/USD", "PAXG/USD"
 
@@ -63,7 +63,7 @@ def test_the_broker_wall():
     assert turbo.TurboService._wall(500, 475, [(237.5, 1000.0, -1)], 1000.0) > 1000
 
 
-async def test_it_plays_adds_and_reaches_the_goal(client, ctx, play):
+async def test_it_plays_adds_and_takes_what_it_wins(client, ctx, play):
     r = (await client.put(URL, json={"enabled": True})).json()
     assert r["leverage"] == 500 and r["levels"] == [50, 100, 200, 500]
     b = await play(seconds=5)
@@ -74,15 +74,15 @@ async def test_it_plays_adds_and_reaches_the_goal(client, ctx, play):
     for _ in range(12):
         p *= 1.0008
         b = await play(p)
-        if b["attempt"] == 2:
+        if not b["open"]:
             break
         balance(b)
-    assert b["attempt"] == 2 and b["enabled"] and b["equity"] == 500 and b["open"] == []
-    a = b["attempts"][0]
-    assert a["result"] == "goal" and a["final"] >= 4000 and a["trades"] == 5 and a["plays"] == 1 and a["seconds"] < 15
-    assert b["totals"] == {"attempts": 1, "reached": 1, "put": 500, "got": a["final"], "best": a["best"]}
+    # la jugada se cierra con 4.000: retira todo menos 500 y sigue en el mismo intento
+    assert b["attempt"] == 1 and b["enabled"] and b["equity"] == pytest.approx(500) and b["open"] == [] and len(b["closed"]) == 5
+    assert b["taken"] >= 3500 and b["safe"] == pytest.approx(b["taken"], abs=0.01) and b["pnl"] == pytest.approx(b["taken"]) and b["curve"][-1] >= 4000
+    assert (await play())["safe"] == b["safe"]  # solo se retira una vez
     events = (await client.get("/api/alerts/events")).json()["events"]
-    assert len(events) == 1 and "ha llegado a 4000" in events[0]["message"]
+    assert len(events) == 1 and "Retira" in events[0]["message"]
 
 
 async def test_it_loses_everything_never_owes_and_starts_again(client, ctx, play):
@@ -180,3 +180,32 @@ async def test_it_learns_from_every_play_what_to_let_pass(client, ctx, provider,
     assert b["open"] == [] and b["learned"]["trades"] == 51 and "Ha perdido" in b["learned"]["log"][0]["text"] and "menos de Solana" in b["learned"]["log"][0]["text"]
     await bot._decide(1, burst | {BTC: 3.5})
     assert [t["symbol"] for t in (await bot.view(1))["open"]] == [BTC]
+
+
+async def test_what_it_took_is_never_played_again(client, ctx, play):
+    await client.put(URL, json={"enabled": True})
+    await play(seconds=2)
+    b = await play(1002.0)
+    assert b["taken"] == 0 and b["equity"] == pytest.approx(500)
+    play.now[0] += turbo.HOLD
+    b = await play(1002.5)  # gana poco y se acaba el tiempo: también se retira
+    taken = b["taken"]
+    assert 50 < taken < 300 and b["equity"] == pytest.approx(500) and "Retira" in b["diary"][0]["text"]
+    await ctx.bots["turbo"]._decide(1, {BTC: 4.0})
+    b = await ctx.bots["turbo"].view(1)
+    assert b["open"][0]["value"] == pytest.approx(237_500)  # juega con 500, no con lo ganado
+    b = await play(900.0)
+    assert b["attempt"] == 2 and b["equity"] == 500 and b["taken"] == 0 and b["safe"] == pytest.approx(taken, abs=0.01)
+    assert b["attempts"][0]["final"] == b["attempts"][0]["taken"] == pytest.approx(taken, abs=0.01) and b["totals"]["reached"] == 0
+    assert "ya retirados" in " ".join(d["text"] for d in b["diary"])
+
+
+async def test_what_it_won_before_the_rule_counts_as_taken(client, ctx, play):
+    await client.put(URL, json={"enabled": True})
+    async with ctx.sessions() as db:
+        row = await db.get(TurboBot, 1)
+        row.state = row.state | {"attempts": [{"result": "ruin", "final": 40.0}, {"result": "goal", "final": 4002.98}]}
+        await db.commit()
+    assert (await ctx.bots["turbo"].view(1))["safe"] == 4002.98
+    await ctx.bots["turbo"]._take((await ctx.bots["turbo"]._load(1))[0], 100.0)
+    assert (await ctx.bots["turbo"].view(1))["safe"] == 4102.98

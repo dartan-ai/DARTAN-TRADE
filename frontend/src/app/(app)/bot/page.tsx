@@ -27,6 +27,7 @@ function Compare({ bots, which, onChange }: { bots: AnyBot[]; which: BotId; onCh
           <span className={cx("block text-sm font-medium", tone(b.pnl) || "text-soft")}>{money(b.pnl, true)} ({pct((b.pnl / b.budget) * 100, true, 1)})</span>
           <span className="mt-2 block text-sm text-faint">{about(b)}{b.open.length > 0 && ` Ahora: ${b.open.length} ${b.open.length === 1 ? "abierta" : "abiertas"}.`}</span>
           <InUse b={b} />
+          {b.kind === "burst" && <span className="mt-1 flex justify-between gap-2 text-sm"><span className="text-soft">Retirado</span><span className="font-medium">{money(b.safe)}</span></span>}
           <span className="mt-1 flex justify-between gap-2 text-sm"><span className="text-soft">Costes</span><span className="font-medium">{money(b.fees + b.funding)}</span></span>
         </button>
       ))}
